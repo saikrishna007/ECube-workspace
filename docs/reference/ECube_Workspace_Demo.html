@@ -1,0 +1,793 @@
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/tabler-icons.min.css">
+<style>
+:root{--s0:#f0f4f8;--s1:#f5f7fa;--s2:#fff;--tp:#0f172a;--ts:#475569;--tm:#94a3b8;--bd:rgba(15,23,42,0.1);--bds:rgba(15,23,42,0.18);--bga:#dbeafe;--ta:#1d4ed8;--bgs:#dcfce7;--ts2:#15803d;--bgw:#fef3c7;--tw:#92400e;--bgd:#fee2e2;--td:#b91c1c;--bgp:#ede9fe;--tp2:#6d28d9;--fa:#2563eb;--oa:#fff;}
+*{box-sizing:border-box;margin:0;padding:0}
+.wrap{border-radius:12px;overflow:hidden;border:0.5px solid rgba(255,255,255,0.08)}
+.app-title{background:#0D1B2E;padding:10px 18px;border-bottom:0.5px solid rgba(255,255,255,0.06);display:flex;align-items:center;gap:8px}
+.app-title span{font-size:12px;font-weight:500;color:#8BA3BC;font-family:var(--font-sans,system-ui,sans-serif);letter-spacing:0.02em}
+.app{display:flex;min-height:620px;font-family:var(--font-sans,system-ui,sans-serif);background:var(--s0);position:relative}
+.sb{width:200px;flex-shrink:0;background:#0D1B2E;display:flex;flex-direction:column}
+.logo-area{padding:16px 16px 14px;border-bottom:0.5px solid rgba(255,255,255,0.06);cursor:pointer;user-select:none;display:flex;align-items:center;gap:10px;background:rgba(37,99,235,0.14)}
+.sec{padding:14px 14px 4px;font-size:9px;color:#38506A;letter-spacing:0.09em;text-transform:uppercase;font-weight:500}
+.ni{display:flex;align-items:center;gap:8px;padding:7px 10px;font-size:12px;color:#8BA3BC;cursor:pointer;border-radius:7px;margin:1px 8px}
+.ni:hover{background:rgba(255,255,255,0.06);color:#C8D9E8}
+.ni.on{background:rgba(255,255,255,0.1);color:#E8F1F8;font-weight:500}
+.ni i{font-size:14px;flex-shrink:0}
+.sb-bot{padding:12px 14px;border-top:0.5px solid rgba(255,255,255,0.06);display:flex;align-items:center;gap:9px;margin-top:auto}
+.av{border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:500;flex-shrink:0;color:#fff;font-size:11px}
+.main{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--s1)}
+.bar{padding:10px 18px;border-bottom:0.5px solid rgba(255,255,255,0.06);background:#0D1B2E;display:flex;align-items:center;gap:8px;flex-shrink:0}
+.bar-title{font-size:13px;font-weight:500;color:#E8F1F8}
+.tag{display:inline-flex;align-items:center;font-size:10px;padding:2px 8px;border-radius:10px;white-space:nowrap;font-weight:500}
+.btn-back{display:none;align-items:center;gap:5px;font-size:11px;color:#8BA3BC;cursor:pointer;padding:4px 10px;border-radius:6px;border:0.5px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.05)}
+.btn-p{background:var(--fa);color:var(--oa);border:none;font-size:11px;padding:5px 12px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:4px;font-weight:500}
+.btn-p:disabled{opacity:0.6;cursor:not-allowed}
+.body{flex:1;overflow-y:auto;padding:14px 18px}
+.kanban{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;align-items:flex-start}
+.col{min-width:136px;flex:1}
+.ch{font-size:11px;font-weight:500;color:var(--ts);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+.cc{font-size:10px;background:var(--s2);border:0.5px solid var(--bd);border-radius:8px;padding:1px 6px;color:var(--tm)}
+.card{background:var(--s2);border:0.5px solid var(--bd);border-top-right-radius:8px;border-bottom-right-radius:8px;padding:10px 11px;margin-bottom:6px;cursor:pointer;transition:border-color .12s}
+.card:hover{border-color:var(--bds)}
+.card-co{font-size:12px;font-weight:500;color:var(--tp);margin-bottom:3px}
+.card-desc{font-size:11px;color:var(--ts);margin-bottom:7px;line-height:1.45}
+.card-foot{display:flex;align-items:center;justify-content:space-between}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:0.5px solid var(--bd);cursor:pointer}
+.row:last-child{border-bottom:none}
+.row:hover{background:var(--s1);margin:0 -4px;padding:9px 4px;border-radius:4px}
+.met-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.met{background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:13px 15px}
+.met-l{font-size:10px;color:var(--tm);margin-bottom:4px;text-transform:uppercase;letter-spacing:0.04em}
+.met-v{font-size:20px;font-weight:600;color:var(--tp)}
+.met-s{font-size:11px;color:var(--ts);margin-top:3px}
+.detail{display:none;flex-direction:column}
+.detail.show{display:flex}
+.tl{position:relative;padding-left:22px;margin-top:10px}
+.tl::before{content:'';position:absolute;left:5px;top:10px;bottom:10px;width:1px;background:var(--bd)}
+.tl-item{position:relative;margin-bottom:16px}
+.tl-dot{position:absolute;left:-22px;top:5px;width:10px;height:10px;border-radius:50%;border:1.5px solid var(--bd);background:var(--s2)}
+.tl-dot.done{background:var(--fa);border-color:var(--fa)}
+.tl-date{font-size:10px;color:var(--tm);margin-bottom:2px}
+.tl-label{font-size:11px;font-weight:500;color:var(--tp);margin-bottom:3px}
+.tl-note{font-size:11px;color:var(--ts);line-height:1.55}
+.tl-who{font-size:10px;color:var(--tm);margin-top:3px}
+.overlay{display:none;position:absolute;inset:0;background:rgba(0,0,0,0.5);align-items:center;justify-content:center;border-radius:12px;z-index:20}
+.overlay.show{display:flex}
+.modal{background:#0D1B2E;border-radius:12px;border:0.5px solid rgba(255,255,255,0.1);padding:24px;width:270px}
+.pin-dots{display:flex;gap:10px;justify-content:center;margin:14px 0 4px}
+.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(255,255,255,0.2);background:transparent}
+.dot.on{background:#2563eb;border-color:#2563eb}
+.pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:12px 0 8px}
+.pb{padding:12px;border-radius:8px;border:0.5px solid rgba(255,255,255,0.1);background:rgba(255,255,255,0.05);font-size:16px;font-weight:500;color:#E8F1F8;cursor:pointer;text-align:center}
+.pb:hover{background:rgba(255,255,255,0.1)}
+.screen{display:none}.screen.on{display:block}
+.wk-nav{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.wk-pill{font-size:11px;padding:5px 12px;border-radius:16px;border:0.5px solid var(--bds);background:var(--s2);color:var(--ts);cursor:pointer;font-weight:500}
+.wk-pill.on{background:var(--fa);color:var(--oa);border-color:var(--fa)}
+.wk-arrow{width:30px;height:30px;border-radius:7px;border:0.5px solid var(--bds);background:var(--s2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ts);flex-shrink:0}
+.wk-arrow:hover{background:var(--s1)}
+.wk-range{font-size:11px;font-weight:500;color:var(--tp);flex:1;text-align:center}
+.day-block{margin-bottom:14px}
+.day-head{font-size:10px;font-weight:500;color:var(--tm);text-transform:uppercase;letter-spacing:0.07em;margin-bottom:6px;padding-bottom:4px;border-bottom:0.5px solid var(--bd)}
+.today-head{color:var(--ta)}
+.log-entry{background:var(--s2);border:0.5px solid var(--bd);border-radius:8px;padding:9px 11px;margin-bottom:5px;display:flex;align-items:flex-start;gap:8px;cursor:pointer;transition:border-color .1s}
+.log-entry:hover{border-color:var(--bds)}
+.log-entry.done-entry{opacity:0.7}
+.log-entry.new-entry{border-color:rgba(37,99,235,0.35);background:#f0f6ff}
+.log-done{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--bd);flex-shrink:0;margin-top:1px;display:flex;align-items:center;justify-content:center}
+.log-done.checked{background:var(--fa);border-color:var(--fa)}
+.empty-day{font-size:11px;color:var(--tm);padding:6px 2px;font-style:italic}
+.pnl-table{width:100%;border-collapse:collapse;font-size:11px}
+.pnl-table th{padding:6px 8px;text-align:right;font-size:10px;color:var(--tm);font-weight:500;text-transform:uppercase;letter-spacing:0.04em;background:var(--s1);border-bottom:0.5px solid var(--bd)}
+.pnl-table th:first-child{text-align:left}
+.pnl-table td{padding:6px 8px;text-align:right;color:var(--ts);border-bottom:0.5px solid var(--bd)}
+.pnl-table td:first-child{text-align:left;color:var(--tp)}
+.pnl-table .subtotal td{color:var(--tp);font-weight:500;background:var(--s1)}
+.pnl-table .total td{color:var(--tp);font-weight:600;background:var(--s1);border-top:1px solid var(--bd)}
+.pnl-table .section-head td{color:var(--tm);font-size:10px;text-transform:uppercase;letter-spacing:0.05em;padding:10px 8px 4px;background:transparent;border-bottom:none}
+.neg{color:var(--td)!important}.pos{color:var(--ts2)!important}
+.chart-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.chart-box{background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:14px}
+.schedule-bar{background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:9px 12px;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+.ai-badge{background:var(--bga);border-radius:5px;padding:2px 7px;display:flex;align-items:center;gap:3px;flex-shrink:0}
+.ai-badge span{font-size:9px;color:var(--ta);font-weight:600;letter-spacing:0.04em}
+.sched-input{flex:1;border:none;outline:none;font-size:11px;color:var(--tp);background:transparent;min-width:0}
+.sched-input::placeholder{color:var(--tm)}
+.mic{width:30px;height:30px;border-radius:7px;border:0.5px solid var(--bds);background:var(--s2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--ts);flex-shrink:0;transition:all .2s}
+.mic:hover{background:var(--bgs);color:var(--ts2)}
+.mic.listening{background:var(--bgd);color:var(--td);animation:pulse 1s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.5}}
+.ae-overlay{display:none;position:absolute;inset:0;background:rgba(0,0,0,0.45);align-items:center;justify-content:center;border-radius:12px;z-index:25}
+.ae-overlay.show{display:flex}
+.ae-modal{background:var(--s2);border-radius:12px;border:0.5px solid var(--bds);padding:20px;width:320px}
+.ae-title{font-size:13px;font-weight:600;color:var(--tp);margin-bottom:14px}
+.fld{width:100%;border:0.5px solid var(--bd);border-radius:7px;padding:7px 10px;font-size:11px;color:var(--tp);background:var(--s1);outline:none;box-sizing:border-box;font-family:inherit}
+.fld:focus{border-color:var(--fa)}
+.fld-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.fld-label{font-size:10px;color:var(--tm);margin-bottom:4px;font-weight:500;text-transform:uppercase;letter-spacing:0.04em}
+.fld-group{margin-bottom:10px}
+.pe-grid{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.pe-cb{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--ts);cursor:pointer;padding:3px 0}
+.pe-cb input{accent-color:var(--fa);cursor:pointer}
+.ae-foot{display:flex;gap:8px;margin-top:14px;justify-content:flex-end}
+.btn-sec{background:var(--s1);color:var(--ts);border:0.5px solid var(--bds);font-size:11px;padding:5px 12px;border-radius:6px;cursor:pointer;font-weight:500}
+.todo-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.todo-filters{display:flex;gap:5px;flex-wrap:wrap}
+.tf{padding:4px 10px;border-radius:12px;border:0.5px solid var(--bds);background:var(--s2);font-size:10px;color:var(--ts);cursor:pointer;font-weight:500}
+.tf.on{background:var(--fa);color:#fff;border-color:var(--fa)}
+.todo-item{background:var(--s2);border:0.5px solid var(--bd);border-radius:8px;padding:9px 11px;margin-bottom:6px;display:flex;align-items:flex-start;gap:8px}
+.todo-item.done-t{opacity:0.55}
+.t-cb{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--bd);flex-shrink:0;margin-top:1px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.t-cb.done{background:var(--fa);border-color:var(--fa)}
+.pri-h{background:var(--bgd);color:var(--td)}
+.pri-m{background:var(--bgw);color:var(--tw)}
+.pri-l{background:var(--bga);color:var(--ta)}
+.t-add-form{background:var(--s2);border:0.5px solid var(--fa);border-radius:10px;padding:14px;margin-bottom:12px}
+.col-prospect{background:rgba(100,116,139,0.05);border-radius:8px;padding:6px 6px 8px}
+.col-prospect .ch{color:#64748b}
+.col-discussion{background:rgba(37,99,235,0.05);border-radius:8px;padding:6px 6px 8px}
+.col-discussion .ch{color:#1d4ed8}
+.col-proposal{background:rgba(217,119,6,0.06);border-radius:8px;padding:6px 6px 8px}
+.col-proposal .ch{color:#b45309}
+.col-active{background:rgba(22,163,74,0.07);border-radius:8px;padding:6px 6px 8px}
+.col-active .ch{color:#15803d}
+.col-completed{background:rgba(5,150,105,0.04);border-radius:8px;padding:6px 6px 8px;opacity:0.8}
+.col-completed .ch{color:#059669}
+.sdot{width:6px;height:6px;border-radius:50%;display:inline-block;margin-right:4px;vertical-align:middle;flex-shrink:0}
+.pnl-table .bgt-sep{border-left:1px solid var(--bd)}
+</style>
+
+<div class="wrap">
+<div class="app-title">
+  <svg width="14" height="14" viewBox="0 0 40 40" fill="none" aria-hidden="true"><ellipse cx="13" cy="11" rx="7.5" ry="4.5" fill="#4D9657" transform="rotate(-35 13 11)"/><ellipse cx="20" cy="9" rx="7.5" ry="4.5" fill="#A63535" transform="rotate(5 20 9)"/><ellipse cx="27" cy="11" rx="7.5" ry="4.5" fill="#1E55A3" transform="rotate(35 27 11)"/></svg>
+  <span>ECube Workspace</span>
+</div>
+<div class="app" id="app">
+<div class="sb">
+  <div class="logo-area" id="logo" onclick="logoClick()">
+    <svg width="32" height="32" viewBox="0 0 40 40" fill="none"><ellipse cx="13" cy="11" rx="7.5" ry="4.5" fill="#4D9657" transform="rotate(-35 13 11)"/><ellipse cx="20" cy="9" rx="7.5" ry="4.5" fill="#A63535" transform="rotate(5 20 9)"/><ellipse cx="27" cy="11" rx="7.5" ry="4.5" fill="#1E55A3" transform="rotate(35 27 11)"/><polyline points="7,22 20,30 33,22" fill="none" stroke="#4D9657" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="7,28 20,36 33,28" fill="none" stroke="#A63535" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><polyline points="7,34 20,42 33,34" fill="none" stroke="#1E55A3" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <div><div style="font-size:13px;font-weight:500;color:#E8F1F8">ECube</div><div style="font-size:9px;color:#6B8BAE;margin-top:2px">Engage and Empower for ESG</div></div>
+  </div>
+  <div style="flex:1;padding:6px 0;overflow-y:auto">
+    <div class="sec">Workspace</div>
+    <div class="ni on" id="ni-cb" onclick="goScreen('cb')"><i class="ti ti-school" aria-hidden="true"></i>CB and advisory BD</div>
+    <div class="ni" id="ni-sem" onclick="goScreen('sem')"><i class="ti ti-building-bank" aria-hidden="true"></i>SEM BD</div>
+    <div class="ni" id="ni-co" onclick="goScreen('co')"><i class="ti ti-buildings" aria-hidden="true"></i>Companies</div>
+    <div class="ni" id="ni-fin" onclick="goScreen('fin')"><i class="ti ti-chart-bar" aria-hidden="true"></i>Financials</div>
+    <div id="mgmt-nav" style="display:none">
+      <div class="sec">Management</div>
+      <div class="ni" id="ni-weekly" onclick="goScreen('weekly')"><i class="ti ti-calendar-week" aria-hidden="true"></i>Weekly log</div>
+      <div class="ni" id="ni-meet" onclick="goScreen('meet')"><i class="ti ti-calendar" aria-hidden="true"></i>Meetings</div>
+      <div class="ni" id="ni-soa" onclick="goScreen('soa')"><i class="ti ti-report-money" aria-hidden="true"></i>Statement of accounts</div>
+      <div class="ni" id="ni-inv" onclick="goScreen('inv')"><i class="ti ti-briefcase" aria-hidden="true"></i>Investor conversations</div>
+      <div class="ni" id="ni-comp" onclick="goScreen('comp')"><i class="ti ti-checklist" aria-hidden="true"></i>Compliance</div>
+      <div class="ni" id="ni-cand" onclick="goScreen('cand')"><i class="ti ti-users" aria-hidden="true"></i>Candidates</div>
+      <div class="ni" id="ni-ei" onclick="goScreen('ei')"><i class="ti ti-leaf" aria-hidden="true"></i>EI tracker</div>
+      <div class="ni" id="ni-todo" onclick="goScreen('todo')"><i class="ti ti-circle-check" aria-hidden="true"></i>Personal tasks</div>
+    </div>
+  </div>
+  <div class="sb-bot">
+    <div class="av" style="width:28px;height:28px;background:#2563EB">H</div>
+    <div><div style="font-size:11px;font-weight:500;color:#C8D9E8">Harsh</div><div style="font-size:10px;color:#38506A">Chief of Staff</div></div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="bar">
+    <button class="btn-back" id="back-btn" onclick="goBack()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+      Back
+    </button>
+    <span class="bar-title" id="bar-title">CB and advisory BD</span>
+    <span class="tag" id="bar-badge" style="background:var(--bgs);color:var(--ts2)">Shikha · Himani · Shankar</span>
+    <div style="flex:1"></div>
+    <span id="live-date" style="font-size:11px;color:#6B8BAE;margin-right:8px"></span>
+    <button class="btn-p" id="add-btn" onclick="handleAddBtn()"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add entry</button>
+  </div>
+  <div class="body">
+
+    <div class="screen on" id="screen-cb">
+      <div class="kanban">
+        <div class="col col-prospect"><div class="ch"><span style="display:inline-flex;align-items:center"><span class="sdot" style="background:#64748b"></span>Prospect</span><span class="cc">3</span></div>
+          <div class="card" style="border-left:2px solid #64748B" onclick="openTrail('ABG Green Products')"><div class="card-co">ABG <span style="font-weight:400;color:var(--tm)">Green products</span></div><div class="card-desc">Green products procurement training</div><div class="card-foot"><span class="tag" style="background:var(--bgw);color:var(--tw)">Bespoke</span><span style="font-size:10px;color:var(--tm)">Himani</span></div></div>
+          <div class="card" style="border-left:2px solid #64748B" onclick="openTrail('Grasim Leadership')"><div class="card-co">Grasim <span style="font-weight:400;color:var(--tm)">Leadership</span></div><div class="card-desc">Leadership training programme</div><div class="card-foot"><span class="tag" style="background:var(--bgw);color:var(--tw)">Bespoke</span><span style="font-size:10px;color:var(--tm)">Shikha</span></div></div>
+          <div class="card" style="border-left:2px solid #64748B" onclick="openTrail('FICCI Training')"><div class="card-co">FICCI <span style="font-weight:400;color:var(--tm)">Training</span></div><div class="card-desc">Corporate training, Sep-Oct window</div><div class="card-foot"><span class="tag" style="background:var(--bga);color:var(--ta)">Training</span><span style="font-size:10px;color:var(--tm)">Shikha</span></div></div>
+        </div>
+        <div class="col col-discussion"><div class="ch"><span style="display:inline-flex;align-items:center"><span class="sdot" style="background:#2563eb"></span>Discussion</span><span class="cc">2</span></div>
+          <div class="card" style="border-left:2px solid #2563EB" onclick="openTrail('Indorama')"><div class="card-co">Indorama</div><div class="card-desc">E-learning module, scope TBD</div><div class="card-foot"><span class="tag" style="background:var(--bga);color:var(--ta)">E-learning</span><span style="font-size:10px;color:var(--tm)">Himani</span></div></div>
+          <div class="card" style="border-left:2px solid #2563EB" onclick="openTrail('TSSC New')"><div class="card-co">TSSC <span style="font-weight:400;color:var(--tm)">New engagement</span></div><div class="card-desc">Second e-learning project</div><div class="card-foot"><span class="tag" style="background:var(--bga);color:var(--ta)">E-learning</span><span style="font-size:10px;color:var(--tm)">Shankar</span></div></div>
+        </div>
+        <div class="col col-proposal"><div class="ch"><span style="display:inline-flex;align-items:center"><span class="sdot" style="background:#d97706"></span>Proposal</span><span class="cc">2</span></div>
+          <div class="card" style="border-left:2px solid #D97706" onclick="openTrail('Dalmia Human Rights')"><div class="card-co">Dalmia <span style="font-weight:400;color:var(--tm)">Human rights</span></div><div class="card-desc">Training programme, Sep dates TBC</div><div class="card-foot"><span class="tag" style="background:var(--bgw);color:var(--tw)">Bespoke</span><span style="font-size:10px;color:var(--tm)">Himani</span></div></div>
+          <div class="card" style="border-left:2px solid #D97706" onclick="openTrail('Earth Inherited ESG')"><div class="card-co">Earth Inherited <span style="font-weight:400;color:var(--tm)">ESG 1.0</span></div><div class="card-desc">Next cohort proposal submitted</div><div class="card-foot"><span class="tag" style="background:var(--bgp);color:var(--tp2)">Partnership</span><span style="font-size:10px;color:var(--tm)">Shikha</span></div></div>
+        </div>
+        <div class="col col-active"><div class="ch"><span style="display:inline-flex;align-items:center"><span class="sdot" style="background:#16a34a"></span>Active</span><span class="cc">3</span></div>
+          <div class="card" style="border-left:2px solid #16A34A" onclick="openTrail('Apollo Tyres')"><div class="card-co">Apollo Tyres</div><div class="card-desc">NBS delivered, payment pending</div><div class="card-foot"><span class="tag" style="background:var(--bgs);color:var(--ts2)">E-learning</span><span style="font-size:10px;color:var(--tm)">Himani</span></div></div>
+          <div class="card" style="border-left:2px solid #16A34A" onclick="openTrail('BSES Ethics')"><div class="card-co">BSES <span style="font-weight:400;color:var(--tm)">Ethics module</span></div><div class="card-desc">In-principle approved</div><div class="card-foot"><span class="tag" style="background:var(--bgs);color:var(--ts2)">E-learning</span><span style="font-size:10px;color:var(--tm)">Shankar</span></div></div>
+          <div class="card" style="border-left:2px solid #16A34A" onclick="openTrail('Oxford')"><div class="card-co">Oxford Blavatnik</div><div class="card-desc">Online sustainability, Nov launch</div><div class="card-foot"><span class="tag" style="background:var(--bgp);color:var(--tp2)">Partnership</span><span style="font-size:10px;color:var(--tm)">Himani</span></div></div>
+        </div>
+        <div class="col col-completed"><div class="ch"><span style="display:inline-flex;align-items:center"><span class="sdot" style="background:#059669"></span>Completed</span><span class="cc">2</span></div>
+          <div class="card" style="border-left:2px solid #059669;opacity:0.6" onclick="openTrail('Earth Inherited Biodiversity')"><div class="card-co">Earth Inherited <span style="font-weight:400;color:var(--tm)">Biodiversity</span></div><div class="card-desc">Delivered Q1 FY27</div><div class="card-foot"><span class="tag" style="background:var(--bgs);color:var(--ts2)">Bespoke</span><span style="font-size:10px;color:var(--tm)">Himani</span></div></div>
+          <div class="card" style="border-left:2px solid #059669;opacity:0.6" onclick="openTrail('TSSC Skill Dev')"><div class="card-co">TSSC <span style="font-weight:400;color:var(--tm)">Skill dev</span></div><div class="card-desc">Delivered, fully paid</div><div class="card-foot"><span class="tag" style="background:var(--bgs);color:var(--ts2)">E-learning</span><span style="font-size:10px;color:var(--tm)">Shankar</span></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-sem">
+      <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;overflow:hidden">
+        <div style="display:grid;grid-template-columns:1.6fr 0.7fr 0.7fr 0.8fr 0.7fr;padding:8px 14px;background:var(--s1);border-bottom:0.5px solid var(--bd)"><span style="font-size:10px;color:var(--tm);font-weight:500">Company</span><span style="font-size:10px;color:var(--tm);font-weight:500">Country</span><span style="font-size:10px;color:var(--tm);font-weight:500">Type</span><span style="font-size:10px;color:var(--tm);font-weight:500">Size</span><span style="font-size:10px;color:var(--tm);font-weight:500">Stage</span></div>
+        <div class="row" style="padding:10px 14px;display:grid;grid-template-columns:1.6fr 0.7fr 0.7fr 0.8fr 0.7fr;border-radius:0;margin:0" onclick="openTrail('Concentrix Uganda')"><div><div style="font-size:12px;font-weight:500;color:var(--tp)">Concentrix / Uganda</div><div style="font-size:10px;color:var(--tm)">Green bond, Sukuk + EU taxonomy</div></div><span style="font-size:11px;color:var(--ts)">Uganda</span><span class="tag" style="background:var(--bga);color:var(--ta);width:fit-content">Debt</span><span style="font-size:12px;font-weight:500;color:var(--tp)">$30M</span><span class="tag" style="background:var(--bgs);color:var(--ts2);width:fit-content">Active</span></div>
+        <div class="row" style="padding:10px 14px;display:grid;grid-template-columns:1.6fr 0.7fr 0.7fr 0.8fr 0.7fr;border-radius:0;margin:0" onclick="openTrail('Jibu')"><div><div style="font-size:12px;font-weight:500;color:var(--tp)">Jibu</div><div style="font-size:10px;color:var(--tm)">Water access infrastructure</div></div><span style="font-size:11px;color:var(--ts)">Kenya</span><span class="tag" style="background:var(--bgw);color:var(--tw);width:fit-content">Debt + equity</span><span style="font-size:12px;font-weight:500;color:var(--tp)">$19M</span><span class="tag" style="background:var(--bga);color:var(--ta);width:fit-content">Discussion</span></div>
+        <div class="row" style="padding:10px 14px;display:grid;grid-template-columns:1.6fr 0.7fr 0.7fr 0.8fr 0.7fr;border-radius:0;margin:0" onclick="openTrail('Mufin')"><div><div style="font-size:12px;font-weight:500;color:var(--tp)">Mufin Green Finance</div><div style="font-size:10px;color:var(--tm)">Green lending portfolio</div></div><span style="font-size:11px;color:var(--ts)">India</span><span class="tag" style="background:var(--bga);color:var(--ta);width:fit-content">Debt</span><span style="font-size:12px;font-weight:500;color:var(--tp)">TBD</span><span class="tag" style="background:var(--bga);color:var(--ta);width:fit-content">Discussion</span></div>
+        <div class="row" style="padding:10px 14px;display:grid;grid-template-columns:1.6fr 0.7fr 0.7fr 0.8fr 0.7fr;border-radius:0;margin:0;border-bottom:none" onclick="openTrail('BIP')"><div><div style="font-size:12px;font-weight:500;color:var(--tp)">Brilliant Idea Planet</div><div style="font-size:10px;color:var(--tm)">Green equity listing</div></div><span style="font-size:11px;color:var(--ts)">Multi</span><span class="tag" style="background:var(--bgp);color:var(--tp2);width:fit-content">Equity</span><span style="font-size:12px;font-weight:500;color:var(--tp)">TBD</span><span class="tag" style="background:var(--s1);color:var(--ts);border:0.5px solid var(--bd);width:fit-content">Prospect</span></div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-co">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:13px 15px;cursor:pointer" onclick="openTrail('Apollo Tyres')"><div style="font-size:12px;font-weight:500;color:var(--tp)">Apollo Tyres</div><div style="font-size:11px;color:var(--tm);margin:2px 0 8px">NBS delivered Aug</div><span class="tag" style="background:var(--bgw);color:var(--tw)">Payment pending</span></div>
+        <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:13px 15px;cursor:pointer" onclick="openTrail('Dalmia Human Rights')"><div style="font-size:12px;font-weight:500;color:var(--tp)">Dalmia Bharat</div><div style="font-size:11px;color:var(--tm);margin:2px 0 8px">1 active engagement</div><span class="tag" style="background:var(--bgw);color:var(--tw)">Proposal sent</span></div>
+        <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:13px 15px;cursor:pointer" onclick="openTrail('BSES Ethics')"><div style="font-size:12px;font-weight:500;color:var(--tp)">BSES Yamuna</div><div style="font-size:11px;color:var(--tm);margin:2px 0 8px">2 active engagements</div><span class="tag" style="background:var(--bgs);color:var(--ts2)">CB Active</span></div>
+        <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:13px 15px;cursor:pointer" onclick="openTrail('Concentrix Uganda')"><div style="font-size:12px;font-weight:500;color:var(--tp)">Concentrix / Uganda</div><div style="font-size:11px;color:var(--tm);margin:2px 0 8px">SEM active — expanded scope</div><span class="tag" style="background:var(--bgs);color:var(--ts2)">SEM Active</span></div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-fin">
+      <div style="display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--ts2);background:var(--bgs);padding:3px 10px;border-radius:10px;margin-bottom:14px;border:0.5px solid rgba(21,128,61,0.2)"><i class="ti ti-brand-google" style="font-size:11px" aria-hidden="true"></i>Live from Google Sheets — updated 2 min ago</div>
+      <div class="met-grid">
+        <div class="met"><div class="met-l">Revenue YTD</div><div class="met-v">Rs. 18.4L</div><div class="met-s" style="color:var(--td)">↓ Rs. 1.6L vs budget</div></div>
+        <div class="met"><div class="met-l">EBITDA YTD</div><div class="met-v" style="color:var(--td)">(Rs. 15.7L)</div><div class="met-s" style="color:var(--td)">↓ Rs. 5.7L vs budget</div></div>
+        <div class="met"><div class="met-l">Cash balance</div><div class="met-v">Rs. 4.2L</div><div class="met-s">28 Aug 2026</div></div>
+        <div class="met"><div class="met-l">Confirmed pipeline</div><div class="met-v">Rs. 32.0L</div><div class="met-s">Bear scenario, FY27</div></div>
+      </div>
+      <div class="chart-row">
+        <div class="chart-box">
+          <div style="font-size:11px;font-weight:500;color:var(--ts);margin-bottom:12px">Revenue by business unit, YTD</div>
+          <div style="display:flex;align-items:center;gap:14px">
+            <svg width="88" height="88" viewBox="0 0 88 88"><circle cx="44" cy="44" r="32" fill="none" stroke="#e2e8f0" stroke-width="18"/><circle cx="44" cy="44" r="32" fill="none" stroke="#16a34a" stroke-width="18" stroke-dasharray="166 35" stroke-dashoffset="0" transform="rotate(-90 44 44)"/><circle cx="44" cy="44" r="32" fill="none" stroke="#7c3aed" stroke-width="18" stroke-dasharray="35 166" stroke-dashoffset="-166" transform="rotate(-90 44 44)"/><circle cx="44" cy="44" r="22" fill="white"/><text x="44" y="41" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">18.4L</text><text x="44" y="53" text-anchor="middle" font-size="9" fill="#94a3b8">YTD</text></svg>
+            <div style="flex:1"><div style="display:flex;align-items:center;gap:6px;margin-bottom:9px"><div style="width:10px;height:10px;border-radius:2px;background:#16a34a;flex-shrink:0"></div><div><div style="font-size:11px;color:var(--ts)">CB delivery</div><div style="font-size:12px;font-weight:500;color:var(--tp)">Rs. 15.2L</div></div></div><div style="display:flex;align-items:center;gap:6px"><div style="width:10px;height:10px;border-radius:2px;background:#7c3aed;flex-shrink:0"></div><div><div style="font-size:11px;color:var(--ts)">Advisory</div><div style="font-size:12px;font-weight:500;color:var(--tp)">Rs. 3.2L</div></div></div></div>
+          </div>
+        </div>
+        <div class="chart-box">
+          <div style="font-size:11px;font-weight:500;color:var(--ts);margin-bottom:6px">Monthly revenue (Rs. L)</div>
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><span style="display:flex;align-items:center;gap:3px;font-size:9px;color:var(--tm)"><span style="width:8px;height:8px;border-radius:2px;background:#2563eb;display:inline-block"></span>Actual</span><span style="display:flex;align-items:center;gap:3px;font-size:9px;color:var(--tm)"><span style="width:8px;height:8px;border-radius:2px;background:#cbd5e1;display:inline-block"></span>Budget</span></div>
+          <svg width="100%" height="80" viewBox="0 0 260 80"><line x1="30" y1="8" x2="30" y2="65" stroke="#e2e8f0" stroke-width="0.5"/><line x1="30" y1="65" x2="255" y2="65" stroke="#e2e8f0" stroke-width="0.5"/><line x1="30" y1="40" x2="255" y2="40" stroke="#f1f5f9" stroke-width="0.5"/><line x1="30" y1="15" x2="255" y2="15" stroke="#f1f5f9" stroke-width="0.5"/><text x="25" y="68" text-anchor="end" font-size="8" fill="#94a3b8">0</text><text x="25" y="43" text-anchor="end" font-size="8" fill="#94a3b8">5</text><text x="25" y="18" text-anchor="end" font-size="8" fill="#94a3b8">10</text>
+          <rect x="35" y="43" width="10" height="22" fill="#2563eb" rx="2" opacity="0.9"/><rect x="46" y="40" width="10" height="25" fill="#cbd5e1" rx="2" opacity="0.8"/><text x="45" y="76" text-anchor="middle" font-size="8" fill="#94a3b8">Apr</text><text x="40" y="41" text-anchor="middle" font-size="8" fill="#1d4ed8" font-weight="500">3.5</text>
+          <rect x="75" y="57" width="10" height="8" fill="#2563eb" rx="2" opacity="0.9"/><rect x="86" y="40" width="10" height="25" fill="#cbd5e1" rx="2" opacity="0.8"/><text x="85" y="76" text-anchor="middle" font-size="8" fill="#94a3b8">May</text><text x="80" y="55" text-anchor="middle" font-size="8" fill="#1d4ed8" font-weight="500">1.5</text>
+          <rect x="115" y="27" width="10" height="38" fill="#2563eb" rx="2" opacity="0.9"/><rect x="126" y="40" width="10" height="25" fill="#cbd5e1" rx="2" opacity="0.8"/><text x="125" y="76" text-anchor="middle" font-size="8" fill="#94a3b8">Jun</text><text x="120" y="25" text-anchor="middle" font-size="8" fill="#1d4ed8" font-weight="500">6.0</text>
+          <rect x="155" y="57" width="10" height="8" fill="#2563eb" rx="2" opacity="0.9"/><rect x="166" y="40" width="10" height="25" fill="#cbd5e1" rx="2" opacity="0.8"/><text x="165" y="76" text-anchor="middle" font-size="8" fill="#94a3b8">Jul</text><text x="160" y="55" text-anchor="middle" font-size="8" fill="#1d4ed8" font-weight="500">1.2</text>
+          <rect x="195" y="26" width="10" height="39" fill="#16a34a" rx="2" opacity="0.9"/><rect x="206" y="40" width="10" height="25" fill="#cbd5e1" rx="2" opacity="0.8"/><text x="205" y="76" text-anchor="middle" font-size="8" fill="#94a3b8">Aug</text><text x="200" y="24" text-anchor="middle" font-size="8" fill="#15803d" font-weight="500">6.2</text></svg>
+        </div>
+      </div>
+      <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;overflow:hidden">
+        <div style="padding:8px 14px;background:var(--s1);border-bottom:0.5px solid var(--bd);font-size:10px;color:var(--tm);font-weight:500;text-transform:uppercase;letter-spacing:0.04em">Top confirmed revenue</div>
+        <div style="padding:9px 14px;border-bottom:0.5px solid var(--bd);display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:12px;color:var(--tp)">TSSC Skill Development</div><div style="font-size:10px;color:var(--tm)">Rs. 5.5L — CB delivery, fully paid</div></div><span class="tag" style="background:var(--bgs);color:var(--ts2)">Completed</span></div>
+        <div style="padding:9px 14px;border-bottom:0.5px solid var(--bd);display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:12px;color:var(--tp)">Apollo Tyres NBS</div><div style="font-size:10px;color:var(--tm)">Rs. 2.8L — CB delivery, payment pending</div></div><span class="tag" style="background:var(--bgw);color:var(--tw)">Invoice raised</span></div>
+        <div style="padding:9px 14px;display:flex;justify-content:space-between;align-items:center"><div><div style="font-size:12px;color:var(--tp)">Concentrix / Uganda</div><div style="font-size:10px;color:var(--tm)">Rs. 6.8L total advisory — T1 received, T2 pending</div></div><span class="tag" style="background:var(--bga);color:var(--ta)">Partial</span></div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-weekly">
+      <div class="schedule-bar">
+        <div class="ai-badge">
+          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="var(--ta)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.5 4.5L18 9l-4.5 1.5L12 15l-1.5-4.5L6 9l4.5-1.5z"/><path d="M5 3l.75 2.25L8 6l-2.25.75L5 9l-.75-2.25L2 6l2.25-.75z"/></svg>
+          <span>AI</span>
+        </div>
+        <input class="sched-input" type="text" id="schedule-input" placeholder='Schedule — e.g. "Call with Himani Thursday 4pm" — or use voice' onkeydown="if(event.key==='Enter')submitSchedule()">
+        <div class="mic" id="mic-btn" onclick="startVoice()" title="Voice input" role="button" aria-label="Voice input">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </div>
+        <button class="btn-p" id="sched-btn" onclick="submitSchedule()" style="font-size:10px;padding:5px 10px;gap:4px">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="12" y1="14" x2="12" y2="18"/><line x1="10" y1="16" x2="14" y2="16"/></svg>
+          Schedule
+        </button>
+      </div>
+      <div class="wk-nav">
+        <div class="wk-arrow" onclick="changeWeek(-1)" aria-label="Previous week"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg></div>
+        <div class="wk-range" id="wk-range-label"></div>
+        <div class="wk-arrow" onclick="changeWeek(1)" aria-label="Next week"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+        <div style="flex:1"></div>
+        <div class="wk-pill" id="wk-last" onclick="setWeekOffset(-1)">Last week</div>
+        <div class="wk-pill on" id="wk-this" onclick="setWeekOffset(0)">This week</div>
+        <div class="wk-pill" id="wk-next" onclick="setWeekOffset(1)">Next week</div>
+      </div>
+      <div id="wk-body"></div>
+    </div>
+
+    <div class="screen" id="screen-meet">
+      <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:4px 14px">
+        <div class="row" onclick="openTrail('Weekly team')"><div style="font-size:10px;color:var(--tm);width:48px;flex-shrink:0">Aug 2026</div><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Weekly team review</div><div style="font-size:11px;color:var(--ts)">Pipeline review and workstream update</div></div><div style="display:flex;gap:3px"><div class="av" style="width:20px;height:20px;background:#7C3AED">S</div><div class="av" style="width:20px;height:20px;background:#2563EB">H</div></div></div>
+        <div class="row" onclick="openTrail('Oxford')"><div style="font-size:10px;color:var(--tm);width:48px;flex-shrink:0">Aug 2026</div><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Partnership call, Oxford Blavatnik</div><div style="font-size:11px;color:var(--ts)">Programme modalities, November launch</div></div><div class="av" style="width:20px;height:20px;background:#D97706">H</div></div>
+        <div class="row" onclick="openTrail('Soma call')"><div style="font-size:10px;color:var(--tm);width:48px;flex-shrink:0">Aug 2026</div><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Network outreach call</div><div style="font-size:11px;color:var(--ts)">Africa contacts and introductions discussed</div></div><div style="display:flex;gap:3px"><div class="av" style="width:20px;height:20px;background:#7C3AED">S</div><div class="av" style="width:20px;height:20px;background:#2563EB">H</div></div></div>
+        <div class="row" style="border-bottom:none" onclick="openTrail('IVCA meeting')"><div style="font-size:10px;color:var(--tm);width:48px;flex-shrink:0">Aug 2026</div><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Partner meeting, event planning</div><div style="font-size:11px;color:var(--ts)">Theme and key partners confirmed</div></div><div class="av" style="width:20px;height:20px;background:#059669">L</div></div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-soa">
+      <div style="display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--ts2);background:var(--bgs);padding:3px 10px;border-radius:10px;margin-bottom:14px;border:0.5px solid rgba(21,128,61,0.2)">FY27 actuals, Apr–Aug 2026, accrual basis</div>
+      <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;overflow:hidden;margin-bottom:14px;overflow-x:auto">
+        <table class="pnl-table"><thead><tr><th style="width:110px">Item</th><th>Apr</th><th>May</th><th>Jun</th><th>Jul</th><th>Aug</th><th>Actual YTD</th><th class="bgt-sep">Budget YTD</th><th>Var.</th></tr></thead><tbody>
+          <tr class="section-head"><td colspan="9">Revenue</td></tr>
+          <tr><td style="padding-left:16px">CB revenue</td><td>2,00,000</td><td>1,50,000</td><td>6,00,000</td><td>1,20,000</td><td>4,50,000</td><td class="pos">15,20,000</td><td class="bgt-sep">15,00,000</td><td class="pos">+20,000</td></tr>
+          <tr><td style="padding-left:16px">Advisory</td><td>1,50,000</td><td style="color:var(--tm)">—</td><td style="color:var(--tm)">—</td><td style="color:var(--tm)">—</td><td>1,70,000</td><td class="pos">3,20,000</td><td class="bgt-sep">5,00,000</td><td class="neg">(1,80,000)</td></tr>
+          <tr class="subtotal"><td>Total revenue</td><td class="pos">3,50,000</td><td class="pos">1,50,000</td><td class="pos">6,00,000</td><td class="pos">1,20,000</td><td class="pos">6,20,000</td><td class="pos">18,40,000</td><td class="bgt-sep">20,00,000</td><td class="neg">(1,60,000)</td></tr>
+          <tr class="section-head"><td colspan="9">Cost of delivery</td></tr>
+          <tr><td style="padding-left:16px">Direct costs</td><td class="neg">(2,80,000)</td><td class="neg">(30,000)</td><td class="neg">(1,50,000)</td><td class="neg">(1,40,000)</td><td class="neg">(1,40,000)</td><td class="neg">(7,40,000)</td><td class="bgt-sep">(6,00,000)</td><td class="neg">(1,40,000)</td></tr>
+          <tr class="subtotal"><td>Gross profit</td><td class="pos">70,000</td><td class="pos">1,20,000</td><td class="pos">4,50,000</td><td class="neg">(20,000)</td><td class="pos">4,80,000</td><td class="pos">11,00,000</td><td class="bgt-sep">14,00,000</td><td class="neg">(3,00,000)</td></tr>
+          <tr class="section-head"><td colspan="9">Operating expenses</td></tr>
+          <tr><td style="padding-left:16px">Salaries</td><td class="neg">(4,50,000)</td><td class="neg">(5,00,000)</td><td class="neg">(5,20,000)</td><td class="neg">(5,20,000)</td><td class="neg">(4,00,000)</td><td class="neg">(23,90,000)</td><td class="bgt-sep">(22,00,000)</td><td class="neg">(1,90,000)</td></tr>
+          <tr><td style="padding-left:16px">Prof. services</td><td class="neg">(60,000)</td><td class="neg">(20,000)</td><td class="neg">(20,000)</td><td class="neg">(1,10,000)</td><td class="neg">(25,000)</td><td class="neg">(2,35,000)</td><td class="bgt-sep">(2,00,000)</td><td class="neg">(35,000)</td></tr>
+          <tr><td style="padding-left:16px">Travel</td><td style="color:var(--tm)">—</td><td style="color:var(--tm)">—</td><td style="color:var(--tm)">—</td><td style="color:var(--tm)">—</td><td class="neg">(28,000)</td><td class="neg">(28,000)</td><td class="bgt-sep">(20,000)</td><td class="neg">(8,000)</td></tr>
+          <tr><td style="padding-left:16px">Employee reimb.</td><td class="neg">(15,000)</td><td style="color:var(--tm)">—</td><td style="color:var(--tm)">—</td><td class="neg">(32,000)</td><td class="neg">(10,000)</td><td class="neg">(57,000)</td><td class="bgt-sep">(50,000)</td><td class="neg">(7,000)</td></tr>
+          <tr><td style="padding-left:16px">Misc</td><td class="neg">(9,000)</td><td class="neg">(9,000)</td><td class="neg">(11,000)</td><td class="neg">(6,000)</td><td class="neg">(3,000)</td><td class="neg">(38,000)</td><td class="bgt-sep">(30,000)</td><td class="neg">(8,000)</td></tr>
+          <tr class="total"><td>EBITDA</td><td class="neg">(4,64,000)</td><td class="neg">(4,09,000)</td><td class="neg">(1,01,000)</td><td class="neg">(6,88,000)</td><td class="pos">94,000</td><td class="neg">(15,68,000)</td><td class="bgt-sep">(10,00,000)</td><td class="neg">(5,68,000)</td></tr>
+        </tbody></table>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:13px 15px"><div style="font-size:10px;color:var(--tm);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:10px">Bank position</div><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:11px;color:var(--ts)">Opening (1 Apr)</span><span style="font-size:11px;font-weight:500;color:var(--tp)">Rs. 3,50,000</span></div><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:11px;color:var(--ts)">Equity raised</span><span style="font-size:11px;font-weight:500;color:var(--ts2)">+Rs. 80,00,000</span></div><div style="display:flex;justify-content:space-between;border-top:0.5px solid var(--bd);padding-top:8px;margin-top:4px"><span style="font-size:11px;font-weight:500;color:var(--tp)">Closing (28 Aug)</span><span style="font-size:12px;font-weight:600;color:var(--tp)">Rs. 2,80,000</span></div></div>
+        <div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:13px 15px"><div style="font-size:10px;color:var(--tm);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:10px">EI commitment</div><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span style="font-size:11px;color:var(--ts)">Annual plan</span><span style="font-size:11px;font-weight:500;color:var(--tp)">Rs. 60,00,000</span></div><div style="display:flex;justify-content:space-between;margin-bottom:10px"><span style="font-size:11px;color:var(--ts)">Disbursed YTD</span><span style="font-size:11px;font-weight:500;color:var(--tp)">Rs. 22,50,000</span></div><div style="height:6px;background:var(--s1);border-radius:3px;overflow:hidden"><div style="height:100%;width:37.5%;background:var(--fa);border-radius:3px"></div></div><div style="font-size:10px;color:var(--tm);margin-top:4px">37.5% disbursed</div></div>
+      </div>
+    </div>
+
+    <div class="screen" id="screen-inv"><div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:4px 14px"><div class="row"><div style="width:52px;flex-shrink:0;font-size:10px;color:var(--tm)">Closed</div><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Strategic investor</div><div style="font-size:11px;color:var(--ts)">Equity tranche received Q4 FY26</div></div><span class="tag" style="background:var(--bgs);color:var(--ts2)">Onboard</span></div><div class="row"><div style="width:52px;flex-shrink:0;font-size:10px;color:var(--tm)">Closed</div><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Rights issue, existing shareholders</div><div style="font-size:11px;color:var(--ts)">Q1 FY27 — all shareholders participated</div></div><span class="tag" style="background:var(--bgs);color:var(--ts2)">Closed</span></div><div class="row"><div style="width:52px;flex-shrink:0;font-size:10px;color:var(--tm)">Stalled</div><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Overseas strategic partner</div><div style="font-size:11px;color:var(--ts)">No response after follow-ups</div></div><span class="tag" style="background:var(--bgw);color:var(--tw)">Stalled</span></div><div class="row" style="border-bottom:none"><div style="width:52px;flex-shrink:0;font-size:10px;color:var(--tm)">Active</div><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Impact fund — funder list</div><div style="font-size:11px;color:var(--ts)">Proposal and contacts expected soon</div></div><span class="tag" style="background:var(--bga);color:var(--ta)">In progress</span></div></div></div>
+    <div class="screen" id="screen-comp"><div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:4px 14px"><div class="row"><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">TDS filing, Q1 FY27</div><div style="font-size:11px;color:var(--ts)">Apr–Jun 2026</div></div><span class="tag" style="background:var(--bgs);color:var(--ts2)">Filed</span></div><div class="row"><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">GST return, August 2026</div><div style="font-size:11px;color:var(--ts)">Due 20 Sep 2026</div></div><span class="tag" style="background:var(--bgw);color:var(--tw)">Due soon</span></div><div class="row"><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Statutory audit, FY26</div></div><span class="tag" style="background:var(--bga);color:var(--ta)">In progress</span></div><div class="row" style="border-bottom:none"><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">ROC annual filing</div><div style="font-size:11px;color:var(--ts)">Due Sep 2026</div></div><span class="tag" style="background:var(--s1);color:var(--ts);border:0.5px solid var(--bd)">Pending</span></div></div></div>
+    <div class="screen" id="screen-cand"><div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;padding:4px 14px"><div class="row"><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Ananya R., ESG Analyst</div><div style="font-size:11px;color:var(--ts)">LinkedIn referral, 3 years experience</div></div><span class="tag" style="background:var(--bga);color:var(--ta)">Interview</span></div><div class="row"><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Karan M., Financial Analyst</div><div style="font-size:11px;color:var(--ts)">Internal referral</div></div><span class="tag" style="background:var(--bgw);color:var(--tw)">Assessment</span></div><div class="row" style="border-bottom:none"><div style="flex:1"><div style="font-size:12px;font-weight:500;color:var(--tp)">Pooja S., Content and partnerships</div><div style="font-size:11px;color:var(--ts)">Direct application</div></div><span class="tag" style="background:var(--s1);color:var(--ts);border:0.5px solid var(--bd)">Review</span></div></div></div>
+    <div class="screen" id="screen-ei"><div style="display:inline-flex;align-items:center;gap:5px;font-size:10px;color:var(--ts2);background:var(--bgs);padding:3px 10px;border-radius:10px;margin-bottom:14px"><i class="ti ti-brand-google" style="font-size:11px" aria-hidden="true"></i>Live from Google Sheets</div><div class="met-grid"><div class="met"><div class="met-l">Total commitment FY27</div><div class="met-v">Rs. 60L</div></div><div class="met"><div class="met-l">Disbursed YTD</div><div class="met-v">Rs. 22.5L</div><div class="met-s">37.5% of annual plan</div></div></div><div style="background:var(--s2);border:0.5px solid var(--bd);border-radius:10px;overflow:hidden"><div style="padding:8px 14px;background:var(--s1);border-bottom:0.5px solid var(--bd);font-size:10px;color:var(--tm);font-weight:500">Disbursement log</div><div style="padding:9px 14px;border-bottom:0.5px solid var(--bd);display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center"><span style="font-size:12px;color:var(--tp)">Investee A, Apr advance</span><span style="font-size:12px;color:var(--tp)">Rs. 60,000</span><span class="tag" style="background:var(--bgs);color:var(--ts2)">Actual</span></div><div style="padding:9px 14px;border-bottom:0.5px solid var(--bd);display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center"><span style="font-size:12px;color:var(--tp)">Investee B, May</span><span style="font-size:12px;color:var(--tp)">Rs. 5,00,000</span><span class="tag" style="background:var(--bgs);color:var(--ts2)">Actual</span></div><div style="padding:9px 14px;border-bottom:0.5px solid var(--bd);display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center"><span style="font-size:12px;color:var(--tp)">Investee B, Jul</span><span style="font-size:12px;color:var(--tp)">Rs. 6,00,000</span><span class="tag" style="background:var(--bgs);color:var(--ts2)">Actual</span></div><div style="padding:9px 14px;display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center"><span style="font-size:12px;color:var(--tp)">Investee B, Aug</span><span style="font-size:12px;color:var(--tp)">Rs. 8,00,000</span><span class="tag" style="background:var(--bgs);color:var(--ts2)">Actual</span></div></div></div>
+
+    <div class="screen" id="screen-todo">
+      <div class="todo-header">
+        <div class="todo-filters">
+          <div class="tf on" id="tf-all" onclick="filterTodos('all')">All</div>
+          <div class="tf" id="tf-todo" onclick="filterTodos('To Do')">To do</div>
+          <div class="tf" id="tf-prog" onclick="filterTodos('In Progress')">In progress</div>
+          <div class="tf" id="tf-done" onclick="filterTodos('Done')">Done</div>
+        </div>
+        <button class="btn-p" onclick="showTodoForm()" style="font-size:10px;padding:5px 10px;gap:3px">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          Add task
+        </button>
+      </div>
+      <div id="todo-form-wrap"></div>
+      <div id="todo-list"></div>
+    </div>
+
+    <div class="detail" id="detail-panel">
+      <div style="margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span id="d-status" class="tag"></span><span id="d-track" class="tag" style="background:var(--s1);color:var(--ts);border:0.5px solid var(--bd)"></span><span id="d-value" style="font-size:11px;color:var(--tm);margin-left:auto"></span></div>
+        <div style="font-size:12px;color:var(--ts);line-height:1.55" id="d-summary"></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px" id="d-meta"></div>
+      <div style="font-size:10px;font-weight:500;color:var(--ts);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">Next steps</div>
+      <div id="d-next" style="margin-bottom:16px"></div>
+      <div style="font-size:10px;font-weight:500;color:var(--ts);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:4px">Conversation trail</div>
+      <div class="tl" id="d-trail"></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="pin-overlay">
+  <div class="modal">
+    <div style="text-align:center;margin-bottom:4px"><div style="font-size:13px;font-weight:500;color:#E8F1F8">Enter your 4-digit PIN</div></div>
+    <div class="pin-dots" id="pin-dots"><div class="dot" id="d0"></div><div class="dot" id="d1"></div><div class="dot" id="d2"></div><div class="dot" id="d3"></div></div>
+    <div id="pin-err" style="font-size:11px;color:#F87171;text-align:center;min-height:16px;margin-bottom:4px"></div>
+    <div class="pin-grid">
+      <div class="pb" onclick="ap('1')">1</div><div class="pb" onclick="ap('2')">2</div><div class="pb" onclick="ap('3')">3</div>
+      <div class="pb" onclick="ap('4')">4</div><div class="pb" onclick="ap('5')">5</div><div class="pb" onclick="ap('6')">6</div>
+      <div class="pb" onclick="ap('7')">7</div><div class="pb" onclick="ap('8')">8</div><div class="pb" onclick="ap('9')">9</div>
+      <div class="pb" onclick="cp()" style="font-size:12px;color:#38506A">&#9003;</div>
+      <div class="pb" onclick="ap('0')">0</div>
+      <div class="pb" onclick="cancelPin()" style="font-size:11px;color:#38506A">Cancel</div>
+    </div>
+  </div>
+</div>
+
+<div class="ae-overlay" id="ae-overlay">
+  <div class="ae-modal">
+    <div class="ae-title">Add log entry</div>
+    <div class="fld-group">
+      <div class="fld-label">Type</div>
+      <select id="ae-type" class="fld">
+        <option>Meeting</option><option>Call</option><option>BD Call</option><option>Investor</option><option>Review</option><option>Planning</option><option>Internal</option>
+      </select>
+    </div>
+    <div class="fld-group" style="margin-top:8px">
+      <div class="fld-label">Title</div>
+      <input id="ae-title" class="fld" type="text" placeholder="Brief description">
+    </div>
+    <div class="fld-row" style="margin-top:8px">
+      <div><div class="fld-label">Date</div><input id="ae-date" class="fld" type="date"></div>
+      <div><div class="fld-label">Module</div><select id="ae-tag" class="fld"><option>CB</option><option>SEM</option><option>Advisory</option><option>Finance</option><option>Compliance</option><option>General</option></select></div>
+    </div>
+    <div class="fld-group" style="margin-top:8px">
+      <div class="fld-label">Note</div>
+      <input id="ae-note" class="fld" type="text" placeholder="One-line context">
+    </div>
+    <div class="fld-group" style="margin-top:8px">
+      <div class="fld-label">People</div>
+      <div class="pe-grid">
+        <label class="pe-cb"><input type="checkbox" class="ae-person" value="Sree"> Sree</label>
+        <label class="pe-cb"><input type="checkbox" class="ae-person" value="Harsh" checked> Harsh</label>
+        <label class="pe-cb"><input type="checkbox" class="ae-person" value="Himani"> Himani</label>
+        <label class="pe-cb"><input type="checkbox" class="ae-person" value="Shikha"> Shikha</label>
+        <label class="pe-cb"><input type="checkbox" class="ae-person" value="Shankar"> Shankar</label>
+        <label class="pe-cb"><input type="checkbox" class="ae-person" value="Devangana"> Devangana</label>
+      </div>
+    </div>
+    <div id="ae-err" style="font-size:11px;color:var(--td);min-height:14px;margin-top:4px"></div>
+    <div class="ae-foot">
+      <button class="btn-sec" onclick="closeAddModal()">Cancel</button>
+      <button class="btn-p" onclick="submitEntry()">Add entry</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast-el" style="position:absolute;bottom:16px;left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:8px;font-size:11px;font-weight:500;z-index:35;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .3s;background:#0D1B2E;color:#E8F1F8;border:0.5px solid rgba(255,255,255,0.1)"></div>
+</div>
+</div>
+
+<script>
+const PIN='1234';
+let pin='',lc=0,lt=0,mgmt=false,prevScreen='cb',weekOffset=0;
+let customEntries={},TODOS=[],todoFilter='all',isListening=false;
+const MTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DAYSF=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+
+const DEFAULT_TODOS=[
+  {id:'t1',title:'Research data — follow up with partner',due:'2026-09-02',priority:'High',status:'To Do',tag:'CB'},
+  {id:'t2',title:'Follow up: SEM deal proposal and contacts',due:'2026-09-01',priority:'High',status:'To Do',tag:'SEM'},
+  {id:'t3',title:'Confirm September training dates with client',due:'2026-08-31',priority:'Medium',status:'In Progress',tag:'CB'},
+  {id:'t4',title:'Check membership renewal status',due:'2026-09-05',priority:'Medium',status:'To Do',tag:'General'},
+  {id:'t5',title:'Client invoice payment follow-up',due:'2026-09-15',priority:'Medium',status:'To Do',tag:'Finance'},
+  {id:'t6',title:'Draft MOU template for new partnership',due:'2026-09-05',priority:'High',status:'In Progress',tag:'SEM'},
+  {id:'t7',title:'Trip expense reimbursement — submit invoice',due:'2026-09-03',priority:'Low',status:'To Do',tag:'Finance'},
+  {id:'t8',title:'November cohort — marketing kickoff',due:'2026-09-08',priority:'High',status:'To Do',tag:'CB'},
+];
+
+function getMondayOfWeek(o){const t=new Date();const dow=t.getDay();const d=new Date(t);d.setDate(t.getDate()+(dow===0?-6:1-dow)+(o*7));d.setHours(0,0,0,0);return d;}
+function dateKey(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function fmtShort(d){return d.getDate()+' '+MTHS[d.getMonth()];}
+function fmtDisplay(ds){const d=new Date(ds+'T00:00:00');return DAYSF[d.getDay()]+', '+fmtShort(d);}
+function isToday(d){const t=new Date();return d.getDate()===t.getDate()&&d.getMonth()===t.getMonth()&&d.getFullYear()===t.getFullYear();}
+function isPast(d){return d<new Date(new Date().setHours(0,0,0,0));}
+function getTodayStr(){return dateKey(new Date());}
+
+const TS={Meeting:'background:var(--bga);color:var(--ta)',Call:'background:var(--bgs);color:var(--ts2)','BD Call':'background:var(--bgp);color:var(--tp2)',Investor:'background:var(--bgd);color:var(--td)',Review:'background:var(--bgw);color:var(--tw)',Planning:'background:var(--s1);color:var(--ts);border:0.5px solid var(--bds)',Internal:'background:var(--s1);color:var(--ts);border:0.5px solid var(--bds)'};
+const AC={Sree:'#7C3AED',Harsh:'#2563EB',Himani:'#D97706',Shikha:'#DC2626',Lakshmi:'#059669',Shankar:'#0891B2',Devangana:'#6B7280'};
+
+const SEED={
+'2026-08-10':[{type:'Review',title:'Module progress check',people:['Shankar'],note:'Progress update, next module to follow'}],
+'2026-08-11':[{type:'Review',title:'Internal module review',people:['Himani','Shikha'],note:'Scope confirmed, delivery on track'},{type:'BD Call',title:'Client exploratory call',people:['Shankar'],note:'New engagement in preliminary discussion'}],
+'2026-08-12':[{type:'Call',title:'Client follow-up call',people:['Sree','Harsh'],note:'Awaiting internal introduction'}],
+'2026-08-13':[{type:'Investor',title:'Deal structure discussion',people:['Sree'],note:'Equity and debt mix under consideration'},{type:'Meeting',title:'Partner meeting, event planning',people:['Lakshmi'],note:'Theme confirmed, key partners on board'}],
+'2026-08-14':[{type:'Internal',title:'Weekly team review',people:['Sree','Harsh','Himani','Shikha','Lakshmi','Shankar','Devangana'],note:'Pipeline and workstream review'},{type:'Meeting',title:'Partnership call',people:['Himani'],note:'Programme modalities, November launch'},{type:'Call',title:'Network outreach call',people:['Sree','Harsh'],note:'Contacts and introductions discussed'}],
+'2026-08-17':[{type:'BD Call',title:'Client follow-up, delivery dates',people:['Himani'],note:'Seeking confirmation on September dates'},{type:'Investor',title:'Deal follow-up',people:['Sree'],note:'Proposal and next steps expected soon'}],
+'2026-08-18':[{type:'BD Call',title:'Partnership follow-up',people:['Himani'],note:'Chasing sign-off on agreement'}],
+'2026-08-19':[{type:'Meeting',title:'Internal standing call',people:['Shikha','Himani'],note:'Next cohort planning and scope discussion'},{type:'Planning',title:'Proposal prep, expanded scope',people:['Sree','Harsh'],note:'Scope addendum and planning session'}],
+'2026-08-20':[{type:'Review',title:'Data follow-up',people:['Harsh'],note:'Awaiting ETA from research partner'},{type:'Review',title:'Module formal closure',people:['Shankar'],note:'Module closed, next module initiated'}],
+'2026-08-21':[{type:'Internal',title:'Weekly team review',people:['Sree','Harsh','Himani','Shikha','Lakshmi','Shankar','Devangana'],note:'Week 34 review, schedule and pipeline'}],
+'2026-08-25':[{type:'Meeting',title:'Client engagement — Day 1',people:['Sree'],note:'On-site briefings and stakeholder meetings'}],
+'2026-08-26':[{type:'Meeting',title:'Client presentation — Day 2',people:['Sree'],note:'Formal presentation to client stakeholders'}],
+'2026-08-27':[{type:'Review',title:'Module delivery',people:['Himani'],note:'Delivery completed — invoice raised'}],
+'2026-08-28':[{type:'BD Call',title:'New module kickoff call',people:['Shankar'],note:'Kickoff completed, scope agreed'},{type:'Internal',title:'Weekly team review',people:['Sree','Harsh','Himani','Shikha','Lakshmi','Shankar','Devangana'],note:'Week 35 review'}],
+};
+
+let logStore={};
+function getEntries(k){return[...(SEED[k]||[]),...(customEntries[k]||[])];}
+
+function renderWeek(){
+  const mon=getMondayOfWeek(weekOffset);
+  const fri=new Date(mon);fri.setDate(mon.getDate()+4);
+  document.getElementById('wk-range-label').textContent=fmtShort(mon)+' – '+fmtShort(fri)+' '+mon.getFullYear();
+  ['wk-last','wk-this','wk-next'].forEach((id,i)=>document.getElementById(id).classList.toggle('on',i-1===weekOffset));
+  logStore={};
+  let html='';
+  for(let i=0;i<5;i++){
+    const day=new Date(mon);day.setDate(mon.getDate()+i);
+    const key=dateKey(day);
+    const entries=getEntries(key);
+    const tc=isToday(day)?'today-head':'';
+    const tb=isToday(day)?' <span style="background:var(--bga);color:var(--ta);font-size:9px;padding:1px 6px;border-radius:8px;text-transform:none">Today</span>':'';
+    const dateLabel=DAYSF[day.getDay()]+', '+fmtShort(day);
+    html+=`<div class="day-block"><div class="day-head ${tc}">${dateLabel}${tb}</div>`;
+    if(!entries.length){html+='<div class="empty-day">No activities logged</div>';}
+    else entries.forEach((e,idx)=>{
+      const done=isPast(day)&&!isToday(day);
+      const ts=TS[e.type]||TS.Internal;
+      const avs=e.people.slice(0,4).map(p=>`<div class="av" title="${p}" style="width:18px;height:18px;font-size:9px;background:${AC[p]||'#64748B'}">${p[0]}</div>`).join('');
+      const isNew=!!(customEntries[key]&&customEntries[key].indexOf(e)>=0);
+      const eid=key+'_'+idx;
+      logStore[eid]={title:e.title,note:e.note,type:e.type,people:e.people,dateLabel};
+      html+=`<div class="log-entry ${done?'done-entry':''} ${isNew?'new-entry':''}" onclick="openLogEntry('${eid}')">
+        <div class="log-done ${done?'checked':''}"></div>
+        <div style="flex:1;min-width:0">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;flex-wrap:wrap">
+            <span class="tag" style="${ts};font-size:9px;padding:1px 6px">${e.type}</span>
+            <span style="font-size:12px;font-weight:500;color:var(--tp)">${e.title}</span>
+            ${isNew?'<span style="font-size:9px;color:var(--ta);font-weight:600">new</span>':''}
+          </div>
+          <div style="font-size:11px;color:var(--ts);line-height:1.45;margin-bottom:4px">${e.note}</div>
+          <div style="display:flex;gap:3px">${avs}${e.people.length>4?`<span style="font-size:10px;color:var(--tm)">+${e.people.length-4}</span>`:''}</div>
+        </div>
+      </div>`;
+    });
+    html+='</div>';
+  }
+  document.getElementById('wk-body').innerHTML=html;
+}
+
+function navigateToDate(ds){
+  const date=new Date(ds+'T00:00:00');
+  const thisMon=getMondayOfWeek(0);
+  const em=new Date(date);
+  const dow=em.getDay();
+  em.setDate(date.getDate()+(dow===0?-6:1-dow));
+  em.setHours(0,0,0,0);
+  weekOffset=Math.round((em-thisMon)/(7*24*60*60*1000));
+}
+
+function openLogEntry(eid){
+  const e=logStore[eid];if(!e)return;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  document.getElementById('detail-panel').classList.add('show');
+  document.getElementById('bar-title').textContent=e.title;
+  document.getElementById('back-btn').style.display='flex';
+  const ts=TS[e.type]||TS.Internal;
+  const bb=document.getElementById('bar-badge');bb.textContent=e.type;bb.style.cssText=ts;
+  document.getElementById('d-status').style.cssText=ts;document.getElementById('d-status').textContent=e.type;
+  document.getElementById('d-track').textContent=e.dateLabel;
+  document.getElementById('d-value').textContent='';
+  document.getElementById('d-summary').textContent=e.note;
+  document.getElementById('d-meta').innerHTML=[{l:'Date',v:e.dateLabel},{l:'Type',v:e.type},{l:'Team',v:e.people.join(', ')}].map(m=>`<div style="background:var(--s1);border-radius:7px;padding:9px 11px"><div style="font-size:10px;color:var(--tm);margin-bottom:2px">${m.l}</div><div style="font-size:12px;font-weight:500;color:var(--tp)">${m.v}</div></div>`).join('');
+  document.getElementById('d-next').innerHTML='<div style="font-size:11px;color:var(--tm);font-style:italic;padding:4px 0">Add follow-up items via the BD or SEM screens.</div>';
+  document.getElementById('d-trail').innerHTML='<div style="font-size:11px;color:var(--tm);font-style:italic;padding:4px 0">View engagement history in CB/Advisory BD or SEM BD.</div>';
+}
+
+function changeWeek(d){weekOffset+=d;renderWeek();}
+function setWeekOffset(o){weekOffset=o;renderWeek();}
+
+function parseLocally(text){
+  const lower=text.toLowerCase();
+  const today=new Date();
+  let type='Meeting';
+  if(/\bcall\b/.test(lower))type='Call';
+  else if(/bd|pitch|follow.?up/.test(lower))type='BD Call';
+  else if(/investor|funder|fund/.test(lower))type='Investor';
+  else if(/review|check/.test(lower))type='Review';
+  else if(/plan|prep|prep/.test(lower))type='Planning';
+  const names=['Sree','Harsh','Himani','Shikha','Devangana','Shankar','Lakshmi'];
+  const people=names.filter(n=>text.includes(n));
+  if(!people.includes('Harsh'))people.push('Harsh');
+  const dayNames=['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  let targetDate=new Date(today);
+  let matched=false;
+  if(/\btoday\b/.test(lower)){matched=true;}
+  else if(/\btomorrow\b/.test(lower)){targetDate.setDate(today.getDate()+1);matched=true;}
+  else{
+    for(let i=0;i<dayNames.length;i++){
+      if(lower.includes(dayNames[i])){
+        let diff=i-today.getDay();
+        if(diff<=0)diff+=7;
+        targetDate.setDate(today.getDate()+diff);
+        matched=true;break;
+      }
+    }
+  }
+  if(!matched)targetDate=new Date(today);
+  const titleClean=text.trim().charAt(0).toUpperCase()+text.trim().slice(1);
+  return{title:titleClean,date:dateKey(targetDate),type,people,note:type+' — added via scheduling'};
+}
+
+function submitSchedule(){
+  const input=document.getElementById('schedule-input');
+  const text=input.value.trim();
+  if(!text){showToast('Enter something to schedule first',true);return;}
+  const btn=document.getElementById('sched-btn');
+  btn.disabled=true;
+  btn.style.opacity='0.7';
+  const parsed=parseLocally(text);
+  if(!customEntries[parsed.date])customEntries[parsed.date]=[];
+  customEntries[parsed.date].push({type:parsed.type,title:parsed.title,people:parsed.people,note:parsed.note});
+  navigateToDate(parsed.date);
+  renderWeek();
+  input.value='';
+  btn.disabled=false;btn.style.opacity='1';
+  showToast('"'+parsed.title+'" added to '+fmtDisplay(parsed.date));
+}
+
+function startVoice(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){showToast('Voice not supported in this browser',true);return;}
+  if(isListening)return;
+  const rec=new SR();rec.lang='en-IN';rec.interimResults=false;
+  isListening=true;
+  const btn=document.getElementById('mic-btn');
+  btn.classList.add('listening');
+  rec.onresult=(e)=>{
+    document.getElementById('schedule-input').value=e.results[0][0].transcript;
+    isListening=false;btn.classList.remove('listening');
+    submitSchedule();
+  };
+  rec.onerror=rec.onend=()=>{isListening=false;btn.classList.remove('listening');};
+  rec.start();
+}
+
+function showToast(msg,isError=false){
+  const t=document.getElementById('toast-el');
+  t.textContent=msg;
+  t.style.background=isError?'var(--bgd)':'#0D1B2E';
+  t.style.color=isError?'var(--td)':'#E8F1F8';
+  t.style.opacity='1';
+  clearTimeout(t._t);
+  t._t=setTimeout(()=>{t.style.opacity='0';},3000);
+}
+
+function handleAddBtn(){
+  if(document.getElementById('screen-weekly').classList.contains('on')){openAddModal();}
+  else{showToast('Go to weekly log to add an entry');}
+}
+function openAddModal(){
+  document.getElementById('ae-date').value=getTodayStr();
+  document.getElementById('ae-title').value='';
+  document.getElementById('ae-note').value='';
+  document.getElementById('ae-err').textContent='';
+  document.querySelectorAll('.ae-person').forEach(cb=>{cb.checked=cb.value==='Harsh';});
+  document.getElementById('ae-overlay').classList.add('show');
+}
+function closeAddModal(){document.getElementById('ae-overlay').classList.remove('show');}
+function submitEntry(){
+  const title=document.getElementById('ae-title').value.trim();
+  if(!title){document.getElementById('ae-err').textContent='Title is required';return;}
+  const type=document.getElementById('ae-type').value;
+  const note=document.getElementById('ae-note').value.trim()||type+' logged';
+  const date=document.getElementById('ae-date').value;
+  const people=Array.from(document.querySelectorAll('.ae-person:checked')).map(cb=>cb.value);
+  if(!people.length){document.getElementById('ae-err').textContent='Select at least one person';return;}
+  if(!customEntries[date])customEntries[date]=[];
+  customEntries[date].push({type,title,people,note});
+  closeAddModal();navigateToDate(date);renderWeek();
+  showToast('"'+title+'" added to the log');
+}
+
+async function loadTodos(){
+  try{const r=await window.storage.get('ecube-todos');if(r&&r.value){const s=JSON.parse(r.value);return s.length>0?s:DEFAULT_TODOS;}return DEFAULT_TODOS;}
+  catch(e){return DEFAULT_TODOS;}
+}
+async function saveTodos(){try{await window.storage.set('ecube-todos',JSON.stringify(TODOS));}catch(e){}}
+
+function renderTodos(){
+  let filtered=TODOS.filter(t=>todoFilter==='all'||t.status===todoFilter);
+  const po={High:0,Medium:1,Low:2};
+  filtered.sort((a,b)=>{
+    if(a.status==='Done'&&b.status!=='Done')return 1;
+    if(b.status==='Done'&&a.status!=='Done')return -1;
+    return (po[a.priority]||1)-(po[b.priority]||1);
+  });
+  const pc={High:'pri-h',Medium:'pri-m',Low:'pri-l'};
+  const sc={'To Do':'background:var(--s1);color:var(--ts);border:0.5px solid var(--bds)','In Progress':'background:var(--bga);color:var(--ta)',Done:'background:var(--bgs);color:var(--ts2)'};
+  if(!filtered.length){document.getElementById('todo-list').innerHTML='<div style="font-size:11px;color:var(--tm);padding:16px 0;text-align:center">No tasks in this view.</div>';return;}
+  document.getElementById('todo-list').innerHTML=filtered.map(t=>{
+    const done=t.status==='Done';
+    const dueDate=t.due?new Date(t.due+'T00:00:00'):null;
+    const overdue=dueDate&&dueDate<new Date()&&!done;
+    return `<div class="todo-item ${done?'done-t':''}">
+      <div class="t-cb ${done?'done':''}" onclick="toggleTodo('${t.id}')">
+        ${done?'<svg width="8" height="8" viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>':''}
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:12px;font-weight:500;color:${done?'var(--tm)':'var(--tp)'};margin-bottom:4px;${done?'text-decoration:line-through':''}">${t.title}</div>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+          <span class="tag ${pc[t.priority]||'pri-m'}" style="font-size:9px;padding:1px 6px">${t.priority}</span>
+          <span class="tag" style="${sc[t.status]||sc['To Do']};font-size:9px;padding:1px 6px">${t.status}</span>
+          <span class="tag" style="background:var(--s1);color:var(--tm);border:0.5px solid var(--bd);font-size:9px;padding:1px 6px">${t.tag}</span>
+          ${dueDate?`<span style="font-size:10px;color:${overdue?'var(--td)':'var(--tm)'};font-weight:${overdue?600:400}">${dueDate.getDate()+' '+MTHS[dueDate.getMonth()]}</span>`:''}
+        </div>
+      </div>
+      <div onclick="deleteTodo('${t.id}')" style="cursor:pointer;padding:4px;color:var(--tm);flex-shrink:0;font-size:14px">&times;</div>
+    </div>`;
+  }).join('');
+}
+
+function filterTodos(f){
+  todoFilter=f;
+  document.querySelectorAll('.tf').forEach(el=>el.classList.remove('on'));
+  const map={all:'tf-all','To Do':'tf-todo','In Progress':'tf-prog',Done:'tf-done'};
+  const el=document.getElementById(map[f]);if(el)el.classList.add('on');
+  renderTodos();
+}
+async function toggleTodo(id){
+  const t=TODOS.find(x=>x.id===id);if(!t)return;
+  const cy={'To Do':'In Progress','In Progress':'Done',Done:'To Do'};
+  t.status=cy[t.status]||'To Do';
+  await saveTodos();renderTodos();
+}
+async function deleteTodo(id){
+  TODOS=TODOS.filter(t=>t.id!==id);await saveTodos();renderTodos();
+}
+function showTodoForm(){
+  const w=document.getElementById('todo-form-wrap');
+  if(w.innerHTML){w.innerHTML='';return;}
+  w.innerHTML=`<div class="t-add-form">
+    <div style="font-size:12px;font-weight:500;color:var(--tp);margin-bottom:10px">New task</div>
+    <input id="tf-title" class="fld" type="text" placeholder="Task title" style="margin-bottom:8px">
+    <div class="fld-row" style="margin-bottom:8px">
+      <select id="tf-pri" class="fld"><option>High</option><option selected>Medium</option><option>Low</option></select>
+      <select id="tf-tag" class="fld"><option>CB</option><option>SEM</option><option>Advisory</option><option>Finance</option><option>Compliance</option><option>General</option></select>
+    </div>
+    <div class="fld-row" style="margin-bottom:10px">
+      <input id="tf-due" class="fld" type="date">
+      <select id="tf-status" class="fld"><option>To Do</option><option>In Progress</option><option>Done</option></select>
+    </div>
+    <div id="tf-err" style="font-size:11px;color:var(--td);min-height:14px;margin-bottom:6px"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn-sec" onclick="document.getElementById('todo-form-wrap').innerHTML=''">Cancel</button>
+      <button class="btn-p" onclick="addTodo()" style="font-size:11px">Save task</button>
+    </div>
+  </div>`;
+}
+async function addTodo(){
+  const title=document.getElementById('tf-title').value.trim();
+  if(!title){document.getElementById('tf-err').textContent='Title is required';return;}
+  const t={id:'t'+Date.now(),title,priority:document.getElementById('tf-pri').value,tag:document.getElementById('tf-tag').value,due:document.getElementById('tf-due').value||'',status:document.getElementById('tf-status').value};
+  TODOS.unshift(t);await saveTodos();
+  document.getElementById('todo-form-wrap').innerHTML='';
+  renderTodos();showToast('"'+title+'" added to your tasks');
+}
+
+const SCREENS={cb:{title:'CB and advisory BD',badge:'Shikha · Himani · Shankar',bgC:'var(--bgs)',tC:'var(--ts2)'},sem:{title:'SEM BD',badge:'Devangana',bgC:'var(--bgp)',tC:'var(--tp2)'},co:{title:'Companies',badge:'All team',bgC:'var(--bgs)',tC:'var(--ts2)'},fin:{title:'Financials',badge:'All team',bgC:'var(--bgs)',tC:'var(--ts2)'},weekly:{title:'Weekly log',badge:'Sree · Harsh',bgC:'var(--bgd)',tC:'var(--td)'},meet:{title:'Meetings',badge:'Sree · Harsh',bgC:'var(--bgd)',tC:'var(--td)'},soa:{title:'Statement of accounts',badge:'Sree · Harsh',bgC:'var(--bgd)',tC:'var(--td)'},inv:{title:'Investor conversations',badge:'Sree · Harsh',bgC:'var(--bgd)',tC:'var(--td)'},comp:{title:'Compliance',badge:'Harsh · Sree',bgC:'var(--bgd)',tC:'var(--td)'},cand:{title:'Candidates',badge:'Harsh · Sree',bgC:'var(--bgd)',tC:'var(--td)'},ei:{title:'EI tracker',badge:'Harsh · Sree',bgC:'var(--bgd)',tC:'var(--td)'},todo:{title:'Personal tasks',badge:'Harsh',bgC:'var(--bgd)',tC:'var(--td)'}};
+
+const TRAILS={
+'Apollo Tyres':{status:'Active',stBg:'var(--bgs)',stC:'var(--ts2)',track:'CB, e-learning',value:'Rs. 2.8L',summary:'NBS e-learning delivered. Invoice raised — payment pending.',meta:[{l:'Owner',v:'Himani'},{l:'Delivered',v:'Aug 2026'},{l:'Value',v:'Rs. 2,80,000'},{l:'Payment',v:'Pending'}],next:[{d:'Sep 2026',a:'Follow up for payment'},{d:'New BD',a:'Explore next scope with client'}],trail:[{date:'Aug 2026',lbl:'Delivered',who:'Himani',note:'Module delivery. Invoice raised.',done:true},{date:'Aug 2026',lbl:'In progress',who:'Himani',note:'Revisions underway.',done:true},{date:'Jun 2026',lbl:'Proposal sent',who:'Shikha',note:'Scope and delivery agreed.',done:true}]},
+'Concentrix Uganda':{status:'Active',stBg:'var(--bgs)',stC:'var(--ts2)',track:'SEM, debt',value:'$25M',summary:'Green bond framework. Scope expanded. Client travel completed. Expanded scope invoice unpaid.',meta:[{l:'Owner',v:'Sree'},{l:'Country',v:'Uganda'},{l:'Size',v:'$25M'},{l:'Exchange',v:'SEM, Mauritius'}],next:[{d:'Sep 2026',a:'Follow up on expanded scope payment'},{d:'Sep 2026',a:'Explore SEM outreach partnership'}],trail:[{date:'Aug 2026',lbl:'Client travel',who:'Sree',note:'On-site engagement completed.',done:true},{date:'Aug 2026',lbl:'Scope expansion',who:'Sree',note:'Additional workstreams added.',done:true},{date:'Apr 2026',lbl:'T1 received',who:'Harsh',note:'First tranche received.',done:true}]},
+'Oxford':{status:'Active',stBg:'var(--bgs)',stC:'var(--ts2)',track:'CB, partnership',value:'Rs. 1.8L',summary:'Payment received. Nov launch confirmed. Marketing in Sep.',meta:[{l:'Owner',v:'Himani'},{l:'Partner',v:'Oxford Blavatnik'},{l:'Launch',v:'Nov 2026'},{l:'Received',v:'Aug 2026'}],next:[{d:'Sep 2026',a:'Start November cohort marketing — 2 month window'}],trail:[{date:'Aug 2026',lbl:'Payment received',who:'Harsh',note:'First tranche received.',done:true},{date:'Aug 2026',lbl:'MOU in progress',who:'Himani',note:'Partnership confirmed. Modalities being finalised.',done:true}]},
+'Dalmia Human Rights':{status:'Proposal Sent',stBg:'var(--bgw)',stC:'var(--tw)',track:'CB, bespoke',value:'Rs. 1.2L',summary:'Human rights training. September, Delhi, in-person.',meta:[{l:'Owner',v:'Himani'},{l:'Value',v:'Rs. 1,20,000'},{l:'Delivery',v:'Sep 2026'},{l:'Venue',v:'Delhi'}],next:[{d:'Sep 2026',a:'Confirm final dates and logistics'}],trail:[{date:'Aug 2026',lbl:'Dates confirmed',who:'Himani',note:'In-person, Delhi.',done:true},{date:'Jul 2026',lbl:'Proposal sent',who:'Himani',note:'Scope and expert submitted.',done:true}]},
+'Jibu':{status:'In Discussion',stBg:'var(--bga)',stC:'var(--ta)',track:'SEM, debt + equity',value:'$15M',summary:'Equity and debt mix. DFI connection made.',meta:[{l:'Owner',v:'Sree'},{l:'Country',v:'Kenya'},{l:'Size',v:'$15M'},{l:'Type',v:'Debt + equity'}],next:[{d:'ASAP',a:'Follow up on commercial proposal'},{d:'Sep',a:'Reconnect with DFI contact'}],trail:[{date:'Aug 2026',lbl:'DFI connection',who:'Devangana',note:'Credit guarantee contact introduced.',done:true}]},
+'Mufin':{status:'In Discussion',stBg:'var(--bga)',stC:'var(--ta)',track:'SEM, debt',value:'TBD',summary:'Awaiting introduction to CFO.',meta:[{l:'Owner',v:'Sree, Harsh'},{l:'Country',v:'India'},{l:'Type',v:'Debt'},{l:'Contact',v:'CFO (pending intro)'}],next:[{d:'ASAP',a:'Request CFO introduction'}],trail:[{date:'Aug 2026',lbl:'Follow-up call',who:'Sree, Harsh',note:'Awaiting CFO introduction.',done:true}]},
+'BSES Ethics':{status:'Active',stBg:'var(--bgs)',stC:'var(--ts2)',track:'CB, e-learning',value:'Rs. 1.5L',summary:'Ethics module. Kickoff done. Safety module formally closed.',meta:[{l:'Owner',v:'Shankar'},{l:'Value',v:'Rs. 1,50,000'},{l:'Predecessor',v:'Safety module'}],next:[{d:'Sep 2026',a:'Scope call with client team'}],trail:[{date:'Aug 2026',lbl:'Kickoff call',who:'Shankar',note:'Ethics module initiated.',done:true},{date:'Aug 2026',lbl:'Safety module closed',who:'Shankar',note:'Safety module formally delivered.',done:true}]},
+'TSSC Skill Dev':{status:'Completed',stBg:'var(--bgs)',stC:'var(--ts2)',track:'CB, e-learning',value:'Rs. 5.5L',summary:'Fully paid. Final tranche received.',meta:[{l:'Owner',v:'Shankar'},{l:'Delivered',v:'Jun 2026'},{l:'Value',v:'Rs. 5,50,000'},{l:'Payment',v:'Fully received'}],next:[{d:'New engagement',a:'Second e-learning project in preliminary discussion'}],trail:[{date:'Aug 2026',lbl:'Final tranche received',who:'Harsh',note:'Fully paid.',done:true},{date:'Jun 2026',lbl:'Delivered',who:'Shankar',note:'Module delivered.',done:true}]},
+'Weekly team':{status:'Completed',stBg:'var(--bgs)',stC:'var(--ts2)',track:'Internal',value:'',summary:'Weekly review — pipeline and workstream update.',meta:[{l:'Date',v:'Aug 2026'},{l:'Chair',v:'Sree'},{l:'Team',v:'Full team'}],next:[{d:'Next week',a:'Regular review to continue'}],trail:[{date:'Aug 2026',lbl:'Meeting held',who:'All team',note:'Full pipeline review.',done:true}]},
+'Soma call':{status:'Completed',stBg:'var(--bgs)',stC:'var(--ts2)',track:'SEM, outreach',value:'',summary:'Africa outreach network call. Contacts discussed.',meta:[{l:'Date',v:'Aug 2026'},{l:'Attendees',v:'Sree, Harsh'}],next:[{d:'ASAP',a:'Send detailed ask on introductions'}],trail:[{date:'Aug 2026',lbl:'Call',who:'Sree, Harsh',note:'Africa contacts discussed.',done:true}]},
+'IVCA meeting':{status:'Completed',stBg:'var(--bgs)',stC:'var(--ts2)',track:'CB, partnership',value:'',summary:'Pitchathon planning. Key partners confirmed.',meta:[{l:'Date',v:'Aug 2026'},{l:'Partners',v:'IVCA, SPJMR, IBC'}],next:[{d:'ASAP',a:'Confirm final dates'}],trail:[{date:'Aug 2026',lbl:'Meeting held',who:'Lakshmi',note:'Theme and partners confirmed.',done:true}]},
+'Earth Inherited Biodiversity':{status:'Completed',stBg:'var(--bgs)',stC:'var(--ts2)',track:'CB, bespoke',value:'TBD',summary:'Delivered Q1 FY27. Well received. Next batch of courses planned.',meta:[{l:'Owner',v:'Himani'},{l:'Partner',v:'Earth Inherited'},{l:'Delivered',v:'Q1 FY27'}],next:[{d:'Sep 2026',a:'Goal: additional courses including sustainable finance'}],trail:[{date:'Jul 2026',lbl:'Delivered',who:'Himani',note:'Positive participant feedback.',done:true}]},
+};
+
+function goScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  document.querySelectorAll('.detail').forEach(s=>s.classList.remove('show'));
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
+  const sc=document.getElementById('screen-'+id);if(sc)sc.classList.add('on');
+  const ni=document.getElementById('ni-'+id);if(ni)ni.classList.add('on');
+  const cfg=SCREENS[id]||SCREENS.cb;
+  document.getElementById('bar-title').textContent=cfg.title;
+  const bb=document.getElementById('bar-badge');bb.textContent=cfg.badge;bb.style.background=cfg.bgC;bb.style.color=cfg.tC;
+  document.getElementById('back-btn').style.display='none';
+  if(id==='weekly')renderWeek();
+  if(id==='todo')loadTodos().then(t=>{TODOS=t;renderTodos();});
+  prevScreen=id;
+}
+function openTrail(key){
+  const d=TRAILS[key];if(!d)return;
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  document.getElementById('detail-panel').classList.add('show');
+  document.getElementById('bar-title').textContent=key;
+  document.getElementById('back-btn').style.display='flex';
+  const bb=document.getElementById('bar-badge');bb.textContent=d.status;bb.style.background=d.stBg;bb.style.color=d.stC;
+  document.getElementById('d-status').style.cssText=`background:${d.stBg};color:${d.stC}`;document.getElementById('d-status').textContent=d.status;
+  document.getElementById('d-track').textContent=d.track;
+  document.getElementById('d-value').textContent=d.value?'Value: '+d.value:'';
+  document.getElementById('d-summary').textContent=d.summary;
+  document.getElementById('d-meta').innerHTML=d.meta.map(m=>`<div style="background:var(--s1);border-radius:7px;padding:9px 11px"><div style="font-size:10px;color:var(--tm);margin-bottom:2px">${m.l}</div><div style="font-size:12px;font-weight:500;color:var(--tp)">${m.v}</div></div>`).join('');
+  document.getElementById('d-next').innerHTML=d.next.map(n=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:7px 0;border-bottom:0.5px solid var(--bd)"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--ta)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px"><polyline points="9 18 15 12 9 6"/></svg><div><div style="font-size:11px;color:var(--tp)">${n.a}</div><div style="font-size:10px;color:var(--tm)">${n.d}</div></div></div>`).join('');
+  document.getElementById('d-trail').innerHTML=d.trail.map(t=>`<div class="tl-item"><div class="tl-dot ${t.done?'done':''}"></div><div class="tl-date">${t.date}</div><div class="tl-label">${t.lbl}</div><div class="tl-note">${t.note}</div><div class="tl-who">&#9900; ${t.who}</div></div>`).join('');
+}
+function goBack(){document.getElementById('detail-panel').classList.remove('show');goScreen(prevScreen);}
+function logoClick(){const now=Date.now();if(now-lt>2000)lc=0;lc++;lt=now;if(lc>=3&&!mgmt){lc=0;pin='';updateDots();document.getElementById('pin-err').textContent='';document.getElementById('pin-overlay').classList.add('show');}}
+function ap(d){if(pin.length>=4)return;pin+=d;updateDots();if(pin.length===4)setTimeout(checkPin,120);}
+function cp(){if(pin.length>0){pin=pin.slice(0,-1);updateDots();document.getElementById('pin-err').textContent='';}}
+function cancelPin(){pin='';updateDots();document.getElementById('pin-overlay').classList.remove('show');}
+function updateDots(){for(let i=0;i<4;i++)document.getElementById('d'+i).classList.toggle('on',i<pin.length);}
+function checkPin(){if(pin===PIN){mgmt=true;document.getElementById('mgmt-nav').style.display='block';document.getElementById('pin-overlay').classList.remove('show');showToast('Management section unlocked');}else{document.getElementById('pin-err').textContent='Incorrect PIN.';pin='';updateDots();}}
+function updateDate(){const n=new Date();document.getElementById('live-date').textContent=DAYS[n.getDay()]+', '+n.getDate()+' '+MTHS[n.getMonth()]+' '+n.getFullYear();}
+updateDate();setInterval(updateDate,60000);
+</script>
