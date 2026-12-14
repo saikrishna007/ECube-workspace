@@ -531,6 +531,173 @@ select pg_temp.check('anonymous: cannot change a stage',
   pg_temp.refused($q$select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Active'))$q$));
 reset role;
 
+-- ================= 008 weekly log, meetings, tasks and Today =================
+-- b and c are team members, a is management. E1 and E3 are owned by b, E2 by c.
+
+-- Dates and times: a meeting at 11 pm stays on its own date.
+select pg_temp.check('meetings: 11 pm India time is 5:30 pm UTC the same day',
+  public.activity_starts_at('2026-12-14', '23:00') = '2026-12-14 17:30:00+00');
+select pg_temp.check('meetings: 11 pm stays on its date in India time',
+  (public.activity_starts_at('2026-12-14', '23:00') at time zone 'Asia/Kolkata')::date = '2026-12-14');
+select pg_temp.check('meetings: with no times a meeting lasts the whole day',
+  public.activity_ends_at('2026-12-14', null, null) = '2026-12-14 18:30:00+00');
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: logs an 11 pm meeting with no engagement, and its date is kept',
+  pg_temp.affected($q$insert into public.activities (type, date, start_time, end_time, title, module_tag)
+    values ('meeting', public.today_ist(), '23:00', '23:45', 'Sample late meeting', 'general')$q$) = 1
+  and pg_temp.rows_of($q$select * from public.activity_list where title = 'Sample late meeting' and date = public.today_ist() and start_time = '23:00'$q$) = 1);
+select pg_temp.check('management: times are only for meetings and calls',
+  pg_temp.refused($q$insert into public.activities (type, start_time, title) values ('note', '10:00', 'x')$q$));
+select pg_temp.check('management: a meeting cannot end before it starts',
+  pg_temp.refused($q$insert into public.activities (type, start_time, end_time, title) values ('meeting', '11:00', '10:00', 'x')$q$));
+select pg_temp.check('management: an end time needs a start time',
+  pg_temp.refused($q$insert into public.activities (type, end_time, title) values ('meeting', '10:00', 'x')$q$));
+select pg_temp.check('management: notes after the meeting are only for meetings and calls',
+  pg_temp.refused($q$insert into public.activities (type, title, after_note) values ('note', 'x', 'y')$q$));
+select pg_temp.check('management: a weekly log entry on an engagement goes into its trail',
+  pg_temp.affected($q$insert into public.activities (engagement_id, type, title, module_tag)
+    values ('00000000-0000-0000-0000-0000000e0001', 'review', 'Sample weekly review of E1', 'cb')$q$) = 1);
+select pg_temp.check('management: weekly log reads unlinked and investor entries',
+  pg_temp.rows_of($q$select * from public.activity_list where engagement_id is null or type = 'investor'$q$) >= 3);
+reset role;
+
+-- Planned meetings: logged three days ago for yesterday on E1 (b's), and one
+-- logged after the event (a record, needs nothing more), and one in future.
+insert into public.activities (id, engagement_id, type, date, start_time, title, created_at, module_tag) values
+  ('00000000-0000-0000-0000-0000000a0001', '00000000-0000-0000-0000-0000000e0001', 'meeting',
+   public.today_ist() - 1, '10:00', 'Sample planned meeting', now() - interval '3 days', 'cb'),
+  ('00000000-0000-0000-0000-0000000a0002', '00000000-0000-0000-0000-0000000e0001', 'call',
+   public.today_ist() - 1, '15:00', 'Sample call logged afterwards', now(), 'cb'),
+  ('00000000-0000-0000-0000-0000000a0003', '00000000-0000-0000-0000-0000000e0001', 'meeting',
+   public.today_ist() + 2, '11:00', 'Sample future meeting', now(), 'cb'),
+  ('00000000-0000-0000-0000-0000000a0004', '00000000-0000-0000-0000-0000000e0001', 'meeting',
+   public.today_ist() - 40, '11:00', 'Sample old planned meeting', now() - interval '45 days', 'cb');
+-- E1 has not been touched for 30 days and is no longer snoozed.
+set local ecube.touching = 'on';
+update public.engagements set last_touched_at = now() - interval '30 days', snoozed_until = null, snooze_reason = null where id = '00000000-0000-0000-0000-0000000e0001';
+set local ecube.touching = 'off';
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: weekly log rule holds, no unlinked or investor entries',
+  pg_temp.rows_of($q$select * from public.activity_list where engagement_id is null or type = 'investor'$q$) = 0);
+select pg_temp.check('team: sees the weekly log entry in the trail of their engagement',
+  pg_temp.rows_of($q$select * from public.activities where engagement_id = '00000000-0000-0000-0000-0000000e0001' and title = 'Sample weekly review of E1'$q$) = 1);
+select pg_temp.check('Today: a planned meeting that is over and has no notes is listed for its owner',
+  pg_temp.rows_of($q$select * from public.today_meetings_without_notes where is_mine$q$) = 1
+  and pg_temp.rows_of($q$select * from public.today_meetings_without_notes where id = '00000000-0000-0000-0000-0000000a0001' and is_mine$q$) = 1);
+select pg_temp.check('Today: a call logged after it happened is not listed',
+  pg_temp.rows_of($q$select * from public.today_meetings_without_notes where id = '00000000-0000-0000-0000-0000000a0002'$q$) = 0);
+select pg_temp.check('Today: a future meeting is not listed, and is not past',
+  pg_temp.rows_of($q$select * from public.today_meetings_without_notes where id = '00000000-0000-0000-0000-0000000a0003'$q$) = 0
+  and pg_temp.rows_of($q$select * from public.activity_list where id = '00000000-0000-0000-0000-0000000a0003' and not is_past$q$) = 1);
+select pg_temp.check('Today: a planned meeting older than the notes window is not listed',
+  pg_temp.rows_of($q$select * from public.today_meetings_without_notes where id = '00000000-0000-0000-0000-0000000a0004'$q$) = 0);
+select pg_temp.check('Today: my stale engagement is listed',
+  pg_temp.rows_of($q$select * from public.today_stale_engagements where id = '00000000-0000-0000-0000-0000000e0001' and is_mine$q$) = 1);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check('Today: another member''s meeting is not marked as mine',
+  pg_temp.rows_of($q$select * from public.today_meetings_without_notes where is_mine$q$) = 0);
+select pg_temp.check('Today: another member''s stale engagement is not marked as mine',
+  pg_temp.rows_of($q$select * from public.today_stale_engagements where id = '00000000-0000-0000-0000-0000000e0001' and is_mine$q$) = 0);
+select pg_temp.check('team: cannot write notes on another member''s meeting',
+  pg_temp.affected($q$update public.activities set after_note = 'x' where id = '00000000-0000-0000-0000-0000000a0001'$q$) = 0);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: writes notes after their own meeting',
+  pg_temp.affected($q$update public.activities set after_note = 'Sample: agreed next steps' where id = '00000000-0000-0000-0000-0000000a0001'$q$) = 1);
+select pg_temp.check('Today: a meeting with notes drops off the list',
+  pg_temp.rows_of($q$select * from public.today_meetings_without_notes where id = '00000000-0000-0000-0000-0000000a0001'$q$) = 0);
+
+-- Tasks
+select pg_temp.check('team: adds their own task',
+  pg_temp.affected($q$insert into public.tasks (id, title, priority, due_date, tag) values
+    ('00000000-0000-0000-0000-0000000f0001', 'Sample overdue task', 'high', public.today_ist() - 2, 'bd'),
+    ('00000000-0000-0000-0000-0000000f0002', 'Sample task due today', 'medium', public.today_ist(), null),
+    ('00000000-0000-0000-0000-0000000f0003', 'Sample later task', 'low', public.today_ist() + 5, null)$q$) = 3);
+select pg_temp.check('team: cannot add a task for someone else',
+  pg_temp.refused($q$insert into public.tasks (owner_id, title) values ('00000000-0000-0000-0000-00000000000c', 'x')$q$));
+select pg_temp.check('team: cannot hand a task to someone else',
+  pg_temp.refused($q$update public.tasks set owner_id = '00000000-0000-0000-0000-00000000000c' where id = '00000000-0000-0000-0000-0000000f0001'$q$));
+select pg_temp.check('team: a blank title is refused',
+  pg_temp.refused($q$insert into public.tasks (title) values ('  ')$q$));
+select pg_temp.check('team: priority must be High, Medium or Low',
+  pg_temp.refused($q$insert into public.tasks (title, priority) values ('x', 'urgent')$q$));
+select pg_temp.check('tasks: overdue and due today are worked out in India time',
+  pg_temp.rows_of($q$select * from public.task_list where id = '00000000-0000-0000-0000-0000000f0001' and due_state = 'overdue' and days_overdue = 2$q$) = 1
+  and pg_temp.rows_of($q$select * from public.task_list where id = '00000000-0000-0000-0000-0000000f0002' and due_state = 'today'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.task_list where id = '00000000-0000-0000-0000-0000000f0003' and due_state = 'later'$q$) = 1);
+select pg_temp.check('Today: my overdue and due-today tasks are listed, later ones are not',
+  pg_temp.rows_of($q$select * from public.today_tasks where is_mine$q$) = 2);
+select pg_temp.check('tasks: marking done records when, and Today drops it',
+  pg_temp.affected($q$update public.tasks set status = 'done' where id = '00000000-0000-0000-0000-0000000f0002'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.tasks where id = '00000000-0000-0000-0000-0000000f0002' and done_at is not null$q$) = 1
+  and pg_temp.rows_of($q$select * from public.today_tasks where id = '00000000-0000-0000-0000-0000000f0002'$q$) = 0);
+select pg_temp.check('tasks: moving back to To do clears the done time',
+  pg_temp.affected($q$update public.tasks set status = 'todo' where id = '00000000-0000-0000-0000-0000000f0002'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.tasks where id = '00000000-0000-0000-0000-0000000f0002' and done_at is null$q$) = 1);
+select pg_temp.check('tasks: the done time cannot be set by hand',
+  pg_temp.affected($q$update public.tasks set done_at = now() where id = '00000000-0000-0000-0000-0000000f0003'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.tasks where id = '00000000-0000-0000-0000-0000000f0003' and done_at is null$q$) = 1);
+select pg_temp.check('team: archives and restores a task',
+  pg_temp.affected($q$update public.tasks set deleted_at = now() where id = '00000000-0000-0000-0000-0000000f0003'$q$) = 1
+  and pg_temp.affected($q$update public.tasks set deleted_at = null where id = '00000000-0000-0000-0000-0000000f0003'$q$) = 1);
+select pg_temp.check('team: cannot hard delete a task',
+  pg_temp.affected($q$delete from public.tasks$q$) = 0);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.affected($q$insert into public.tasks (id, title, due_date) values ('00000000-0000-0000-0000-0000000f0004', 'Sample task of c', public.today_ist())$q$);
+select pg_temp.check('team: cannot see another member''s tasks',
+  pg_temp.rows_of('select * from public.tasks') = 1
+  and pg_temp.rows_of('select * from public.task_list') = 1
+  and pg_temp.rows_of('select * from public.today_tasks') = 1);
+select pg_temp.check('team: cannot change another member''s task',
+  pg_temp.affected($q$update public.tasks set title = 'Hacked' where id = '00000000-0000-0000-0000-0000000f0001'$q$) = 0);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: reads every task',
+  pg_temp.rows_of('select * from public.tasks') = 4);
+select pg_temp.check('management: Today team view shows others'' tasks, not marked as mine',
+  pg_temp.rows_of($q$select * from public.today_tasks where not is_mine and person_name is not null$q$) = 3
+  and pg_temp.rows_of($q$select * from public.today_tasks where is_mine$q$) = 0);
+select pg_temp.check('management: cannot change someone else''s task',
+  pg_temp.affected($q$update public.tasks set status = 'done' where id = '00000000-0000-0000-0000-0000000f0001'$q$) = 0);
+select pg_temp.check('management: cannot add a task for someone else',
+  pg_temp.refused($q$insert into public.tasks (owner_id, title) values ('00000000-0000-0000-0000-00000000000b', 'x')$q$));
+select pg_temp.check('management: adds a task of their own',
+  pg_temp.affected($q$insert into public.tasks (title) values ('Sample management task')$q$) = 1);
+select pg_temp.check('management: Today team view shows all stale engagements',
+  pg_temp.rows_of($q$select * from public.today_stale_engagements where id = '00000000-0000-0000-0000-0000000e0001' and not is_mine$q$) = 1);
+reset role;
+
+select pg_temp.check('history: task changes are recorded',
+  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'tasks' and record_id = '00000000-0000-0000-0000-0000000f0003' and action in ('archive', 'restore')$q$) = 2);
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: reads no tasks', pg_temp.rows_of('select * from public.tasks') = 0);
+select pg_temp.check('archived user: Today is empty',
+  pg_temp.rows_of('select * from public.today_tasks') = 0
+  and pg_temp.rows_of('select * from public.today_stale_engagements') = 0
+  and pg_temp.rows_of('select * from public.today_meetings_without_notes') = 0);
+select pg_temp.check('archived user: cannot add a task', pg_temp.refused($q$insert into public.tasks (title) values ('x')$q$));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('outsider: reads no tasks and no weekly log',
+  pg_temp.rows_of('select * from public.tasks') = 0 and pg_temp.rows_of('select * from public.activity_list') = 0);
+select pg_temp.check('outsider: cannot add a task', pg_temp.refused($q$insert into public.tasks (title) values ('x')$q$));
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: reads no tasks',
+  pg_temp.refused('select * from public.tasks') or pg_temp.rows_of('select * from public.tasks') = 0);
+select pg_temp.check('anonymous: reads no Today rows',
+  pg_temp.refused('select * from public.today_tasks') or pg_temp.rows_of('select * from public.today_tasks') = 0);
+reset role;
+
 -- ================= Every table has row level security =================
 
 select pg_temp.check('every public table has row level security on',

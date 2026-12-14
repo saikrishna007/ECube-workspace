@@ -17,3 +17,4 @@ export { DataTable, type Column } from './DataTable';
 export { FilterBar, useFilters, type FilterDef, type FilterValues } from './FilterBar';
 export { BoardCard, SwimLaneBoard, type BoardColumn, type BoardLane, type BoardTone } from './SwimLaneBoard';
 export { ArchiveButton, ArchivedToggle, useArchivedView } from './Archive';
+export { DayColumns, EntryCard, EntryText, ItemList, ItemRow, StatTiles, type DayColumn, type StatTile } from './WeekGrid';

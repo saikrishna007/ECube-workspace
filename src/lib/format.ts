@@ -186,3 +186,21 @@ export function formatMonth(ym: string, opts: { short?: boolean } = {}): string 
   if (!m || month < 1 || month > 12) throw new Error(`Not a month: ${ym}`);
   return opts.short ? MONTHS[month - 1] : `${MONTHS[month - 1]} ${m[1]}`;
 }
+
+// ---------- Times of day (Indian local time, stored apart from the date) ----------
+
+/** "23:00:00" or "23:00" -> "11:00 pm"; "09:05" -> "9:05 am". */
+export function formatTime(time: string): string {
+  const m = /^(\d{2}):(\d{2})/.exec(time);
+  if (!m) throw new Error(`Not a time: ${time}`);
+  const h = Number(m[1]);
+  const suffix = h >= 12 ? 'pm' : 'am';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${m[2]} ${suffix}`;
+}
+
+/** "11:00 am – 12:00 pm", or just the start when there is no end. */
+export function formatTimeRange(start: string | null, end: string | null): string {
+  if (!start) return '';
+  return end ? `${formatTime(start)} – ${formatTime(end)}` : formatTime(start);
+}

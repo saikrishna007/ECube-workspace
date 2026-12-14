@@ -3,9 +3,12 @@ import { Link, Route, Routes } from 'react-router-dom';
 import { MODULES, type ModuleId } from '../modules/registry';
 import { CompaniesModule } from '../modules/companies/CompaniesModule';
 import { EngagementsModule } from '../modules/engagements/EngagementsModule';
+import { MeetingsPage } from '../modules/activities/MeetingsPage';
+import { WeeklyLogPage } from '../modules/activities/WeeklyLogPage';
+import { TasksPage } from '../modules/tasks/TasksPage';
+import { TodayPage } from '../modules/today/TodayPage';
 import { ModulePlaceholder } from '../modules/ModulePlaceholder';
 import { HealthPage } from './HealthPage';
-import { HomePage } from './HomePage';
 import { RequireAuth, RequireModule } from './RequireAuth';
 import { SignInPage } from './SignInPage';
 import { copy } from '../copy/en';
@@ -15,6 +18,9 @@ const BUILT: Partial<Record<ModuleId, ReactNode>> = {
   companies: <CompaniesModule />,
   cb: <EngagementsModule track="cb" />,
   sem: <EngagementsModule track="sem" />,
+  weekly: <WeeklyLogPage />,
+  meetings: <MeetingsPage />,
+  tasks: <TasksPage />,
 };
 
 export function App() {
@@ -23,7 +29,7 @@ export function App() {
       <Route path="/health" element={<HealthPage />} />
       <Route path="/sign-in" element={<SignInPage />} />
       <Route element={<RequireAuth />}>
-        <Route path="/" element={<HomePage />} />
+        <Route path="/" element={<TodayPage />} />
         {MODULES.map((m) => (
           <Route
             key={m.id}

@@ -94,10 +94,18 @@ describe('snooze', () => {
 
 describe('activities', () => {
   it('requires a title and a date', () => {
-    expect(activityInput.safeParse({ type: 'call', date: '2026-12-14', title: ' ', note: '', people: [] }).success).toBe(false);
-    expect(activityInput.parse({ type: 'call', date: '2026-12-14', title: ' Call ', note: '', people: ['A'] })).toEqual({
-      type: 'call', date: '2026-12-14', title: 'Call', note: null, people: ['A'],
+    const t = { start_time: '', end_time: '' };
+    expect(activityInput.safeParse({ type: 'call', date: '2026-12-14', title: ' ', note: '', people: [], ...t }).success).toBe(false);
+    expect(activityInput.parse({ type: 'call', date: '2026-12-14', title: ' Call ', note: '', people: ['A'], ...t })).toEqual({
+      type: 'call', date: '2026-12-14', start_time: null, end_time: null, title: 'Call', note: null, people: ['A'],
     });
+  });
+
+  it('keeps meeting times, checks their order, and drops times for other types', () => {
+    const base = { date: '2026-12-14', title: 'x', note: '', people: [] };
+    expect(activityInput.parse({ ...base, type: 'meeting', start_time: '23:00', end_time: '23:30' })).toMatchObject({ start_time: '23:00', end_time: '23:30' });
+    expect(activityInput.safeParse({ ...base, type: 'meeting', start_time: '23:00', end_time: '22:00' }).success).toBe(false);
+    expect(activityInput.parse({ ...base, type: 'email', start_time: '10:00', end_time: '' })).toMatchObject({ start_time: null, end_time: null });
   });
 });
 

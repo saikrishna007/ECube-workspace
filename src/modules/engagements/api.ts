@@ -55,6 +55,9 @@ const activityRow = z.object({
   title: z.string(),
   note: z.string().nullable(),
   people: z.array(z.string()),
+  start_time: z.string().nullable().transform((v) => (v ? v.slice(0, 5) : null)),
+  end_time: z.string().nullable().transform((v) => (v ? v.slice(0, 5) : null)),
+  after_note: z.string().nullable(),
   created_at: z.string(),
   deleted_at: z.string().nullable(),
 });
@@ -122,10 +125,11 @@ export function useTrail(engagementId: string) {
     queryFn: async () => {
       const { data, error } = await requireSupabase()
         .from('activities')
-        .select('id, engagement_id, type, date, title, note, people, created_at, deleted_at')
+        .select('id, engagement_id, type, date, title, note, people, start_time, end_time, after_note, created_at, deleted_at')
         .eq('engagement_id', engagementId)
         .is('deleted_at', null)
         .order('date', { ascending: false })
+        .order('start_time', { ascending: false, nullsFirst: true })
         .order('created_at', { ascending: false });
       if (error) throw error;
       return z.array(activityRow).parse(data);
@@ -184,6 +188,8 @@ function useInvalidate() {
   return async () => {
     await qc.invalidateQueries({ queryKey: engagementKeys.all });
     await qc.invalidateQueries({ queryKey: ['companies'] });
+    await qc.invalidateQueries({ queryKey: ['activities'] });
+    await qc.invalidateQueries({ queryKey: ['today'] });
   };
 }
 

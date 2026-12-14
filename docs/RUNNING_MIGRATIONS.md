@@ -42,6 +42,7 @@ npm run test:db
 | 005_sign_in_gate.sql | not yet | not yet |
 | 006_companies_and_contacts.sql | not yet | not yet |
 | 007_engagements_and_activities.sql | not yet | not yet |
+| 008_weekly_log_meetings_tasks.sql | not yet | not yet |
 
 ## Sample data (test project only)
 
@@ -51,3 +52,4 @@ Files in `supabase/seed/` hold made-up records for trying the app. Run them in t
 |---|---|
 | `006_sample_companies.sql` | 10 sample companies and 11 sample contacts, some not contacted for over six months. Safe to run twice. |
 | `007_sample_engagements.sql` | 12 sample engagements (9 CB, 3 SEM), each with a short trail; some fresh, some ageing, some stale, one snoozed. Needs `006_sample_companies.sql` first. Safe to run twice. |
+| `008_sample_log_and_tasks.sql` | 10 weekly log entries and meetings for this week and last (some planned meetings still need notes, one at 11 pm), and 10 personal tasks spread across whoever has signed in. Needs `007_sample_engagements.sql` first. Safe to run twice. |

@@ -40,8 +40,11 @@ export function ArchiveButton({
   onArchive,
   onRestore,
   describeError,
+  small = false,
 }: {
   archived: boolean;
+  /** Smaller button for table rows. */
+  small?: boolean;
   recordLabel: string;
   onArchive: () => Promise<void>;
   onRestore: () => Promise<void>;
@@ -71,7 +74,12 @@ export function ArchiveButton({
 
   return (
     <>
-      <button type="button" className="ui-btn" onClick={() => setOpen(true)}>
+      <button
+        type="button"
+        className={small ? 'ui-btn ui-btn--small' : 'ui-btn'}
+        onClick={() => setOpen(true)}
+        aria-label={small ? `${archived ? copy.ui.restore : copy.ui.archive}: ${recordLabel}` : undefined}
+      >
         {archived ? copy.ui.restore : copy.ui.archive}
       </button>
       <ConfirmDialog

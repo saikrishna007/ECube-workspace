@@ -7,6 +7,7 @@ import { usePeople } from '../companies/api';
 import { fieldErrors } from '../companies/rules';
 import { engagementErrorMessage, useAddActivity, useChangeStage, useSnooze, useStages, type EngagementRow } from './api';
 import { activityTypeLabel } from './display';
+import { isMeetingType } from '../activities/rules';
 import { ACTIVITY_TYPES, activityInput, isBackwardMove, snoozeErrors, stageReasonError } from './rules';
 
 const t = copy.engagements;
@@ -117,6 +118,8 @@ export function ActivityDialog({ engagement, onClose }: { engagement: Engagement
   const people = usePeople();
   const [type, setType] = useState<(typeof ACTIVITY_TYPES)[number]>('call');
   const [date, setDate] = useState(todayKey());
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const [who, setWho] = useState<string[]>([]);
@@ -127,7 +130,7 @@ export function ActivityDialog({ engagement, onClose }: { engagement: Engagement
 
   async function submit() {
     setFormError(null);
-    const parsed = activityInput.safeParse({ type, date, title, note, people: who });
+    const parsed = activityInput.safeParse({ type, date, start_time: start, end_time: end, title, note, people: who });
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error));
       return;
@@ -156,6 +159,16 @@ export function ActivityDialog({ engagement, onClose }: { engagement: Engagement
           <DateField value={date} onChange={setDate} />
         </FormField>
       </div>
+      {isMeetingType(type) && (
+        <div className="ui-form-grid">
+          <FormField label={t.activity.start} hint={t.activity.timeHint} error={errors.start_time}>
+            <TextInput type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+          </FormField>
+          <FormField label={t.activity.end} error={errors.end_time}>
+            <TextInput type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+          </FormField>
+        </div>
+      )}
       <FormField label={t.activity.titleField} required error={errors.title}>
         <TextInput value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t.activity.titlePlaceholder} maxLength={200} autoFocus />
       </FormField>

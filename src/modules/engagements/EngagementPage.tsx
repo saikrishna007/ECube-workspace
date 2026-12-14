@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useCurrentUser } from '../../app/auth';
 import { describeError } from '../../lib/records';
-import { formatDate, todayKey } from '../../lib/format';
+import { formatDate, formatTimeRange, todayKey } from '../../lib/format';
 import { ArchiveButton, Card, DetailList, EmptyState, ErrorMessage, Loading, Page, Section, useToast } from '../../ui';
 import { copy } from '../../copy/en';
 import { useArchiveEngagement, useEngagement, useSnooze, useTrail, type EngagementRow } from './api';
@@ -208,11 +208,20 @@ function EngagementView({
             {trail.data.map((a) => (
               <li key={a.id} className="ui-trail__item" data-kind={a.type === 'stage_change' ? 'system' : 'activity'}>
                 <div className="ui-trail__head">
-                  <span className="ui-trail__date">{formatDate(a.date)}</span>
+                  <span className="ui-trail__date">
+                    {formatDate(a.date)}
+                    {a.start_time && ` · ${formatTimeRange(a.start_time, a.end_time)}`}
+                  </span>
                   <span className="ui-tag">{activityTypeLabel(a.type)}</span>
                   <span className="ui-trail__title">{a.title}</span>
                 </div>
                 {a.note && <p className="ui-trail__note">{a.note}</p>}
+                {a.after_note && (
+                  <p className="ui-trail__note">
+                    <strong>{t.activity.afterNote}: </strong>
+                    {a.after_note}
+                  </p>
+                )}
                 {a.people.length > 0 && <p className="ui-trail__people">{a.people.join(', ')}</p>}
               </li>
             ))}

@@ -1,0 +1,206 @@
+/* ---------- Day columns (weekly log) ---------- */
+.ui-days {
+  display: grid;
+  grid-template-columns: repeat(var(--ui-day-count, 5), minmax(180px, 1fr));
+  gap: var(--sp-3);
+  overflow-x: auto;
+  padding-bottom: var(--sp-2);
+}
+.ui-day {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+}
+.ui-day[data-current='true'] {
+  border-color: var(--c-primary);
+  box-shadow: inset 0 3px 0 var(--c-primary);
+}
+.ui-day__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-3) var(--sp-2);
+  border-bottom: 1px solid var(--c-border);
+}
+.ui-day__title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
+}
+.ui-day__sub {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}
+.ui-day__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+}
+.ui-day__empty {
+  margin: var(--sp-2) var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}
+@media (max-width: 900px) {
+  .ui-days {
+    grid-template-columns: 1fr;
+    overflow-x: visible;
+  }
+}
+
+/* ---------- Entry card ---------- */
+.ui-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-1);
+}
+.ui-entry[data-tone='private'] {
+  border-left: 3px solid var(--c-accent);
+}
+.ui-entry[data-tone='quiet'] {
+  background: var(--c-surface-2);
+}
+.ui-entry__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}
+.ui-entry__title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.ui-entry__text {
+  margin: 0;
+  font-size: var(--fs-xs);
+  color: var(--c-text-2);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.ui-entry__text--muted {
+  color: var(--c-text-3);
+}
+
+/* ---------- Summary tiles ---------- */
+.ui-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--sp-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-left: 4px solid var(--c-border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+}
+.ui-tile[data-tone='warning'] {
+  border-left-color: var(--c-warning);
+}
+.ui-tile[data-tone='danger'] {
+  border-left-color: var(--c-danger);
+}
+.ui-tile[data-tone='success'] {
+  border-left-color: var(--c-success);
+}
+.ui-tile__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  color: inherit;
+  text-decoration: none;
+}
+.ui-tile__link:hover .ui-tile__label {
+  text-decoration: underline;
+}
+.ui-tile__link:focus-visible {
+  outline: none;
+  box-shadow: var(--focus);
+  border-radius: var(--radius-sm);
+}
+.ui-tile__value {
+  font-size: var(--fs-2xl);
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--c-text);
+}
+.ui-tile__label {
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+}
+
+/* ---------- Item list ---------- */
+.ui-items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+}
+.ui-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+}
+.ui-item + .ui-item {
+  border-top: 1px solid var(--c-border);
+}
+.ui-item__main {
+  min-width: 0;
+}
+.ui-item__title {
+  font-size: var(--fs-md);
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+.ui-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-2);
+  margin-top: var(--sp-1);
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}
+.ui-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  flex-shrink: 0;
+}
+@media (max-width: 640px) {
+  .ui-item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

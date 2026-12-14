@@ -84,11 +84,11 @@ One row per deal, for both pipelines. `track` says which: `cb` (CB and advisory 
 
 ## activities (migration 007)
 
-Calls, meetings and notes. On an engagement they form its conversation trail; later the Weekly log will use the same table.
+Calls, meetings and notes. On an engagement they form its conversation trail; the Weekly log and Meetings (migration 008) use the same table.
 
 | Column | Type | Required | Meaning and rules |
 |---|---|---|---|
-| `engagement_id` | id of an engagement | no | Empty for activities not tied to a deal (Weekly log, later). |
+| `engagement_id` | id of an engagement | no | Empty for activities not tied to a deal (for example a team stand-up in the Weekly log). |
 | `type` | text | yes | meeting, call, bd_call, email, note, investor, review, planning, internal, or stage_change (written by the database). |
 | `date` | date | yes | India date. Defaults to today. |
 | `title` | text | yes | Up to 200 characters. |
@@ -114,3 +114,66 @@ Days change at midnight India time, not UTC. The rule itself is the function `fr
 ## engagement_list (view, migration 007)
 
 Every engagement column plus company name, owner name, stage name, position and whether it is finished, freshness, and `amount_inr` (the rupee equivalent; empty for dollar amounts until a rate is set). Used by the boards, lists and detail pages. Obeys each user's access rules.
+
+## activities: columns added in migration 008
+
+The Weekly log and Meetings use the same `activities` table as engagement trails, so an entry linked to an engagement shows in both places.
+
+| Column | Type | Required | Meaning and rules |
+|---|---|---|---|
+| `start_time` | time of day | no | India local time, stored next to `date` (never as a UTC instant), so an 11 pm meeting stays on its own date. Meetings, calls and BD calls only. |
+| `end_time` | time of day | no | Must be after `start_time`; needs a start time. Meetings and calls only. |
+| `after_note` | text | no | Notes written after the meeting: what was agreed and what happens next. Up to 5,000 characters. Meetings and calls only. |
+
+`module_tag` is now chosen in the Weekly log form: general, cb, sem, financials, investors, compliance, candidates or ei.
+
+## activity_list (view, migration 008)
+
+Every activity with the engagement, company and people names a list needs. Rows follow the per-row rules of `activities`.
+
+| Column | Meaning |
+|---|---|
+| `company_name`, `engagement_name`, `track` | The linked engagement, if any. |
+| `responsible_id`, `responsible_name` | Who should write it up: the engagement owner, or for an activity with no engagement, whoever logged it. |
+| `is_meeting` | Meeting, call or BD call. |
+| `is_past` | The meeting is over (its end time, or its start time, or the end of its day, has passed in India time). |
+| `needs_notes` | A meeting that was planned ahead (logged before it began), is over, has no `after_note`, and is no older than `meeting_notes_days`. An activity logged after it happened is already the record, so it never needs notes. |
+
+Helper functions: `activity_starts_at(date, start_time)` and `activity_ends_at(date, start_time, end_time)` turn an India date and time into an instant.
+
+## tasks (migration 008)
+
+Personal to-do lists. Every user has one.
+
+| Column | Type | Required | Meaning and rules |
+|---|---|---|---|
+| `owner_id` | id of a person | yes | Always the person who added it. Cannot be handed to someone else. |
+| `title` | text | yes | Up to 200 characters. |
+| `priority` | text | yes | high, medium (default) or low. |
+| `status` | text | yes | todo (default), in_progress or done. |
+| `due_date` | date | no | India date. |
+| `tag` | text | no | One short word, up to 30 characters, to group tasks. |
+| `done_at` | date and time | no | Set by the database when the status becomes done; cleared if it moves back. Cannot be set by hand. |
+
+**Who can read:** each member reads only their own tasks. Management reads everyone's.
+**Who can write:** each member adds and edits only their own. Management cannot change other people's tasks. Archive with `deleted_at`; no hard deletes.
+
+## task_list (view, migration 008)
+
+Tasks with `owner_name`, `is_mine`, `due_state` (overdue, today or later, in India time; empty for done tasks or tasks with no date) and `days_overdue`.
+
+## Today panel views (migration 008)
+
+| View | What it lists |
+|---|---|
+| `today_tasks` | Tasks not done, due today or earlier. |
+| `today_stale_engagements` | Engagements whose freshness is `stale`, not archived. |
+| `today_meetings_without_notes` | Activities where `needs_notes` is true, on engagements that are not archived. |
+
+Each has `person_id`, `person_name` and `is_mine`. Today shows the `is_mine` rows; the management "Whole team" view shows them all. Each view still follows its table's access rules.
+
+## Setting added in migration 008
+
+| Key | Default | Meaning |
+|---|---|---|
+| `meeting_notes_days` | 14 | How many days back Today looks for meetings that still need notes. |

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { addDays, todayKey } from '../../lib/format';
 import { copy } from '../../copy/en';
+import { checkTimes, isMeetingType, optionalTime } from '../activities/rules';
 
 /** Rules for engagements that do not need the database. The database enforces the same ones. */
 
@@ -97,16 +98,21 @@ export const engagementInput = z
   });
 export type EngagementInput = z.output<typeof engagementInput>;
 
-export const activityInput = z.object({
+export const activityInput = z
+  .object({
   type: z.enum(ACTIVITY_TYPES),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.'),
+  start_time: optionalTime,
+  end_time: optionalTime,
   title: z
     .string()
     .transform((s) => s.trim())
     .pipe(z.string().min(1, copy.engagements.activity.titleRequired).max(200, 'Keep the title under 200 characters.')),
   note: optionalText(5000),
   people: z.array(z.string()).max(30),
-});
+})
+  .superRefine(checkTimes)
+  .transform((v) => (isMeetingType(v.type) ? v : { ...v, start_time: null, end_time: null }));
 export type ActivityInput = z.output<typeof activityInput>;
 
 /** A backwards move is to a stage earlier in the order. It needs a reason. */

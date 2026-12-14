@@ -107,6 +107,44 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - The company browser checks still pass.
     - A page scan of the board, phone board, SEM list and engagement page found no text under 12px and no banned colours.
 
+- **Prompt 7 (14 Dec 2026):** Weekly log, Meetings, Personal tasks and the Today panel.
+  - **Migration 008:**
+    - Activities gain a start time, an end time and "notes after the meeting". Times are stored as India local time next to the date, so an 11 pm meeting stays on its own date.
+    - `tasks` table: title, priority, status, due date, tag and owner. Each member sees and edits only their own tasks; management can read everyone's but not change them. `done_at` is set by the database.
+    - Views: `activity_list` (log entries with names, and whether a meeting is over or needs notes), `task_list`, and three Today views (`today_tasks`, `today_stale_engagements`, `today_meetings_without_notes`).
+    - A `meeting_notes_days` setting (14).
+  - **Screens:**
+    - **Today** (the home screen): summary tiles, then my tasks due today or overdue (one click moves a task on), my stale engagements, and my past meetings that still need notes. Management has a Mine / Whole team switch.
+    - **Weekly log** (management only): Monday to Friday columns, Previous / This / Next week (kept in the page address), today's column marked, and a Weekend column only when something was logged then. The Add entry form has type, date, times, title, area, optional engagement, note and people (team plus outside names). Entries linked to an engagement show in its trail and link to it. Entries only management can see have a violet edge.
+    - **Meetings** (management only): Upcoming, Need notes, Past and All. Upcoming meetings have an "Add to Google Calendar" link, built from Google's public link template with India time (no API, nothing sent until the person saves it in their calendar). Past meetings have Add or Edit notes.
+    - **Personal tasks:** filters for status, priority, due and tag, kept in the page address. Add, edit, move status on, archive and restore. Management can switch to everyone's tasks, read only.
+    - Engagement trails now show meeting times and the notes written afterwards, and Add activity takes times for meetings and calls.
+  - **Who can do what:** Weekly log and Meetings are blocked in the menu, by the route guard, and in the database (team members never receive unlinked or Investor activities). Tasks are private to their owner, except that management can read them.
+  - **Sample data:** `supabase/seed/008_sample_log_and_tasks.sql` adds log entries and meetings for this week and last, and 10 tasks. It keeps the freshness spread of the 007 sample data.
+  - **Checks:**
+    - 195 database checks, 50 of them new:
+      - tasks as each role;
+      - the weekly-log rule for the team;
+      - 11 pm dates;
+      - which meetings need notes (planned ahead, over, recent, no notes yet);
+      - Today views marking only the user's own rows as theirs;
+      - history and no hard deletes.
+    - Turning off the task read rule on purpose made the checks fail, as it should.
+    - 81 unit tests: weeks, meeting filters, time checks, task filters and order, status cycle, and the Google Calendar link (11 pm stays on the same date; a one-hour default rolls past midnight correctly).
+    - 47 browser checks, as a team member and as management, run at 10 pm India time:
+      - Today shows only the user's items, and management sees the whole team;
+      - moving a task's status;
+      - adding a task;
+      - notes after a meeting, which then show in the trail;
+      - Weekly log and Meetings blocked for the team;
+      - an 11 pm entry lands in today's column and in the engagement's trail;
+      - the calendar link keeps 11 pm on the same date;
+      - Need notes and Past views;
+      - task filters, archive and restore;
+      - management reading everyone's tasks without changing them.
+    - The engagement and company browser checks still pass.
+    - A page scan of Today, Weekly log, Meetings and Tasks at desktop and phone widths found no text under 12px and no banned colours.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -126,7 +164,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Company duplicates:** the unique key ignores case and all spaces, and covers archived companies too, so an archived company is restored rather than added again. Close names (for example a misspelling) give a warning, not a block.
 - **Company owners:** a new company is owned by whoever adds it. Team members cannot hand a company to someone else; management can. A company with no owner (for example from an import) can be edited by management only.
 - **Contacts follow their company:** whoever may edit the company may edit its contacts.
-- **Contact dates:** "last contacted" is entered by hand until the Weekly log (Prompt 7) fills it in. It is a date, stored as noon India time.
+- **Contact dates:** "last contacted" is entered by hand. It is a date, stored as noon India time. Whether the Weekly log should fill it in is open (item 24).
 - **Company list filtering is done in the browser.** It is fine for hundreds of companies; revisit if the list passes a few thousand.
 - **No DELETE policies on any table.** A hard delete through the API affects no rows.
 - **Engagement name:** each engagement has a short name (for example "Leadership" or "Green bond"), as on the demo's cards, so one company can have several.
@@ -140,6 +178,15 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Rupee equivalent:** worked out with the `usd_inr` setting until the exchange-rate table arrives (Prompt 23).
 - **Activities are recorded in history**, like other tables.
 - **SEM opens on the list** (few, detailed mandates); the board is one click away.
+- **Meeting times** are India local times stored beside the date, not UTC instants. The calendar link passes them with the India time zone, so nothing shifts.
+- **Who writes up a meeting:** the engagement owner, or whoever logged it if there is no engagement. Management can write notes on any meeting.
+- **Which meetings need notes:** only meetings planned ahead (logged before they began) that are now over, have no notes yet, and are from the last 14 days (`meeting_notes_days`). A meeting logged after it happened is already the record.
+- **Meetings list** includes meetings and calls with no engagement too (for example a team stand-up), so nothing logged in the Weekly log is missing from it.
+- **Meeting types:** Meeting, Call and BD call count as meetings.
+- **Weekly log** leaves out the automatic stage-change entries (they stay in each engagement's trail). Weekend entries appear in an extra column only when there are any.
+- **Investor entries** cannot be linked to an engagement, so they never reach a trail the team can read.
+- **Tasks:** management can read everyone's tasks but not change them, and nobody can create a task for someone else. Done tasks stay in the list (sorted last) until archived.
+- **Today** is built from three database views. Its tiles turn magenta when something needs doing.
 - **Scope:** AI features (Prompts 20 to 22) and the outside watcher (Prompt 24) go in the roadmap section of the final report, not into this build.
 
 ## Open issues
@@ -167,8 +214,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
     | Dates | Prompts |
     |---|---|
-    | 14 to 20 Dec | 0 to 6 |
-    | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts) |
+    | 14 to 20 Dec | 0 to 6 (done 14 Dec) |
+    | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 done 14 Dec) |
     | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 |
     | 4 to 10 Jan | 14, 17, 18, 19, 23, 25 |
 
@@ -186,6 +233,30 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 20. **Snooze limit:** 90 days. Is that right?
 21. Items 3 and 4 above, the SEM stages and the stale and ageing days, now show directly on the boards. Both are settings or table rows, so they change without code.
+
+### Questions from Prompt 7 (for the SPOC; the build works either way)
+
+22. **Assigning tasks:** tasks are personal; management cannot set a task for someone else. Is that right, or should management be able to assign tasks?
+23. **Notes window:** Today looks back 14 days for meetings that still need notes. Is that right? It is a setting.
+24. **Last contacted:** a contact's "last contacted" date is still typed by hand. Weekly log names are free text, not links to contacts. Should logging a meeting with a contact update that date (a later step)?
+
+### Team notes from Prompt 7
+
+25. **App size:** the app's script is now just over 500 kB (154 kB compressed), and the build warns about it. It still loads quickly, but each module should load only when opened (split by route) before Release 2 adds charts.
+
+## Check by hand (Prompt 7)
+
+On the test project, after applying migration 008 and `supabase/seed/008_sample_log_and_tasks.sql`:
+1. Sign in as a team member. Today shows only your tasks, your stale engagements and your meetings that need notes, with no "Whole team" switch.
+2. Press "Move to …" on a task until it is Done: it leaves Today. Add a task due today: it appears.
+3. Add notes to a meeting on Today: it leaves the list, and the notes show in that engagement's trail.
+4. As a team member, type `/weekly` and `/meetings` in the address bar: you are taken back to Today with a message.
+5. Open Personal tasks as a team member: only your own tasks. Archive one, find it under Show archived, and restore it.
+6. Sign in as management. Switch Today to "Whole team": you see the team's items with owner names, but no buttons on their tasks.
+7. In Weekly log, add a meeting today from 11:00 pm to 11:30 pm, linked to an engagement. It must show in today's column (not tomorrow's), and in the engagement's trail.
+8. In Meetings, open "Add to Google Calendar" for that meeting: Google Calendar must show it at 11 pm on the same date.
+9. Use Previous week and Next week in the Weekly log, then reload the page: it stays on the same week.
+10. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line should say PASS.
 
 ## Check by hand (Prompt 6)
 
