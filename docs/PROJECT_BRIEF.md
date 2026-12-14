@@ -108,6 +108,19 @@ The app is installable. The service worker caches the **app shell only**, not da
 - **Default:** an Export all button (management) that writes every table to one Excel file, saved weekly to a Drive folder owned by the admin account. A restore test runs monthly into the test project.
 - A database dump to GitHub Actions artifacts is **not** the default: it would place investor and finance data on a third-party service.
 
+## Design
+
+Design is built in from the start, not left to a final pass. It is kept in `src/ui/` so it can change without touching module logic.
+
+- **Banned colours:** orange, navy, sage, beige, black. This includes near-equivalents such as amber, tan, cream, olive-grey, midnight blue and pure black text.
+- **Minimum font size:** 12px everywhere, including chart labels, tags and table headers.
+- **Swim lanes:** pipelines and status modules are boards with stage columns and horizontal lanes. Lanes group by owner or by type (switchable). This applies to CB and advisory BD, SEM BD, investor conversations, candidates and compliance.
+- **Charts:** used where they answer a business question (dashboard, financials, statement of accounts, EI tracker, pipeline). Each chart states its source and as-of date. No decorative charts.
+
+## Data sources
+
+The demo's data is dummy. Real data arrives later as clean CSV files or from other sources, and is stored only in the Supabase database behind the access rules. The workspace never hard-codes figures. Every number on screen comes from a table, a view or a dated snapshot, and screens show a clear empty state until data is loaded.
+
 ## AI (later, optional)
 
 - Provider, model and on/off are settings. All model calls go through one function in `src/ai/`.

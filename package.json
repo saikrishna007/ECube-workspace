@@ -1,0 +1,42 @@
+{
+  "name": "ecube-workspace",
+  "version": "0.1.0",
+  "description": "ECube Workspace: internal web app",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "lint": "tsc -b --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/saikrishna007/ECube-workspace.git"
+  },
+  "bugs": {
+    "url": "https://github.com/saikrishna007/ECube-workspace/issues"
+  },
+  "homepage": "https://github.com/saikrishna007/ECube-workspace#readme",
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/react-query": "^5.108.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@testing-library/react": "^16.3.3",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module"
+}

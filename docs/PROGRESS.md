@@ -5,6 +5,14 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 ## Done
 
 - **Prompt 0 (14 Dec 2026):** Added `docs/PROJECT_BRIEF.md`, `CLAUDE.md`, this file and `docs/DEMO_NOTES.md`. Copied the SPOC's demo into `docs/reference/`. No application code.
+- **Prompt 1 (14 Dec 2026):** Scaffolded Vite, React 19 and TypeScript, with react-router-dom, TanStack Query, zod and supabase-js.
+  - `src/lib/format.ts`: Indian grouping, lakh and crore, accounting brackets, USD compact, Asia/Kolkata date keys, and the April-to-March financial year. 14 unit tests, including the IST midnight boundary and 31 March / 1 April.
+  - `src/lib/supabase.ts`: a client using the anon key only, plus a health check.
+  - `src/modules/registry.ts`: the 12 modules with routes and access levels.
+  - `src/copy/en.ts`: all user-facing wording.
+  - Placeholder pages for each module behind a placeholder auth guard, a `/health` page, and a not-found page.
+  - `npm run lint` is the TypeScript type check, so no ESLint package was added.
+  - Checked: test, lint and build pass, and a headless browser renders every route with no errors.
 
 ## Decisions
 
@@ -38,8 +46,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 ### Team decisions
 
-12. **Repository visibility.** `saikrishna007/ECube-workspace` is currently **public**. The demo and these notes contain client names, deal sizes and a P&L. Make the repo private before pushing them, and transfer it to the admin account at handover.
-13. **Design timing.** The pack leaves styling to the end (Prompt 99). The SPOC designed the demo's look, so an unstyled app may read as a step backwards in reviews. Option: put the demo's design tokens in `src/ui/` early, while keeping design separate from logic.
+12. **Pushing is blocked.** GitHub refused the push with a 403: Claude does not have access to `saikrishna007/ECube-workspace`. Fix: reconnect GitHub at claude.ai/connect-github and install the Claude GitHub App on the repo. Commits are kept locally until then. The repo is public, and the team chose to push as is.
+13. **Design (decided 14 Dec):** design is built in from the start (see the Design section of the brief). Banned colours: orange, navy, sage, beige, black. Minimum font size 12px. Swim-lane boards with stage columns and owner or type lanes.
 14. **Supabase free-plan pause.** The free database pauses after 7 days without use, and the pilot runs over the holidays (15 to 31 Dec). Option: bring forward the daily exchange-rate job (Prompt 23); its daily write also keeps the database awake.
 15. **Timeline.** Release 1 was due 6 Dec, Release 2 is due 14 Dec, and handover is 10 Jan 2027. The proposed plan:
 

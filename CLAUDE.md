@@ -15,7 +15,9 @@ Database and login: Supabase (Google sign-in with personal Gmail accounts). Host
 - Never use or print the Supabase service role key. Never commit `.env` files.
 - No hard deletes. Use `deleted_at`.
 - Totals come from views and are never stored. Amounts are a number plus a currency. Use en-IN formatting, Asia/Kolkata time, and a financial year of April to March.
-- Do not choose colours, fonts, sizes or spacing. Use plain semantic HTML. Layout components go in `src/ui/`; design is applied later.
+- Design lives only in `src/ui/` (`tokens.css` plus component styles). Modules use `src/ui` components and never set colours or sizes themselves.
+- Banned colours anywhere: orange, navy, sage, beige, black. Minimum font size 12px. Use the palette in `src/ui/tokens.css` only.
+- Pipelines and status modules use swim-lane boards: stage columns × lanes (owner or type).
 - Text for users goes in `src/copy/` (plain words, no jargon).
 - Sample data only. No real investor, deal or finance data.
 - Small changes, one module per task. Run tests and the build before finishing.
