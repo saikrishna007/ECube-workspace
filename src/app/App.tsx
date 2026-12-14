@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { MODULES, type ModuleId } from '../modules/registry';
 import { CompaniesModule } from '../modules/companies/CompaniesModule';
+import { EngagementsModule } from '../modules/engagements/EngagementsModule';
 import { ModulePlaceholder } from '../modules/ModulePlaceholder';
 import { HealthPage } from './HealthPage';
 import { HomePage } from './HomePage';
@@ -12,6 +13,8 @@ import { copy } from '../copy/en';
 /** Modules that are built. The rest show a placeholder until their prompt is done. */
 const BUILT: Partial<Record<ModuleId, ReactNode>> = {
   companies: <CompaniesModule />,
+  cb: <EngagementsModule track="cb" />,
+  sem: <EngagementsModule track="sem" />,
 };
 
 export function App() {

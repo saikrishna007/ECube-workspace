@@ -74,6 +74,39 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
       - owner reassignment;
       - the review list.
 
+- **Prompt 6 (14 Dec 2026):** Engagements for CB and advisory BD, and SEM BD, with a conversation trail and freshness.
+  - **Migration 007:**
+    - `engagements` table: company, track (CB or SEM), name, stage, owner, value to ECube (amount plus currency), next step and its date. CB only: type, delivery date, payment. SEM only: country, instrument, issue size and exchange. Up to 20 links. Snooze date and reason.
+    - `activities` table: meeting, call, BD call, email, note, investor, review, planning, internal and stage change. Access is per row, as the rules say: activities on an engagement that are not Investor are readable by everyone; the rest are management only. Only people who can edit the engagement can add to its trail.
+    - The database enforces the stage rules: the stage must belong to the engagement's track; moving back a stage needs a reason; every stage change is written to the trail with the reason.
+    - Adding an activity counts as a touch. An old activity counts from the end of its own day; a future-dated one does not count.
+    - Snooze must end after today and within 90 days. A snoozed engagement counts as Fresh until its snooze ends.
+    - Views `engagement_freshness` (days since touch, Fresh, Ageing or Stale, worked out in India time) and `engagement_list` (names, stage, freshness and a rupee equivalent). Nothing is stored.
+  - **Screens:**
+    - CB: a swim-lane board (stage columns × owner or type lanes) with counts and rupee totals, plus a list view.
+    - SEM: a list (country, instrument, size, stage), plus a board with lanes by owner, instrument or country.
+    - Filters for owner, type or instrument, country, stage and freshness (for example "Stale only"), kept in the page address.
+    - Engagement page: next step (with Overdue), details, links, the trail newest first, and buttons for Add activity, Change stage, Snooze or End snooze, Edit and Archive.
+    - Add and edit forms; "Add engagement" from a company page picks that company.
+    - The company page lists its engagements.
+  - **Who can do what:** everyone reads engagements. Team members add their own and edit only their own; management edits all. The screens hide what a user cannot do, and the database refuses it anyway.
+  - **Sample data:** `supabase/seed/007_sample_engagements.sql`, with 12 made-up engagements (9 CB, 3 SEM) with short trails, mixing Fresh, Ageing, Stale and one snoozed. For the test project only.
+  - `docs/DATA_DICTIONARY.md` covers the new tables and views.
+  - **Checks:**
+    - 145 database checks, 57 of them new. They cover access as each role, the stage rules, snooze limits, touches from activities, and freshness either side of midnight India time.
+    - 56 unit tests.
+    - 40 browser checks against a local copy of the Supabase API, as a team member and as management:
+      - the board, lanes, filters and list;
+      - adding an activity makes a stale engagement Fresh;
+      - a stage change appears in the trail, and moving back is blocked without a reason;
+      - snooze limits;
+      - form messages and the https-only link rule;
+      - read-only for others' engagements;
+      - the SEM list and board, and the company page;
+      - archive and restore.
+    - The company browser checks still pass.
+    - A page scan of the board, phone board, SEM list and engagement page found no text under 12px and no banned colours.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -96,6 +129,17 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Contact dates:** "last contacted" is entered by hand until the Weekly log (Prompt 7) fills it in. It is a date, stored as noon India time.
 - **Company list filtering is done in the browser.** It is fine for hundreds of companies; revisit if the list passes a few thousand.
 - **No DELETE policies on any table.** A hard delete through the API affects no rows.
+- **Engagement name:** each engagement has a short name (for example "Leadership" or "Green bond"), as on the demo's cards, so one company can have several.
+- **SEM size vs fee:** the issue size (for example $30M) is kept apart from ECube's own fee (the value to ECube). Totals use the fee only.
+- **Activity types:** the brief's list plus email, note and stage change.
+- **Stage changes** go through one database function and are always written to the trail. Moving back needs a one-line reason.
+- **Touches:** adding an activity counts. An activity dated in the past counts from the end of its day. A future-dated one does not count.
+- **Snooze** is limited to 90 days and needs a reason.
+- **Last stages:** engagements in a last stage (Completed, Lost) are counted as closed and never go stale.
+- **Board totals** are added up on screen from the view's rupee figures. Dashboard totals will come from views (Prompt 13).
+- **Rupee equivalent:** worked out with the `usd_inr` setting until the exchange-rate table arrives (Prompt 23).
+- **Activities are recorded in history**, like other tables.
+- **SEM opens on the list** (few, detailed mandates); the board is one click away.
 - **Scope:** AI features (Prompts 20 to 22) and the outside watcher (Prompt 24) go in the roadmap section of the final report, not into this build.
 
 ## Open issues
@@ -137,6 +181,24 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 17. **Sectors:** free text with suggestions for now. Does ECube want a fixed list, for example the sectors used in its ESG reports?
 18. **Contact details for the whole team:** every team member can see every contact's email and phone, as the brief says all users read Companies. Confirm, or limit email and phone to the company owner and management. Ties in with item 9 (DPDP).
 19. **Six months for Review contacts:** confirm the period. It is a setting, so management can change it without code.
+
+### Questions from Prompt 6 (for the SPOC; the build works either way)
+
+20. **Snooze limit:** 90 days. Is that right?
+21. Items 3 and 4 above, the SEM stages and the stale and ageing days, now show directly on the boards. Both are settings or table rows, so they change without code.
+
+## Check by hand (Prompt 6)
+
+On the test project, after applying migration 007 and `supabase/seed/007_sample_engagements.sql`:
+1. Open CB and advisory BD: a board with 5 stage columns and lanes by owner. Switch lanes to Type, then to List. Choose Freshness "Stale": only stale cards remain.
+2. Open a stale engagement you own and add an activity dated today: it turns Fresh, and the activity is at the top of the trail.
+3. Change its stage forward: the trail shows "Stage: … → …". Try to move it back with no reason: a plain message asks for one.
+4. Snooze it for 100 days: refused. Snooze for 10 days with a reason: the Snoozed tag shows. End the snooze.
+5. As a team member, open an engagement you do not own: no Edit, Stage, Snooze or Add activity buttons, but the trail is readable.
+6. Open SEM BD: a list with country, instrument, size and stage. Switch to Board with lanes by Country.
+7. Open a company page: its engagements are listed, and "Add engagement" picks that company.
+8. As management, log an Investor activity on an engagement, then sign in as a team member: it must not show in the trail.
+9. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line should say PASS.
 
 ## Check by hand (Prompt 5)
 

@@ -346,6 +346,191 @@ select pg_temp.check('history: company changes are recorded',
 select pg_temp.check('history: contact changes are recorded',
   pg_temp.rows_of($q$select * from public.audit_log where table_name = 'contacts' and action = 'archive'$q$) = 1);
 
+-- ================= 007 engagements and activities =================
+-- Company 1 is owned by b. E1 (CB) and E3 (SEM) are owned by b, E2 (CB) by c.
+
+reset role;
+-- The 003 checks renamed Proposal; put the seeded name back.
+update public.stages set name = 'Proposal' where track = 'cb' and name = 'Proposal sent';
+create temp table stage_ids as select track, name, id from public.stages;
+grant select on stage_ids to authenticated;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into public.engagements (id, company_id, track, type, stage_id, owner_id, next_action) values
+  ('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000c0001', 'cb', 'bespoke',
+   (select id from stage_ids where track = 'cb' and name = 'Prospect'), '00000000-0000-0000-0000-00000000000b', 'Send intro deck'),
+  ('00000000-0000-0000-0000-0000000e0002', '00000000-0000-0000-0000-0000000c0002', 'cb', 'training',
+   (select id from stage_ids where track = 'cb' and name = 'Proposal'), '00000000-0000-0000-0000-00000000000c', 'Follow up on price');
+insert into public.engagements (id, company_id, track, instrument, country, stage_id, owner_id, next_action) values
+  ('00000000-0000-0000-0000-0000000e0003', '00000000-0000-0000-0000-0000000c0001', 'sem', 'debt', 'Kenya',
+   (select id from stage_ids where track = 'sem' and name = 'Prospect'), '00000000-0000-0000-0000-00000000000b', 'Check listing rules');
+insert into public.activities (engagement_id, type, title) values
+  ('00000000-0000-0000-0000-0000000e0002', 'call', 'Sample call on E2'),
+  ('00000000-0000-0000-0000-0000000e0002', 'investor', 'Sample investor note on E2');
+insert into public.activities (engagement_id, type, title) values (null, 'internal', 'Sample internal meeting');
+select pg_temp.check('management: reads every activity, including investor and unlinked ones',
+  pg_temp.rows_of('select * from public.activities') = 3);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: reads every CB and SEM engagement', pg_temp.rows_of('select * from public.engagements') = 3);
+select pg_temp.check('team: list view shows company, owner and stage',
+  pg_temp.rows_of($q$select * from public.engagement_list where company_name = 'Sample Solar Co' and owner_name is not null and stage_name = 'Prospect'$q$) = 2);
+select pg_temp.check('team: adds an engagement they own',
+  pg_temp.affected($q$insert into public.engagements (company_id, track, stage_id, next_action) values
+    ('00000000-0000-0000-0000-0000000c0001', 'cb', (select id from stage_ids where track = 'cb' and name = 'Discussion'), 'Book a call')$q$) = 1);
+select pg_temp.check('team: cannot add an engagement owned by someone else',
+  pg_temp.refused($q$insert into public.engagements (company_id, track, stage_id, owner_id, next_action) values
+    ('00000000-0000-0000-0000-0000000c0001', 'cb', (select id from stage_ids where track = 'cb' and name = 'Discussion'),
+     '00000000-0000-0000-0000-00000000000c', 'x')$q$));
+select pg_temp.check('rule: a SEM stage cannot be used on a CB engagement',
+  pg_temp.refused($q$insert into public.engagements (company_id, track, stage_id, next_action) values
+    ('00000000-0000-0000-0000-0000000c0001', 'cb', (select id from stage_ids where track = 'sem' and name = 'Active'), 'x')$q$));
+select pg_temp.check('rule: next action is required',
+  pg_temp.refused($q$insert into public.engagements (company_id, track, stage_id, next_action) values
+    ('00000000-0000-0000-0000-0000000c0001', 'cb', (select id from stage_ids where track = 'cb' and name = 'Prospect'), '  ')$q$));
+select pg_temp.check('rule: an amount needs a currency',
+  pg_temp.refused($q$update public.engagements set amount = 500000 where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+select pg_temp.check('rule: SEM fields cannot be set on a CB engagement',
+  pg_temp.refused($q$update public.engagements set instrument = 'debt' where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+select pg_temp.check('team: edits their own engagement',
+  pg_temp.affected($q$update public.engagements set amount = 500000, currency = 'INR' where id = '00000000-0000-0000-0000-0000000e0001'$q$) = 1);
+select pg_temp.check('team: cannot edit someone else''s engagement',
+  pg_temp.affected($q$update public.engagements set summary = 'x' where id = '00000000-0000-0000-0000-0000000e0002'$q$) = 0);
+select pg_temp.check('team: cannot hand their engagement to someone else',
+  pg_temp.refused($q$update public.engagements set owner_id = '00000000-0000-0000-0000-00000000000c' where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+select pg_temp.check('team: cannot hard-delete an engagement',
+  pg_temp.affected($q$delete from public.engagements where id = '00000000-0000-0000-0000-0000000e0001'$q$) = 0);
+
+-- Stage changes
+select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Proposal'));
+select pg_temp.check('stage: moving forward needs no reason and is written to the trail',
+  pg_temp.rows_of($q$select * from public.activities where engagement_id = '00000000-0000-0000-0000-0000000e0001'
+    and type = 'stage_change' and title = 'Stage: Prospect → Proposal' and note is null$q$) = 1);
+select pg_temp.check('stage: moving backwards without a reason is blocked',
+  pg_temp.refused($q$select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Discussion'))$q$));
+select pg_temp.check('stage: a blank reason does not count',
+  pg_temp.refused($q$select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Discussion'), '   ')$q$));
+select pg_temp.check('stage: a reason must be one line',
+  pg_temp.refused($q$select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Discussion'), E'line one\nline two')$q$));
+select pg_temp.check('stage: a direct backwards update is blocked too',
+  pg_temp.refused($q$update public.engagements set stage_id = (select id from stage_ids where track = 'cb' and name = 'Prospect') where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Discussion'), 'Client asked to rescope');
+select pg_temp.check('stage: moving backwards with a reason saves the reason in the trail',
+  pg_temp.rows_of($q$select * from public.activities where engagement_id = '00000000-0000-0000-0000-0000000e0001'
+    and type = 'stage_change' and title = 'Stage: Proposal → Discussion' and note = 'Client asked to rescope'$q$) = 1);
+select pg_temp.check('stage: cannot change the stage of someone else''s engagement',
+  pg_temp.refused($q$select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0002', (select id from stage_ids where track = 'cb' and name = 'Active'))$q$));
+select pg_temp.check('rule: the track cannot change',
+  pg_temp.refused($q$update public.engagements set track = 'sem' where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+
+-- last_touched_at cannot be set by hand
+update public.engagements set last_touched_at = now() - interval '30 days' where id = '00000000-0000-0000-0000-0000000e0001';
+select pg_temp.check('touch: last touched cannot be set by hand',
+  pg_temp.rows_of($q$select * from public.engagements where id = '00000000-0000-0000-0000-0000000e0001' and last_touched_at > now() - interval '1 minute'$q$) = 1);
+
+-- Snooze
+select pg_temp.check('snooze: a reason is required',
+  pg_temp.refused($q$update public.engagements set snoozed_until = public.today_ist() + 10 where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+select pg_temp.check('snooze: an end date is required',
+  pg_temp.refused($q$update public.engagements set snooze_reason = 'Client on leave' where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+select pg_temp.check('snooze: the end date cannot be today or earlier',
+  pg_temp.refused($q$update public.engagements set snoozed_until = public.today_ist(), snooze_reason = 'x' where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+select pg_temp.check('snooze: the end date cannot be more than 90 days ahead',
+  pg_temp.refused($q$update public.engagements set snoozed_until = public.today_ist() + 91, snooze_reason = 'x' where id = '00000000-0000-0000-0000-0000000e0001'$q$));
+select pg_temp.check('snooze: a reason and an end date within 90 days are accepted',
+  pg_temp.affected($q$update public.engagements set snoozed_until = public.today_ist() + 90, snooze_reason = 'Client on leave' where id = '00000000-0000-0000-0000-0000000e0001'$q$) = 1);
+
+-- Activities
+select pg_temp.check('activities: team adds to their own engagement',
+  pg_temp.affected($q$insert into public.activities (engagement_id, type, title) values ('00000000-0000-0000-0000-0000000e0003', 'call', 'Sample call')$q$) = 1);
+select pg_temp.check('activities: team cannot add to someone else''s engagement',
+  pg_temp.refused($q$insert into public.activities (engagement_id, type, title) values ('00000000-0000-0000-0000-0000000e0002', 'call', 'x')$q$));
+select pg_temp.check('activities: team cannot add an investor activity',
+  pg_temp.refused($q$insert into public.activities (engagement_id, type, title) values ('00000000-0000-0000-0000-0000000e0003', 'investor', 'x')$q$));
+select pg_temp.check('activities: team cannot add an activity with no engagement',
+  pg_temp.refused($q$insert into public.activities (engagement_id, type, title) values (null, 'internal', 'x')$q$));
+select pg_temp.check('activities: team reads the trail of someone else''s engagement',
+  pg_temp.rows_of($q$select * from public.activities where title = 'Sample call on E2'$q$) = 1);
+select pg_temp.check('activities: team does not read investor activities',
+  pg_temp.rows_of($q$select * from public.activities where type = 'investor'$q$) = 0);
+select pg_temp.check('activities: team does not read activities with no engagement',
+  pg_temp.rows_of($q$select * from public.activities where engagement_id is null$q$) = 0);
+select pg_temp.check('activities: team cannot edit the trail of someone else''s engagement',
+  pg_temp.affected($q$update public.activities set note = 'x' where title = 'Sample call on E2'$q$) = 0);
+reset role;
+
+-- Freshness at the Indian midnight boundary. Last touched at 00:00 IST on 1 Dec 2026.
+select pg_temp.check('freshness: 13 days at 23:59:59 IST on 14 Dec is Ageing',
+  public.freshness_of('2026-11-30 18:30:00+00', null, false, '2026-12-14 18:29:59+00', 7, 14) = 'ageing');
+select pg_temp.check('freshness: 14 days at 00:00 IST on 15 Dec is Stale',
+  public.freshness_of('2026-11-30 18:30:00+00', null, false, '2026-12-14 18:30:00+00', 7, 14) = 'stale');
+select pg_temp.check('freshness: Indian days are counted, not UTC days (UTC would already say 14 days)',
+  public.freshness_of('2026-11-30 18:30:00+00', null, false, '2026-12-14 10:00:00+00', 7, 14) = 'ageing');
+select pg_temp.check('freshness: 6 days is Fresh, 7 days is Ageing',
+  public.freshness_of('2026-12-08 06:00:00+00', null, false, '2026-12-14 06:00:00+00', 7, 14) = 'fresh'
+  and public.freshness_of('2026-12-07 06:00:00+00', null, false, '2026-12-14 06:00:00+00', 7, 14) = 'ageing');
+select pg_temp.check('freshness: snoozed counts as Fresh up to and including the end date',
+  public.freshness_of('2026-10-01 06:00:00+00', '2026-12-14', false, '2026-12-14 18:29:59+00', 7, 14) = 'fresh');
+select pg_temp.check('freshness: Stale again the day after the snooze ends',
+  public.freshness_of('2026-10-01 06:00:00+00', '2026-12-14', false, '2026-12-14 18:30:00+00', 7, 14) = 'stale');
+select pg_temp.check('freshness: a finished stage is Closed, never Stale',
+  public.freshness_of('2026-01-01 06:00:00+00', null, true, '2026-12-14 06:00:00+00', 7, 14) = 'closed');
+
+-- The view, end to end: make E3 stale, then touch it.
+select set_config('ecube.touching', 'on', true);
+update public.engagements set last_touched_at = now() - interval '20 days' where id = '00000000-0000-0000-0000-0000000e0003';
+select set_config('ecube.touching', '', true);
+select pg_temp.check('view: an engagement untouched for 20 days is Stale',
+  (select freshness from public.engagement_freshness where id = '00000000-0000-0000-0000-0000000e0003') = 'stale');
+create temp table audit_before as
+  select count(*) as n from public.audit_log where record_id = '00000000-0000-0000-0000-0000000e0003' and table_name = 'engagements';
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.activities (engagement_id, type, title, date) values ('00000000-0000-0000-0000-0000000e0003', 'call', 'Old call', public.today_ist() - 30);
+insert into public.activities (engagement_id, type, title, date) values ('00000000-0000-0000-0000-0000000e0003', 'meeting', 'Planned meeting', public.today_ist() + 3);
+reset role;
+select pg_temp.check('view: logging an old activity does not make it Fresh',
+  (select freshness from public.engagement_freshness where id = '00000000-0000-0000-0000-0000000e0003') = 'stale');
+select pg_temp.check('view: a planned (future) activity does not make it Fresh',
+  (select freshness from public.engagement_freshness where id = '00000000-0000-0000-0000-0000000e0003') = 'stale');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.activities (engagement_id, type, title) values ('00000000-0000-0000-0000-0000000e0003', 'call', 'Call today');
+reset role;
+select pg_temp.check('view: an activity today makes a stale engagement Fresh',
+  (select freshness from public.engagement_freshness where id = '00000000-0000-0000-0000-0000000e0003') = 'fresh');
+select pg_temp.check('history: automatic touches are not recorded as edits',
+  (select count(*) from public.audit_log where record_id = '00000000-0000-0000-0000-0000000e0003' and table_name = 'engagements')
+  = (select n from audit_before));
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: edits any engagement',
+  pg_temp.affected($q$update public.engagements set summary = 'Sample summary' where id = '00000000-0000-0000-0000-0000000e0002'$q$) = 1);
+select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0002', (select id from stage_ids where track = 'cb' and name = 'Discussion'), 'Budget cut');
+select pg_temp.check('management: moves any stage backwards with a reason',
+  pg_temp.rows_of($q$select * from public.activities where engagement_id = '00000000-0000-0000-0000-0000000e0002' and note = 'Budget cut'$q$) = 1);
+select pg_temp.check('management: archives and restores an engagement',
+  pg_temp.affected($q$update public.engagements set deleted_at = now() where id = '00000000-0000-0000-0000-0000000e0002'$q$) = 1
+  and pg_temp.affected($q$update public.engagements set deleted_at = null where id = '00000000-0000-0000-0000-0000000e0002'$q$) = 1);
+reset role;
+select pg_temp.check('history: engagement edits are recorded',
+  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'engagements' and record_id = '00000000-0000-0000-0000-0000000e0002' and action in ('archive', 'restore')$q$) = 2);
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: reads no engagements', pg_temp.rows_of('select * from public.engagements') = 0);
+select pg_temp.check('archived user: reads no activities', pg_temp.rows_of('select * from public.activities') = 0);
+select pg_temp.check('archived user: engagement list is empty', pg_temp.rows_of('select * from public.engagement_list') = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('outsider: reads no engagements', pg_temp.rows_of('select * from public.engagements') = 0);
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: reads no engagements',
+  pg_temp.refused('select * from public.engagements') or pg_temp.rows_of('select * from public.engagements') = 0);
+select pg_temp.check('anonymous: cannot change a stage',
+  pg_temp.refused($q$select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Active'))$q$));
+reset role;
+
 -- ================= Every table has row level security =================
 
 select pg_temp.check('every public table has row level security on',

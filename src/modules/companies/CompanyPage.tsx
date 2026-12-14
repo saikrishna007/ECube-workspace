@@ -22,6 +22,7 @@ import { useArchive, useCompany, useContacts, type ContactRow } from './api';
 import { canEditCompany } from './access';
 import { ContactDialog } from './ContactDialog';
 import { timestampToDateKey } from './rules';
+import { CompanyEngagements } from '../engagements/CompanyEngagements';
 
 const t = copy.companies;
 const c = copy.contacts;
@@ -183,9 +184,7 @@ export function CompanyPage() {
         />
       </Section>
 
-      <Section title={t.engagementsTitle}>
-        <EmptyState title={t.notYet} body={t.engagementsLater} />
-      </Section>
+      <CompanyEngagements companyId={id} canAdd={!archived} />
       <Section title={t.activityTitle}>
         <EmptyState title={t.notYet} body={t.activityLater} />
       </Section>

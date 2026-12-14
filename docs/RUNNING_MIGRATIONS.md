@@ -41,6 +41,7 @@ npm run test:db
 | 004_audit_log.sql | not yet | not yet |
 | 005_sign_in_gate.sql | not yet | not yet |
 | 006_companies_and_contacts.sql | not yet | not yet |
+| 007_engagements_and_activities.sql | not yet | not yet |
 
 ## Sample data (test project only)
 
@@ -49,3 +50,4 @@ Files in `supabase/seed/` hold made-up records for trying the app. Run them in t
 | File | What it adds |
 |---|---|
 | `006_sample_companies.sql` | 10 sample companies and 11 sample contacts, some not contacted for over six months. Safe to run twice. |
+| `007_sample_engagements.sql` | 12 sample engagements (9 CB, 3 SEM), each with a short trail; some fresh, some ageing, some stale, one snoozed. Needs `006_sample_companies.sql` first. Safe to run twice. |
