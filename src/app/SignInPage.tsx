@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
+import { AuthLayout } from '../ui';
 import { copy } from '../copy/en';
 
 export function SignInPage() {
@@ -29,19 +30,19 @@ export function SignInPage() {
   }
 
   return (
-    <main>
+    <AuthLayout>
       <h1>{copy.auth.signInTitle}</h1>
       {state.status === 'not-configured' ? (
-        <p role="alert">{copy.auth.notConfigured}</p>
+        <p role="alert" className="ui-message ui-message--error">{copy.auth.notConfigured}</p>
       ) : (
         <>
           <p>{copy.auth.signInBody}</p>
-          {message && <p role="alert">{message}</p>}
-          <button type="button" onClick={onClick} disabled={starting || state.status === 'loading'}>
+          {message && <p role="alert" className="ui-message ui-message--error">{message}</p>}
+          <button type="button" className="ui-btn ui-btn--primary" onClick={onClick} disabled={starting || state.status === 'loading'}>
             {starting ? copy.auth.signingIn : copy.auth.signInButton}
           </button>
         </>
       )}
-    </main>
+    </AuthLayout>
   );
 }

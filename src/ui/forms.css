@@ -1,0 +1,119 @@
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.ui-field__label {
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--c-text);
+}
+.ui-field__req {
+  font-weight: var(--fw-normal);
+  color: var(--c-text-3);
+  font-size: var(--fs-xs);
+}
+.ui-field__hint {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}
+.ui-field__error {
+  font-size: var(--fs-xs);
+  color: var(--c-danger);
+  font-weight: var(--fw-medium);
+}
+
+.ui-input {
+  width: 100%;
+  min-height: 36px;
+  padding: 6px var(--sp-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface);
+  font-size: var(--fs-md);
+}
+.ui-input:focus-visible {
+  border-color: var(--c-accent);
+}
+.ui-input[aria-invalid='true'] {
+  border-color: var(--c-danger);
+}
+.ui-textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+.ui-select {
+  cursor: pointer;
+}
+
+.ui-date {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+}
+.ui-date .ui-input {
+  width: auto;
+}
+.ui-date__readable {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}
+
+.ui-money__row {
+  display: flex;
+  gap: var(--sp-2);
+}
+.ui-money__cur {
+  width: auto;
+  flex-shrink: 0;
+}
+
+.ui-people {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.ui-people__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--sp-2);
+}
+.ui-check {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.ui-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--c-primary);
+}
+
+.ui-segmented {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--c-neutral-soft);
+}
+.ui-segmented__btn {
+  min-height: 28px;
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  color: var(--c-text-2);
+  cursor: pointer;
+}
+.ui-segmented__btn[aria-checked='true'] {
+  background: var(--c-surface);
+  color: var(--c-primary-strong);
+  box-shadow: var(--shadow-1);
+}

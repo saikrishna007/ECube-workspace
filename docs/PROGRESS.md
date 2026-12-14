@@ -34,6 +34,17 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 7 browser checks against a faked Supabase: signed out, refused email, team and management access, a typed address, a removed user.
   - `docs/SETUP_SIGN_IN.md` covers the Google Cloud and Supabase steps for personal Gmail accounts.
 
+- **Prompt 4 (14 Dec 2026):** App shell and shared building blocks in `src/ui`.
+  - **Design tokens** (`tokens.css`): teal and violet on cool grey, graphite text, magenta for warnings (no amber), six chart series colours. All colours and sizes live here only.
+  - **Shell:** a teal sidebar grouped by who can see the data (My work: Only you; Workspace: All team; Management: Management only). It becomes a Menu drawer below 800px wide. Also a skip link, an offline notice, and the user's name, role and sign-out.
+  - **Components:** Page, Section, Card, sign-in layout, error / empty / loading states, toasts, confirm dialog, form fields (text, select, Indian date with weekday, money with INR/USD, people picker, segmented control), sortable and paged DataTable, FilterBar kept in the page address, SwimLaneBoard (stage columns × owner or type lanes, collapsible lanes, counts and totals), archive and restore with confirmation.
+  - `src/lib/records.ts`: archive and restore set `deleted_at`, and errors become plain messages.
+  - **Checks:**
+    - 34 unit and component tests (DataTable, FilterBar and SwimLaneBoard run in jsdom).
+    - 46 database checks.
+    - The 7 sign-in browser checks still pass inside the new shell.
+    - A page scan at desktop and phone widths found no text under 12px and no banned colours.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -48,6 +59,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Backup:** Export all to Excel, saved weekly to the admin-owned Drive folder, with a monthly restore test. No database dumps in GitHub Actions artifacts.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
+- **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
+- **Palette:** teal and violet. Orange, navy, sage, beige and black are banned. Warnings use magenta instead of amber.
 - **No DELETE policies on any table.** A hard delete through the API affects no rows.
 - **Scope:** AI features (Prompts 20 to 22) and the outside watcher (Prompt 24) go in the roadmap section of the final report, not into this build.
 
@@ -69,7 +82,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 ### Team decisions
 
-12. **Pushing is blocked.** GitHub refused the push with a 403: Claude does not have access to `saikrishna007/ECube-workspace`. Fix: reconnect GitHub at claude.ai/connect-github and install the Claude GitHub App on the repo. Commits are kept locally until then. The repo is public, and the team chose to push as is.
+12. **Pushing works.** The earlier 403 was fixed. Work is pushed to `claude/stoic-bell-kkzkks` after each prompt.
 13. **Design (decided 14 Dec):** design is built in from the start (see the Design section of the brief). Banned colours: orange, navy, sage, beige, black. Minimum font size 12px. Swim-lane boards with stage columns and owner or type lanes.
 14. **Supabase free-plan pause.** The free database pauses after 7 days without use, and the pilot runs over the holidays (15 to 31 Dec). Option: bring forward the daily exchange-rate job (Prompt 23); its daily write also keeps the database awake.
 15. **Timeline.** Release 1 was due 6 Dec, Release 2 is due 14 Dec, and handover is 10 Jan 2027. The proposed plan:

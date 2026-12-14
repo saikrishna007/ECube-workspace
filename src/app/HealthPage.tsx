@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { checkSupabaseHealth } from '../lib/supabase';
+import { AuthLayout } from '../ui';
 import { copy } from '../copy/en';
 
 /** /health: app version and whether the database answers. Used for uptime checks. */
@@ -12,7 +13,7 @@ export function HealthPage() {
   if (health.data?.state === 'error') database = copy.health.error(health.data.message);
 
   return (
-    <main>
+    <AuthLayout>
       <h1>{copy.health.title}</h1>
       <dl>
         <dt>{copy.health.version}</dt>
@@ -20,6 +21,6 @@ export function HealthPage() {
         <dt>{copy.health.database}</dt>
         <dd data-state={health.data?.state ?? 'checking'}>{database}</dd>
       </dl>
-    </main>
+    </AuthLayout>
   );
 }

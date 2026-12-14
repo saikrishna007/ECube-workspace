@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from './auth';
+import { navGroupsFor } from './navigation';
 import { canSee } from '../modules/access';
 import { getModule, type ModuleId } from '../modules/registry';
+import { AppShell, AuthLayout, ErrorMessage, Loading } from '../ui';
 import { copy } from '../copy/en';
 
-/** Lets only signed-in users on the allowed list through. */
+/** Lets only signed-in users on the allowed list through, inside the app shell. */
 export function RequireAuth() {
   const { state, signOut } = useAuth();
   const location = useLocation();
@@ -13,36 +15,44 @@ export function RequireAuth() {
   switch (state.status) {
     case 'not-configured':
       return (
-        <main>
-          <p role="alert">{copy.auth.notConfigured}</p>
-        </main>
+        <AuthLayout>
+          <ErrorMessage message={copy.auth.notConfigured} />
+        </AuthLayout>
       );
     case 'loading':
       return (
-        <main>
-          <p aria-busy="true">{copy.auth.checking}</p>
-        </main>
+        <AuthLayout>
+          <Loading label={copy.auth.checking} />
+        </AuthLayout>
       );
     case 'signed-out':
       return <Navigate to="/sign-in" replace state={{ from: location.pathname + location.search }} />;
     case 'role-error':
       return (
-        <main>
-          <p role="alert">{copy.auth.roleError}</p>
-        </main>
+        <AuthLayout>
+          <ErrorMessage message={copy.auth.roleError} onRetry={() => window.location.reload()} />
+        </AuthLayout>
       );
     case 'not-allowed':
       return (
-        <main>
+        <AuthLayout>
           <h1>{copy.auth.notAllowedTitle}</h1>
           <p>{copy.auth.notAllowedBody(state.email)}</p>
-          <button type="button" onClick={() => void signOut()}>
+          <button type="button" className="ui-btn" onClick={() => void signOut()}>
             {copy.auth.signOut}
           </button>
-        </main>
+        </AuthLayout>
       );
     case 'signed-in':
-      return <Outlet />;
+      return (
+        <AppShell
+          groups={navGroupsFor(state.user.role)}
+          user={{ name: state.user.name, roleLabel: copy.roles[state.user.role] }}
+          onSignOut={() => void signOut()}
+        >
+          <Outlet />
+        </AppShell>
+      );
   }
 }
 
