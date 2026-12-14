@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "tsc -b --noEmit",
-    "test:db": "scripts/db-test.sh"
+    "test:db": "scripts/db-test.sh",
+    "design": "vite --open /preview.html"
   },
   "repository": {
     "type": "git",

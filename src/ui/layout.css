@@ -266,3 +266,8 @@
     padding-right: var(--sp-4);
   }
 }
+
+/* Space between stacked blocks inside a card. */
+.ui-card--padded > * + * {
+  margin-top: var(--sp-3);
+}

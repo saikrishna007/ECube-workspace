@@ -44,6 +44,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 46 database checks.
     - The 7 sign-in browser checks still pass inside the new shell.
     - A page scan at desktop and phone widths found no text under 12px and no banned colours.
+  - **Design preview** (`npm run design`, opens `preview.html`): every building block with made-up sample data, for reviewing the look. It is not part of the app build.
 
 ## Decisions
 
