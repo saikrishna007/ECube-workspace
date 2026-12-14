@@ -90,6 +90,7 @@ textarea {
   font-weight: var(--fw-medium);
   cursor: pointer;
   white-space: nowrap;
+  text-decoration: none;
 }
 .ui-btn:hover {
   background: var(--c-surface-2);

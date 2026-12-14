@@ -85,3 +85,15 @@ th[aria-sort] .ui-table__arrow {
     padding-right: var(--sp-3);
   }
 }
+
+/* Buttons inside a table row. */
+.ui-row-actions {
+  display: inline-flex;
+  gap: var(--sp-2);
+  justify-content: flex-end;
+}
+.ui-row-actions .ui-btn {
+  min-height: 28px;
+  padding: 0 var(--sp-3);
+  font-size: var(--fs-xs);
+}

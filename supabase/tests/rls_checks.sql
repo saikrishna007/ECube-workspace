@@ -66,6 +66,11 @@ end $$;
 --   d = archived (left the company), e = outsider (signed in, never on the list).
 -- Profiles are created by the sign-in trigger from migration 005.
 
+-- How many settings exist, counted before any role is assumed, so later
+-- migrations can add settings without breaking these checks.
+create temp table settings_total as select count(*) as n from public.settings;
+grant select on settings_total to authenticated;
+
 insert into public.allowed_users (email, name, role) values
   ('mgmt.sample@gmail.com', 'Mgmt Sample', 'management'),
   ('team.sample@gmail.com', 'Team Sample', 'team'),
@@ -88,7 +93,7 @@ update public.allowed_users set deleted_at = now() where email = 'leaver.sample@
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check('management: my_role is management', public.my_role() = 'management');
-select pg_temp.check('management: reads all settings', pg_temp.rows_of('select * from public.settings') = 6);
+select pg_temp.check('management: reads all settings', pg_temp.rows_of('select * from public.settings') = (select n from settings_total));
 select pg_temp.check('management: edits a setting',
   pg_temp.affected($q$update public.settings set value = '15' where key = 'stale_days'$q$) = 1);
 select pg_temp.check('management: reads allowed users, archived included',
@@ -106,7 +111,7 @@ reset role;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select pg_temp.check('team: my_role is team', public.my_role() = 'team');
 select pg_temp.check('team: is not management', public.is_management() = false);
-select pg_temp.check('team: reads settings', pg_temp.rows_of('select * from public.settings') = 6);
+select pg_temp.check('team: reads settings', pg_temp.rows_of('select * from public.settings') = (select n from settings_total));
 select pg_temp.check('team: cannot edit a setting',
   pg_temp.affected($q$update public.settings set value = '99' where key = 'stale_days'$q$) = 0);
 select pg_temp.check('team: cannot add a setting',
@@ -215,6 +220,131 @@ insert into public.allowed_users (email, name, role) values ('case.sample@gmail.
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f3', 'Case.Sample@Gmail.com');
 select pg_temp.check('sign-in: email case does not matter; profile stores lower case',
   pg_temp.rows_of($q$select * from public.profiles where id = '00000000-0000-0000-0000-0000000000f3' and email = 'case.sample@gmail.com'$q$) = 1);
+
+-- ================= 006 companies and contacts =================
+-- b and c are team members (b was renamed 'Renamed' above); a is management;
+-- d has left; e was never listed.
+
+-- True when the statement fails because the company name already exists.
+create function pg_temp.duplicate(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  return false;
+exception when unique_violation then
+  return true;
+end $$;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into public.companies (id, name, sector, owner_id) values
+  ('00000000-0000-0000-0000-0000000c0001', 'Sample Solar Co', 'Energy', '00000000-0000-0000-0000-00000000000b'),
+  ('00000000-0000-0000-0000-0000000c0002', 'Demo Water Ltd', 'Water', '00000000-0000-0000-0000-00000000000c');
+insert into public.contacts (id, company_id, name, last_contacted_at) values
+  ('00000000-0000-0000-0000-0000000d0001', '00000000-0000-0000-0000-0000000c0001', 'Contact One Sample', now() - interval '8 months'),
+  ('00000000-0000-0000-0000-0000000d0002', '00000000-0000-0000-0000-0000000c0002', 'Contact Two Sample', now());
+reset role;
+
+-- Team member b
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: reads every company', pg_temp.rows_of('select * from public.companies') = 2);
+select pg_temp.check('team: reads every contact', pg_temp.rows_of('select * from public.contacts') = 2);
+select pg_temp.check('team: adds a company they own',
+  pg_temp.affected($q$insert into public.companies (name) values ('Test Agritech')$q$) = 1);
+select pg_temp.check('team: a new company is owned by its creator by default',
+  pg_temp.rows_of($q$select * from public.companies where name = 'Test Agritech' and owner_id = '00000000-0000-0000-0000-00000000000b'$q$) = 1);
+select pg_temp.check('team: cannot add a company owned by someone else',
+  pg_temp.refused($q$insert into public.companies (name, owner_id) values ('Mock Mobility', '00000000-0000-0000-0000-00000000000c')$q$));
+select pg_temp.check('team: edits a company they own',
+  pg_temp.affected($q$update public.companies set notes = 'Sample note' where id = '00000000-0000-0000-0000-0000000c0001'$q$) = 1);
+select pg_temp.check('team: cannot edit a company someone else owns',
+  pg_temp.affected($q$update public.companies set notes = 'x' where id = '00000000-0000-0000-0000-0000000c0002'$q$) = 0);
+select pg_temp.check('team: cannot archive a company someone else owns',
+  pg_temp.affected($q$update public.companies set deleted_at = now() where id = '00000000-0000-0000-0000-0000000c0002'$q$) = 0);
+select pg_temp.check('team: cannot hand their company to someone else',
+  pg_temp.refused($q$update public.companies set owner_id = '00000000-0000-0000-0000-00000000000c' where id = '00000000-0000-0000-0000-0000000c0001'$q$));
+select pg_temp.check('team: cannot hard-delete a company',
+  pg_temp.affected($q$delete from public.companies where id = '00000000-0000-0000-0000-0000000c0001'$q$) = 0);
+select pg_temp.check('team: adds a contact to their own company',
+  pg_temp.affected($q$insert into public.contacts (company_id, name, email) values ('00000000-0000-0000-0000-0000000c0001', 'Contact Three Sample', 'three.sample@example.com')$q$) = 1);
+select pg_temp.check('team: cannot add a contact to someone else''s company',
+  pg_temp.refused($q$insert into public.contacts (company_id, name) values ('00000000-0000-0000-0000-0000000c0002', 'Contact Four Sample')$q$));
+select pg_temp.check('team: cannot edit a contact at someone else''s company',
+  pg_temp.affected($q$update public.contacts set role = 'x' where id = '00000000-0000-0000-0000-0000000d0002'$q$) = 0);
+select pg_temp.check('team: cannot move their contact to someone else''s company',
+  pg_temp.refused($q$update public.contacts set company_id = '00000000-0000-0000-0000-0000000c0002' where id = '00000000-0000-0000-0000-0000000d0001'$q$));
+select pg_temp.check('team: cannot hard-delete a contact',
+  pg_temp.affected($q$delete from public.contacts where id = '00000000-0000-0000-0000-0000000d0001'$q$) = 0);
+select pg_temp.check('team: archives a contact at their own company',
+  pg_temp.affected($q$update public.contacts set deleted_at = now() where name = 'Contact Three Sample'$q$) = 1);
+select pg_temp.check('summary: contact count leaves out archived contacts',
+  pg_temp.rows_of($q$select * from public.company_summary where id = '00000000-0000-0000-0000-0000000c0001' and contact_count = 1$q$) = 1);
+select pg_temp.check('summary: shows the owner''s name',
+  pg_temp.rows_of($q$select * from public.company_summary where id = '00000000-0000-0000-0000-0000000c0001' and owner_name = 'Renamed'$q$) = 1);
+
+-- Duplicate names: case and spacing do not matter.
+select pg_temp.check('duplicate: same name in another case is refused',
+  pg_temp.duplicate($q$insert into public.companies (name) values ('SAMPLE SOLAR CO')$q$));
+select pg_temp.check('duplicate: same name with spaces removed is refused',
+  pg_temp.duplicate($q$insert into public.companies (name) values ('SampleSolar Co')$q$));
+select pg_temp.check('names with extra spaces must be tidied first',
+  pg_temp.refused($q$insert into public.companies (name) values ('  Sample   Solar Co ')$q$));
+select pg_temp.check('close match: a misspelt name finds the company',
+  pg_temp.rows_of($q$select * from public.similar_companies('Sampel Solar') where name = 'Sample Solar Co'$q$) = 1);
+select pg_temp.check('close match: the same name is flagged as exact',
+  pg_temp.rows_of($q$select * from public.similar_companies('sample  solar CO') where exact$q$) = 1);
+select pg_temp.check('close match: the company being edited is left out',
+  pg_temp.rows_of($q$select * from public.similar_companies('Sample Solar Co', '00000000-0000-0000-0000-0000000c0001')$q$) = 0);
+select pg_temp.check('close match: an unrelated name finds nothing',
+  pg_temp.rows_of($q$select * from public.similar_companies('Zebra Logistics')$q$) = 0);
+reset role;
+
+-- Management
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: edits any company',
+  pg_temp.affected($q$update public.companies set sector = 'Water' where id = '00000000-0000-0000-0000-0000000c0002'$q$) = 1);
+select pg_temp.check('management: reassigns the owner',
+  pg_temp.affected($q$update public.companies set owner_id = '00000000-0000-0000-0000-00000000000b' where id = '00000000-0000-0000-0000-0000000c0002'$q$) = 1);
+select pg_temp.check('management: edits any contact',
+  pg_temp.affected($q$update public.contacts set role = 'Director' where id = '00000000-0000-0000-0000-0000000d0002'$q$) = 1);
+select pg_temp.check('management: archives and restores a company',
+  pg_temp.affected($q$update public.companies set deleted_at = now() where name = 'Test Agritech'$q$) = 1
+  and pg_temp.affected($q$update public.companies set deleted_at = null where name = 'Test Agritech'$q$) = 1);
+select pg_temp.check('duplicate: an archived company still blocks a copy',
+  pg_temp.affected($q$update public.companies set deleted_at = now() where name = 'Test Agritech'$q$) = 1
+  and pg_temp.duplicate($q$insert into public.companies (name) values ('test agritech')$q$));
+select pg_temp.check('close match: archived companies are shown and marked',
+  pg_temp.rows_of($q$select * from public.similar_companies('Test Agritech') where archived$q$) = 1);
+reset role;
+
+-- After management reassigned it, b now owns company 2 and c does not.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check('team: loses edit rights when the company is reassigned',
+  pg_temp.affected($q$update public.companies set notes = 'x' where id = '00000000-0000-0000-0000-0000000c0002'$q$) = 0);
+reset role;
+
+-- People without access
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: reads no companies', pg_temp.rows_of('select * from public.companies') = 0);
+select pg_temp.check('archived user: reads no contacts', pg_temp.rows_of('select * from public.contacts') = 0);
+select pg_temp.check('archived user: summary is empty', pg_temp.rows_of('select * from public.company_summary') = 0);
+select pg_temp.check('archived user: cannot add a company',
+  pg_temp.refused($q$insert into public.companies (name) values ('Leaver Co')$q$));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('outsider: reads no companies', pg_temp.rows_of('select * from public.companies') = 0);
+select pg_temp.check('outsider: close match finds nothing', pg_temp.rows_of($q$select * from public.similar_companies('Sample Solar')$q$) = 0);
+reset role;
+
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: reads no companies',
+  pg_temp.refused('select * from public.companies') or pg_temp.rows_of('select * from public.companies') = 0);
+select pg_temp.check('anonymous: cannot call close match', pg_temp.refused($q$select * from public.similar_companies('Sample Solar')$q$));
+reset role;
+
+select pg_temp.check('history: company changes are recorded',
+  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'companies'$q$) >= 5);
+select pg_temp.check('history: contact changes are recorded',
+  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'contacts' and action = 'archive'$q$) = 1);
 
 -- ================= Every table has row level security =================
 

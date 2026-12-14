@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { copy } from '../copy/en';
 import { OfflineNotice } from './feedback';
 import './layout.css';
@@ -106,15 +106,24 @@ export function Page({
   title,
   description,
   actions,
+  back,
   children,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
+  /** Link back to the parent list. */
+  back?: { to: string; label: string };
   children?: ReactNode;
 }) {
   return (
     <main className="ui-page">
+      {back && (
+        <Link to={back.to} className="ui-back">
+          <span aria-hidden="true">← </span>
+          {back.label}
+        </Link>
+      )}
       <div className="ui-page__head">
         <div>
           <h1>{title}</h1>
@@ -139,6 +148,20 @@ export function Section({ title, actions, children }: { title?: string; actions?
       )}
       {children}
     </section>
+  );
+}
+
+/** Label and value pairs, e.g. the details of a record. Empty values show a dash. */
+export function DetailList({ items }: { items: { label: string; value: ReactNode; wide?: boolean }[] }) {
+  return (
+    <dl className="ui-details">
+      {items.map((item) => (
+        <div key={item.label} className={item.wide ? 'ui-details__row ui-details__row--wide' : 'ui-details__row'}>
+          <dt>{item.label}</dt>
+          <dd>{item.value === null || item.value === undefined || item.value === '' ? '—' : item.value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

@@ -40,3 +40,12 @@ npm run test:db
 | 003_stages.sql | not yet | not yet |
 | 004_audit_log.sql | not yet | not yet |
 | 005_sign_in_gate.sql | not yet | not yet |
+| 006_companies_and_contacts.sql | not yet | not yet |
+
+## Sample data (test project only)
+
+Files in `supabase/seed/` hold made-up records for trying the app. Run them in the SQL editor of **ecube-test only**, after the migration with the same number. Never run them on live: live data comes from the import screen.
+
+| File | What it adds |
+|---|---|
+| `006_sample_companies.sql` | 10 sample companies and 11 sample contacts, some not contacted for over six months. Safe to run twice. |

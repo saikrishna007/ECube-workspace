@@ -1,4 +1,4 @@
-export { AppShell, AuthLayout, Card, Page, Section, initials, type NavGroup, type NavItem } from './layout';
+export { AppShell, AuthLayout, Card, DetailList, Page, Section, initials, type NavGroup, type NavItem } from './layout';
 export { ConfirmDialog, EmptyState, ErrorMessage, Loading, OfflineNotice, ToastProvider, useToast } from './feedback';
 export {
   DateField,

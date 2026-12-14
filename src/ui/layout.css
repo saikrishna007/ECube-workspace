@@ -271,3 +271,46 @@
 .ui-card--padded > * + * {
   margin-top: var(--sp-3);
 }
+
+/* ---------- Back link and detail lists ---------- */
+.ui-back {
+  display: inline-block;
+  margin-bottom: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--c-primary-strong);
+  text-decoration: none;
+}
+.ui-back:hover {
+  text-decoration: underline;
+}
+.ui-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--sp-3) var(--sp-5);
+  margin: 0;
+}
+.ui-details__row dt {
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+  margin-bottom: 2px;
+}
+.ui-details__row dd {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-details__row--wide {
+  grid-column: 1 / -1;
+}
+.ui-link {
+  color: var(--c-primary-strong);
+}
+.ui-matches {
+  margin: var(--sp-2) 0 0;
+  padding-left: var(--sp-5);
+}
+.ui-matches li + li {
+  margin-top: var(--sp-1);
+}

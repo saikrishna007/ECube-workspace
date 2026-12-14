@@ -1,11 +1,18 @@
+import type { ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
-import { MODULES } from '../modules/registry';
+import { MODULES, type ModuleId } from '../modules/registry';
+import { CompaniesModule } from '../modules/companies/CompaniesModule';
 import { ModulePlaceholder } from '../modules/ModulePlaceholder';
 import { HealthPage } from './HealthPage';
 import { HomePage } from './HomePage';
 import { RequireAuth, RequireModule } from './RequireAuth';
 import { SignInPage } from './SignInPage';
 import { copy } from '../copy/en';
+
+/** Modules that are built. The rest show a placeholder until their prompt is done. */
+const BUILT: Partial<Record<ModuleId, ReactNode>> = {
+  companies: <CompaniesModule />,
+};
 
 export function App() {
   return (
@@ -17,10 +24,10 @@ export function App() {
         {MODULES.map((m) => (
           <Route
             key={m.id}
-            path={m.path}
+            path={`${m.path}/*`}
             element={
               <RequireModule id={m.id}>
-                <ModulePlaceholder title={m.title} />
+                {BUILT[m.id] ?? <ModulePlaceholder title={m.title} />}
               </RequireModule>
             }
           />

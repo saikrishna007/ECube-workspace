@@ -46,6 +46,34 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - A page scan at desktop and phone widths found no text under 12px and no banned colours.
   - **Design preview** (`npm run design`, opens `preview.html`): every building block with made-up sample data, for reviewing the look. It is not part of the app build.
 
+- **Prompt 5 (14 Dec 2026):** Companies and contacts.
+  - **Migration 006:**
+    - `companies` and `contacts` tables, and a `company_summary` view with contact counts (worked out, never stored).
+    - `similar_companies()` finds close names as the user types.
+    - A `contact_review_months` setting (6).
+    - Duplicate names are refused whatever the case or spacing, archived companies included.
+    - Changes are recorded in history.
+  - **Screens:**
+    - Company list with search, sector and owner filters, sorting and Show archived.
+    - Company page with details, contacts, and placeholders for engagements and activity.
+    - Add and edit forms that warn about close names and block exact ones.
+    - Contacts: add, edit, archive and restore.
+    - Review contacts list (never contacted first).
+  - **Who can do what:** everyone reads. Team members add companies they own and edit only their own (and those companies' contacts). Management edits everything and reassigns owners. The screens hide buttons the user cannot use, and the database refuses them anyway.
+  - **Sample data:** `supabase/seed/006_sample_companies.sql` holds 10 made-up companies and 11 contacts, for the test project only.
+  - `docs/DATA_DICTIONARY.md` started.
+  - **Checks:**
+    - 88 database checks, 42 of them new for companies and contacts, run as management, two team members, a leaver, an outsider and an anonymous visitor.
+    - 46 unit tests.
+    - 29 browser checks of the real screens through a local copy of the Supabase API (PostgREST on local Postgres), as a team member and as management:
+      - search and filters;
+      - close-match warning, and an exact name in another case or spacing blocked;
+      - required-field and email messages;
+      - add, edit, archive and restore for companies and contacts;
+      - read-only for companies the user does not own, including typing the edit address;
+      - owner reassignment;
+      - the review list.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -62,6 +90,11 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
 - **Palette:** teal and violet. Orange, navy, sage, beige and black are banned. Warnings use magenta instead of amber.
+- **Company duplicates:** the unique key ignores case and all spaces, and covers archived companies too, so an archived company is restored rather than added again. Close names (for example a misspelling) give a warning, not a block.
+- **Company owners:** a new company is owned by whoever adds it. Team members cannot hand a company to someone else; management can. A company with no owner (for example from an import) can be edited by management only.
+- **Contacts follow their company:** whoever may edit the company may edit its contacts.
+- **Contact dates:** "last contacted" is entered by hand until the Weekly log (Prompt 7) fills it in. It is a date, stored as noon India time.
+- **Company list filtering is done in the browser.** It is fine for hundreds of companies; revisit if the list passes a few thousand.
 - **No DELETE policies on any table.** A hard delete through the API affects no rows.
 - **Scope:** AI features (Prompts 20 to 22) and the outside watcher (Prompt 24) go in the roadmap section of the final report, not into this build.
 
@@ -98,3 +131,19 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 ### Environment notes
 
 16. The build session cannot reach Supabase or Cloudflare. Migrations are tested against a local Postgres with a stand-in for Supabase's `auth` schema. Creating the projects, applying migrations and deploying are manual steps for the team.
+
+### Questions from Prompt 5 (for the SPOC; the build works either way)
+
+17. **Sectors:** free text with suggestions for now. Does ECube want a fixed list, for example the sectors used in its ESG reports?
+18. **Contact details for the whole team:** every team member can see every contact's email and phone, as the brief says all users read Companies. Confirm, or limit email and phone to the company owner and management. Ties in with item 9 (DPDP).
+19. **Six months for Review contacts:** confirm the period. It is a setting, so management can change it without code.
+
+## Check by hand (Prompt 5)
+
+On the test project, after applying migration 006 and the sample-data file:
+1. As a team member, add a company. Then try to add the same name in capitals with extra spaces: it must be blocked. Try a misspelling (for example "Sampel Solar"): a warning must list Sample Solar Co.
+2. As a team member, open a company you do not own: no Edit, Archive or Add contact buttons.
+3. As management, set an owner on a sample company, archive it, find it under Show archived, and restore it.
+4. Add a contact with a bad email: a plain message. Archive and restore a contact.
+5. Open Review contacts: 5 sample contacts, "Not recorded" first.
+6. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line should say PASS.
