@@ -21,6 +21,18 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - `supabase/tests/rls_checks.sql` acts as management, team, an archived user, an outsider and an anonymous visitor. It also checks that every table has row level security and at least one policy. 41 checks pass locally (`npm run test:db`).
   - A deliberately loosened policy was caught by the checks, so they can fail.
   - `docs/RUNNING_MIGRATIONS.md` added.
+- **Prompt 3 (14 Dec 2026):** Sign-in with Google and role guard.
+  - **Migration 005:** an after-insert trigger on `auth.users` refuses any email not live on `allowed_users` (no account and no profile is left behind) and creates the profile with the name management entered. It is case-insensitive.
+  - **App:** an `AuthProvider` with session, role and name, and the sign-in page.
+    - A plain message for a refused email: Supabase reports it as "Database error saving new user", and the app recognises that.
+    - A "No access" screen for removed users.
+    - `canSee()` and `RequireModule`, so typing a management address sends a team user home with a note.
+    - Sign-out clears all cached data.
+  - **Checks:**
+    - 46 database checks, including unlisted, archived and mixed-case emails.
+    - 23 unit tests.
+    - 7 browser checks against a faked Supabase: signed out, refused email, team and management access, a typed address, a removed user.
+  - `docs/SETUP_SIGN_IN.md` covers the Google Cloud and Supabase steps for personal Gmail accounts.
 
 ## Decisions
 

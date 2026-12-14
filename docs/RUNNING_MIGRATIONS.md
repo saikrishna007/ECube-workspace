@@ -39,3 +39,4 @@ npm run test:db
 | 002_users_and_settings.sql | not yet | not yet |
 | 003_stages.sql | not yet | not yet |
 | 004_audit_log.sql | not yet | not yet |
+| 005_sign_in_gate.sql | not yet | not yet |

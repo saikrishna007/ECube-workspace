@@ -62,27 +62,27 @@ end $$;
 
 -- ---------- Fixtures (sample people only) ----------
 -- Fixed ids so the checks can name them.
---   m = management, t = team, t2 = second team member,
---   x = archived (left the company), o = outsider (never on the list).
+--   a = management, b = team, c = second team member,
+--   d = archived (left the company), e = outsider (signed in, never on the list).
+-- Profiles are created by the sign-in trigger from migration 005.
+
+insert into public.allowed_users (email, name, role) values
+  ('mgmt.sample@gmail.com', 'Mgmt Sample', 'management'),
+  ('team.sample@gmail.com', 'Team Sample', 'team'),
+  ('team2.sample@gmail.com', 'Team Two Sample', 'team'),
+  ('leaver.sample@gmail.com', 'Leaver Sample', 'team');
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'mgmt.sample@gmail.com'),
   ('00000000-0000-0000-0000-00000000000b', 'team.sample@gmail.com'),
   ('00000000-0000-0000-0000-00000000000c', 'team2.sample@gmail.com'),
-  ('00000000-0000-0000-0000-00000000000d', 'leaver.sample@gmail.com'),
-  ('00000000-0000-0000-0000-00000000000e', 'outsider.sample@gmail.com');
+  ('00000000-0000-0000-0000-00000000000d', 'leaver.sample@gmail.com');
 
-insert into public.allowed_users (email, name, role, deleted_at) values
-  ('mgmt.sample@gmail.com', 'Mgmt Sample', 'management', null),
-  ('team.sample@gmail.com', 'Team Sample', 'team', null),
-  ('team2.sample@gmail.com', 'Team Two Sample', 'team', null),
-  ('leaver.sample@gmail.com', 'Leaver Sample', 'team', now());
+-- The leaver signed in while employed, then was archived.
+update public.allowed_users set deleted_at = now() where email = 'leaver.sample@gmail.com';
 
--- Migration 005 creates profiles at sign-in; here they are created directly.
-insert into public.profiles (id, email, name)
-select id, email, split_part(email, '@', 1) from auth.users
-where id::text like '00000000-0000-0000-0000-00000000000%'
-on conflict (id) do nothing;
+-- The outsider (id ...e) has a session token but no account row and is not on
+-- the list: the state of anyone the sign-in gate would have refused.
 
 -- ================= 002 users and settings =================
 
@@ -117,7 +117,7 @@ select pg_temp.check('team: cannot add to the allowed list',
   pg_temp.refused($q$insert into public.allowed_users (email, name, role) values ('evil.sample@gmail.com', 'Evil', 'management')$q$));
 select pg_temp.check('team: cannot promote self',
   pg_temp.affected($q$update public.allowed_users set role = 'management' where email = 'team.sample@gmail.com'$q$) = 0);
-select pg_temp.check('team: reads colleagues profiles', pg_temp.rows_of('select * from public.profiles') = 5);
+select pg_temp.check('team: reads colleagues profiles', pg_temp.rows_of('select * from public.profiles') = 4);
 select pg_temp.check('team: edits own display name',
   pg_temp.affected($q$update public.profiles set name = 'Renamed' where id = '00000000-0000-0000-0000-00000000000b'$q$) = 1);
 select pg_temp.check('team: cannot edit someone else''s profile',
@@ -194,7 +194,27 @@ reset role;
 update public.allowed_users set deleted_at = now() where email = 'team2.sample@gmail.com';
 update public.allowed_users set deleted_at = null where email = 'team2.sample@gmail.com';
 select pg_temp.check('archive and restore are labelled in history',
-  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'allowed_users' and action in ('archive', 'restore')$q$) = 2);
+  pg_temp.rows_of($q$select l.* from public.audit_log l join public.allowed_users u on u.id = l.record_id
+    where l.table_name = 'allowed_users' and u.email = 'team2.sample@gmail.com' and l.action in ('archive', 'restore')$q$) = 2);
+
+-- ================= 005 sign-in gate =================
+
+select pg_temp.check('sign-in: profile is created with the name management entered',
+  pg_temp.rows_of($q$select * from public.profiles where id = '00000000-0000-0000-0000-00000000000a' and name = 'Mgmt Sample'$q$) = 1);
+select pg_temp.check('sign-in: an unlisted email is refused',
+  pg_temp.refused($q$insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f1', 'stranger.sample@gmail.com')$q$));
+select pg_temp.check('sign-in: a refused email leaves no account and no profile',
+  pg_temp.rows_of($q$select * from auth.users where email = 'stranger.sample@gmail.com'$q$) = 0
+  and pg_temp.rows_of($q$select * from public.profiles where email = 'stranger.sample@gmail.com'$q$) = 0);
+
+insert into public.allowed_users (email, name, role, deleted_at) values ('gone.sample@gmail.com', 'Gone Sample', 'team', now());
+select pg_temp.check('sign-in: an archived email is refused',
+  pg_temp.refused($q$insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f2', 'gone.sample@gmail.com')$q$));
+
+insert into public.allowed_users (email, name, role) values ('case.sample@gmail.com', 'Case Sample', 'team');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000f3', 'Case.Sample@Gmail.com');
+select pg_temp.check('sign-in: email case does not matter; profile stores lower case',
+  pg_temp.rows_of($q$select * from public.profiles where id = '00000000-0000-0000-0000-0000000000f3' and email = 'case.sample@gmail.com'$q$) = 1);
 
 -- ================= Every table has row level security =================
 

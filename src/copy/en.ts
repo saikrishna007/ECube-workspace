@@ -8,6 +8,31 @@ export const copy = {
 
   modulePlaceholder: 'This module is being built.',
 
+  auth: {
+    checking: 'Checking your sign-in…',
+    signInTitle: 'Sign in to ECube Workspace',
+    signInBody: 'Use the Gmail account that ECube added to the Workspace.',
+    signInButton: 'Sign in with Google',
+    signingIn: 'Opening Google…',
+    signOut: 'Sign out',
+    notConfigured: 'Sign-in is not set up on this copy of the app yet. Add the Supabase address and public key to the .env file.',
+    errors: {
+      'not-allowed': 'This Google account is not on the ECube Workspace list. Ask a Workspace admin to add your Gmail address, then try again.',
+      cancelled: 'Google sign-in was cancelled. Click Sign in with Google to try again.',
+      other: 'Sign-in did not complete. Try again. If it keeps failing, tell a Workspace admin.',
+      start: 'Could not open Google sign-in. Check the internet connection and try again.',
+    },
+    notAllowedTitle: 'No access',
+    notAllowedBody: (email: string) =>
+      `${email} is signed in but is not on the ECube Workspace list, or was removed from it. Ask a Workspace admin if you need access.`,
+    roleError: 'Could not check your access. Check the internet connection and reload the page.',
+    moduleBlocked: (title: string) => `${title} is for management only. You have been taken to your home page.`,
+  },
+
+  home: {
+    title: 'Today',
+  },
+
   health: {
     title: 'System health',
     version: 'App version',
