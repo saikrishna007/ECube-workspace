@@ -1,0 +1,212 @@
+-- Row level security checks.
+--
+-- How to run:
+--   * Supabase: open the SQL editor on the ecube-test project (never live),
+--     paste this whole file and run it. Everything is inside one transaction
+--     that ends in ROLLBACK, so nothing is left behind.
+--   * Locally: scripts/db-test.sh runs it against a throwaway Postgres.
+-- Every check prints PASS in the messages. The first failure stops the run
+-- with an error that starts with FAIL.
+--
+-- Each later migration adds its own section at the end of this file.
+
+begin;
+
+-- ---------- Helpers (temporary, gone after the session) ----------
+
+create function pg_temp.check(label text, ok boolean) returns void language plpgsql as $$
+begin
+  if ok is distinct from true then raise exception 'FAIL: %', label; end if;
+  raise notice 'PASS: %', label;
+end $$;
+
+-- Number of rows a query returns, as the current role.
+create function pg_temp.rows_of(q text) returns bigint language plpgsql as $$
+declare n bigint;
+begin
+  execute format('select count(*) from (%s) s', q) into n;
+  return n;
+end $$;
+
+-- Number of rows a write statement touched, as the current role.
+create function pg_temp.affected(q text) returns bigint language plpgsql as $$
+declare n bigint;
+begin
+  execute q;
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- True when the statement is refused (permission or row level security error).
+create function pg_temp.refused(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  return false;
+exception when insufficient_privilege or check_violation or raise_exception then
+  return true;
+end $$;
+
+-- Act as a signed-in user. Call reset role before switching to another user.
+create function pg_temp.act_as(uid uuid) returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('sub', uid, 'role', 'authenticated')::text, true);
+  execute 'set local role authenticated';
+end $$;
+
+create function pg_temp.act_as_anon() returns void language plpgsql as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  execute 'set local role anon';
+end $$;
+
+
+-- ---------- Fixtures (sample people only) ----------
+-- Fixed ids so the checks can name them.
+--   m = management, t = team, t2 = second team member,
+--   x = archived (left the company), o = outsider (never on the list).
+
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000000a', 'mgmt.sample@gmail.com'),
+  ('00000000-0000-0000-0000-00000000000b', 'team.sample@gmail.com'),
+  ('00000000-0000-0000-0000-00000000000c', 'team2.sample@gmail.com'),
+  ('00000000-0000-0000-0000-00000000000d', 'leaver.sample@gmail.com'),
+  ('00000000-0000-0000-0000-00000000000e', 'outsider.sample@gmail.com');
+
+insert into public.allowed_users (email, name, role, deleted_at) values
+  ('mgmt.sample@gmail.com', 'Mgmt Sample', 'management', null),
+  ('team.sample@gmail.com', 'Team Sample', 'team', null),
+  ('team2.sample@gmail.com', 'Team Two Sample', 'team', null),
+  ('leaver.sample@gmail.com', 'Leaver Sample', 'team', now());
+
+-- Migration 005 creates profiles at sign-in; here they are created directly.
+insert into public.profiles (id, email, name)
+select id, email, split_part(email, '@', 1) from auth.users
+where id::text like '00000000-0000-0000-0000-00000000000%'
+on conflict (id) do nothing;
+
+-- ================= 002 users and settings =================
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: my_role is management', public.my_role() = 'management');
+select pg_temp.check('management: reads all settings', pg_temp.rows_of('select * from public.settings') = 6);
+select pg_temp.check('management: edits a setting',
+  pg_temp.affected($q$update public.settings set value = '15' where key = 'stale_days'$q$) = 1);
+select pg_temp.check('management: reads allowed users, archived included',
+  pg_temp.rows_of('select * from public.allowed_users') = 4);
+select pg_temp.check('management: adds an allowed user',
+  pg_temp.affected($q$insert into public.allowed_users (email, name, role) values ('new.sample@gmail.com', 'New Sample', 'team')$q$) = 1);
+select pg_temp.check('management: email must be lower case',
+  pg_temp.refused($q$insert into public.allowed_users (email, name) values ('Upper.Sample@gmail.com', 'Upper')$q$));
+select pg_temp.check('management: cannot hard delete settings',
+  pg_temp.affected($q$delete from public.settings where key = 'ai_enabled'$q$) = 0);
+select pg_temp.check('management: cannot hard delete allowed users',
+  pg_temp.affected($q$delete from public.allowed_users$q$) = 0);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: my_role is team', public.my_role() = 'team');
+select pg_temp.check('team: is not management', public.is_management() = false);
+select pg_temp.check('team: reads settings', pg_temp.rows_of('select * from public.settings') = 6);
+select pg_temp.check('team: cannot edit a setting',
+  pg_temp.affected($q$update public.settings set value = '99' where key = 'stale_days'$q$) = 0);
+select pg_temp.check('team: cannot add a setting',
+  pg_temp.refused($q$insert into public.settings (key, value, description) values ('x', '1', 'x')$q$));
+select pg_temp.check('team: cannot read the allowed list',
+  pg_temp.rows_of('select * from public.allowed_users') = 0);
+select pg_temp.check('team: cannot add to the allowed list',
+  pg_temp.refused($q$insert into public.allowed_users (email, name, role) values ('evil.sample@gmail.com', 'Evil', 'management')$q$));
+select pg_temp.check('team: cannot promote self',
+  pg_temp.affected($q$update public.allowed_users set role = 'management' where email = 'team.sample@gmail.com'$q$) = 0);
+select pg_temp.check('team: reads colleagues profiles', pg_temp.rows_of('select * from public.profiles') = 5);
+select pg_temp.check('team: edits own display name',
+  pg_temp.affected($q$update public.profiles set name = 'Renamed' where id = '00000000-0000-0000-0000-00000000000b'$q$) = 1);
+select pg_temp.check('team: cannot edit someone else''s profile',
+  pg_temp.affected($q$update public.profiles set name = 'Hacked' where id = '00000000-0000-0000-0000-00000000000a'$q$) = 0);
+select pg_temp.check('team: cannot change own email',
+  pg_temp.refused($q$update public.profiles set email = 'mgmt.sample@gmail.com' where id = '00000000-0000-0000-0000-00000000000b'$q$));
+reset role;
+
+-- A leaver whose row is archived loses access at once, even with a valid session.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: has no role', public.my_role() is null);
+select pg_temp.check('archived user: reads no settings', pg_temp.rows_of('select * from public.settings') = 0);
+select pg_temp.check('archived user: reads no profiles', pg_temp.rows_of('select * from public.profiles') = 0);
+reset role;
+
+-- Someone who signed in but was never on the list.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('outsider: has no role', public.my_role() is null);
+select pg_temp.check('outsider: reads no settings', pg_temp.rows_of('select * from public.settings') = 0);
+reset role;
+
+-- Not signed in at all.
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: reads no settings', pg_temp.rows_of('select * from public.settings') = 0);
+select pg_temp.check('anonymous: reads no profiles', pg_temp.rows_of('select * from public.profiles') = 0);
+select pg_temp.check('anonymous: cannot call my_role', pg_temp.refused('select public.my_role()'));
+reset role;
+
+-- ================= 003 stages =================
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: reads the 8 stages', pg_temp.rows_of('select * from public.stages') = 8);
+select pg_temp.check('team: cannot add a stage',
+  pg_temp.refused($q$insert into public.stages (track, name, position) values ('cb', 'Won', 9)$q$));
+select pg_temp.check('team: cannot rename a stage',
+  pg_temp.affected($q$update public.stages set name = 'X' where name = 'Proposal'$q$) = 0);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: renames a stage',
+  pg_temp.affected($q$update public.stages set name = 'Proposal sent' where track = 'cb' and name = 'Proposal'$q$) = 1);
+reset role;
+
+do $$ begin
+  begin
+    insert into public.stages (track, name, position) values ('cb', 'PROSPECT', 9);
+    raise exception 'FAIL: duplicate stage name was accepted';
+  exception when unique_violation then
+    raise notice 'PASS: duplicate stage name (any case) is refused';
+  end;
+end $$;
+
+-- ================= 004 audit log =================
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: setting change is in history, by the right person',
+  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'settings'
+    and changed_by = '00000000-0000-0000-0000-00000000000a'
+    and new_values ->> 'key' = 'stale_days' and new_values -> 'value' = '15'::jsonb$q$) = 1);
+select pg_temp.check('management: stage rename records only the name field',
+  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'stages' and action = 'update'
+    and changed_fields = array['name'] and old_values ->> 'name' = 'Proposal' and new_values ->> 'name' = 'Proposal sent'$q$) = 1);
+select pg_temp.check('management: cannot write history directly',
+  pg_temp.refused($q$insert into public.audit_log (table_name, record_id, action) values ('x', gen_random_uuid(), 'update')$q$));
+select pg_temp.check('management: cannot erase history',
+  pg_temp.affected('delete from public.audit_log') = 0);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: cannot read history', pg_temp.rows_of('select * from public.audit_log') = 0);
+reset role;
+
+-- Archive and restore are recorded as such.
+update public.allowed_users set deleted_at = now() where email = 'team2.sample@gmail.com';
+update public.allowed_users set deleted_at = null where email = 'team2.sample@gmail.com';
+select pg_temp.check('archive and restore are labelled in history',
+  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'allowed_users' and action in ('archive', 'restore')$q$) = 2);
+
+-- ================= Every table has row level security =================
+
+select pg_temp.check('every public table has row level security on',
+  not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity));
+
+select pg_temp.check('every public table has at least one policy',
+  not exists (
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public' and c.relkind = 'r'
+      and not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname)));
+
+rollback;

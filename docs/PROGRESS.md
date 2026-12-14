@@ -13,6 +13,14 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - Placeholder pages for each module behind a placeholder auth guard, a `/health` page, and a not-found page.
   - `npm run lint` is the TypeScript type check, so no ESLint package was added.
   - Checked: test, lint and build pass, and a headless browser renders every route with no errors.
+- **Prompt 2 (14 Dec 2026):** Database foundation in `supabase/migrations/`.
+  - **001:** pg_trgm, the `user_role` type, and the updated_at and created_by triggers.
+  - **002:** `allowed_users`, `profiles` and `settings` (stale_days 14, ageing_days 7, due_soon_days 14; usd_inr and ei_annual_commitment empty until management sets them; ai_enabled false), plus `my_role()`, `is_member()` and `is_management()`.
+  - **003:** `stages` (CB: 5 stages; SEM: 3, still to be confirmed).
+  - **004:** `audit_log` with a generic trigger that stores only changed fields, and labels archive and restore separately.
+  - `supabase/tests/rls_checks.sql` acts as management, team, an archived user, an outsider and an anonymous visitor. It also checks that every table has row level security and at least one policy. 41 checks pass locally (`npm run test:db`).
+  - A deliberately loosened policy was caught by the checks, so they can fail.
+  - `docs/RUNNING_MIGRATIONS.md` added.
 
 ## Decisions
 
@@ -26,6 +34,9 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Export:** buttons for management only. Treated as convenience, not a security control.
 - **PWA:** the app shell is cached; data is not cached offline in version 1. Caches are cleared on sign-out.
 - **Backup:** Export all to Excel, saved weekly to the admin-owned Drive folder, with a monthly restore test. No database dumps in GitHub Actions artifacts.
+- **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
+- **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
+- **No DELETE policies on any table.** A hard delete through the API affects no rows.
 - **Scope:** AI features (Prompts 20 to 22) and the outside watcher (Prompt 24) go in the roadmap section of the final report, not into this build.
 
 ## Open issues

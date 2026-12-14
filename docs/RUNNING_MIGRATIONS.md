@@ -1,0 +1,41 @@
+# Running database migrations
+
+Database changes live in `supabase/migrations/` as numbered SQL files. They are applied **in number order, once each**, first to `ecube-test`, then to `ecube-live`.
+
+## Rules
+
+- Never edit a file that has already been applied to either project. Make a change by adding a new numbered file.
+- Always apply to `ecube-test` first, run the checks, then apply the same files to `ecube-live`.
+- Never load real data into `ecube-test` unless ECube has approved it.
+
+## Apply to a Supabase project (SQL editor)
+
+1. Open the project in the Supabase dashboard (test first), then **SQL Editor**, then **New query**.
+2. Open the next file that has not been applied yet, for example `001_foundation.sql`. Paste the whole file and click **Run**.
+3. Repeat for each later file, in number order.
+4. Record what you applied in the table at the bottom of this page.
+
+## Check the access rules (test project only)
+
+1. In the SQL editor on **ecube-test**, paste the whole of `supabase/tests/rls_checks.sql` and run it.
+2. Every line in the messages should start with `PASS`. A failure stops the run with an error starting `FAIL`, naming the check.
+3. The file runs inside a transaction that is rolled back, so its sample users and changes are not kept.
+
+Do not run the checks on `ecube-live`.
+
+## Check locally (developers)
+
+`scripts/db-test.sh` creates a throwaway local Postgres database, adds a small stand-in for Supabase's `auth` schema (`supabase/tests/local/supabase_stub.sql`), applies every migration and runs the checks. It never connects to Supabase.
+
+```bash
+npm run test:db
+```
+
+## Applied so far
+
+| File | ecube-test | ecube-live |
+|---|---|---|
+| 001_foundation.sql | not yet | not yet |
+| 002_users_and_settings.sql | not yet | not yet |
+| 003_stages.sql | not yet | not yet |
+| 004_audit_log.sql | not yet | not yet |
