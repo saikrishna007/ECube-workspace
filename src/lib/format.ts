@@ -204,3 +204,21 @@ export function formatTimeRange(start: string | null, end: string | null): strin
   if (!start) return '';
   return end ? `${formatTime(start)} – ${formatTime(end)}` : formatTime(start);
 }
+
+const dateTimeFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: TIME_ZONE,
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+/** An instant as India date and time: "14 Dec 2026, 10:15 pm". */
+export function formatDateTime(instant: string | Date): string {
+  const d = typeof instant === 'string' ? new Date(instant) : instant;
+  if (Number.isNaN(d.getTime())) throw new Error(`Not a date and time: ${String(instant)}`);
+  const parts = Object.fromEntries(dateTimeFormatter.formatToParts(d).map((p) => [p.type, p.value]));
+  return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute} ${String(parts.dayPeriod).toLowerCase()}`;
+}

@@ -190,6 +190,7 @@ function useInvalidate() {
     await qc.invalidateQueries({ queryKey: ['companies'] });
     await qc.invalidateQueries({ queryKey: ['activities'] });
     await qc.invalidateQueries({ queryKey: ['today'] });
+    await qc.invalidateQueries({ queryKey: ['history'] });
   };
 }
 

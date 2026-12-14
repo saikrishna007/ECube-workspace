@@ -6,6 +6,7 @@ import { canSee } from '../modules/access';
 import { getModule, type ModuleId } from '../modules/registry';
 import { AppShell, AuthLayout, ErrorMessage, Loading } from '../ui';
 import { copy } from '../copy/en';
+import { FeedbackButton } from '../modules/feedback/FeedbackButton';
 
 /** Lets only signed-in users on the allowed list through, inside the app shell. */
 export function RequireAuth() {
@@ -49,6 +50,7 @@ export function RequireAuth() {
           groups={navGroupsFor(state.user.role)}
           user={{ name: state.user.name, roleLabel: copy.roles[state.user.role] }}
           onSignOut={() => void signOut()}
+          topBar={<FeedbackButton />}
         >
           <Outlet />
         </AppShell>
@@ -65,6 +67,15 @@ export function RequireModule({ id, children }: { id: ModuleId; children: ReactN
   const role = state.status === 'signed-in' ? state.user.role : null;
   if (!canSee(id, role)) {
     return <Navigate to="/" replace state={{ blocked: getModule(id).title }} />;
+  }
+  return <>{children}</>;
+}
+
+/** Management-only pages that are not one of the twelve modules, such as Admin. */
+export function RequireManagement({ title, children }: { title: string; children: ReactNode }) {
+  const { state } = useAuth();
+  if (state.status !== 'signed-in' || state.user.role !== 'management') {
+    return <Navigate to="/" replace state={{ blocked: title }} />;
   }
   return <>{children}</>;
 }

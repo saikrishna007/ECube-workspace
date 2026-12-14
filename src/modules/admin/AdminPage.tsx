@@ -1,0 +1,33 @@
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Page, Tabs } from '../../ui';
+import { copy } from '../../copy/en';
+import { AdminHistoryTab } from './AdminHistoryTab';
+import { ArchivedTab } from './ArchivedTab';
+import { FeedbackTab } from './FeedbackTab';
+import { ReassignTab } from './ReassignTab';
+import { SettingsTab } from './SettingsTab';
+import { UsersTab } from './UsersTab';
+
+const t = copy.admin;
+const TABS = ['users', 'settings', 'archived', 'reassign', 'feedback', 'history'] as const;
+
+/** Management only: people, settings, archived records, reassign, feedback and admin history. */
+export function AdminPage() {
+  const location = useLocation();
+  const current = location.pathname.split('/')[2] ?? 'users';
+  return (
+    <Page title={t.title} description={t.subtitle}>
+      <Tabs label={t.tabsLabel} items={TABS.map((key) => ({ key, label: t.tabs[key], to: `/admin/${key}`, active: current === key }))} />
+      <Routes>
+        <Route index element={<Navigate to="users" replace />} />
+        <Route path="users" element={<UsersTab />} />
+        <Route path="settings" element={<SettingsTab />} />
+        <Route path="archived" element={<ArchivedTab />} />
+        <Route path="reassign" element={<ReassignTab />} />
+        <Route path="feedback" element={<FeedbackTab />} />
+        <Route path="history" element={<AdminHistoryTab />} />
+        <Route path="*" element={<Navigate to="users" replace />} />
+      </Routes>
+    </Page>
+  );
+}

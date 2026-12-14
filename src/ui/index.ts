@@ -18,3 +18,5 @@ export { FilterBar, useFilters, type FilterDef, type FilterValues } from './Filt
 export { BoardCard, SwimLaneBoard, type BoardColumn, type BoardLane, type BoardTone } from './SwimLaneBoard';
 export { ArchiveButton, ArchivedToggle, useArchivedView } from './Archive';
 export { DayColumns, EntryCard, EntryText, ItemList, ItemRow, StatTiles, type DayColumn, type StatTile } from './WeekGrid';
+export { Tabs, type TabItem } from './Tabs';
+export { ChangeLog, type ChangeLogEntry } from './ChangeLog';

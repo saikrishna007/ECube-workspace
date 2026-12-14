@@ -698,6 +698,155 @@ select pg_temp.check('anonymous: reads no Today rows',
   pg_temp.refused('select * from public.today_tasks') or pg_temp.rows_of('select * from public.today_tasks') = 0);
 reset role;
 
+-- ================= 009 history, admin, reassign and feedback =================
+-- a = management, b and c = team, d = left the company (archived), e = outsider.
+
+-- Records still owned by d, who has left.
+reset role;
+insert into public.companies (id, name, owner_id) values
+  ('00000000-0000-0000-0000-0000000c0009', 'Leaver Sample Co', '00000000-0000-0000-0000-00000000000d');
+insert into public.engagements (id, company_id, track, type, stage_id, owner_id, next_action) values
+  ('00000000-0000-0000-0000-0000000e0009', '00000000-0000-0000-0000-0000000c0009', 'cb', 'bespoke',
+   (select id from stage_ids where track = 'cb' and name = 'Prospect'), '00000000-0000-0000-0000-00000000000d', 'Hand over');
+
+-- Reassign
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: cannot count another person''s records',
+  pg_temp.refused($q$select * from public.reassign_counts('00000000-0000-0000-0000-00000000000d')$q$));
+select pg_temp.check('team: cannot reassign records',
+  pg_temp.refused($q$select public.reassign_owner('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000b', 2)$q$));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('reassign: counts the leaver''s companies and engagements',
+  pg_temp.rows_of($q$select * from public.reassign_counts('00000000-0000-0000-0000-00000000000d') where companies = 1 and engagements = 1$q$) = 1);
+select pg_temp.check('reassign: cannot move records to the same person',
+  pg_temp.refused($q$select public.reassign_owner('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000d', 2)$q$));
+select pg_temp.check('reassign: cannot move records to someone not on the allowed list',
+  pg_temp.refused($q$select public.reassign_owner('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000e', 2)$q$));
+select pg_temp.check('reassign: a wrong confirmed number moves nothing',
+  pg_temp.refused($q$select public.reassign_owner('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000b', 5)$q$)
+  and pg_temp.rows_of($q$select * from public.companies where owner_id = '00000000-0000-0000-0000-00000000000d'$q$) = 1);
+select pg_temp.check('reassign: moves every record when the number matches',
+  (select public.reassign_owner('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000b', 2)) = 2);
+select pg_temp.check('reassign: the leaver owns nothing now',
+  pg_temp.rows_of($q$select * from public.companies where owner_id = '00000000-0000-0000-0000-00000000000d'$q$) = 0
+  and pg_temp.rows_of($q$select * from public.engagements where owner_id = '00000000-0000-0000-0000-00000000000d'$q$) = 0);
+select pg_temp.check('reassign: the new owner has them',
+  pg_temp.rows_of($q$select * from public.engagement_list where id = '00000000-0000-0000-0000-0000000e0009' and owner_id = '00000000-0000-0000-0000-00000000000b'$q$) = 1);
+select pg_temp.check('reassign: one summary row in the history, by management',
+  pg_temp.rows_of($q$select * from public.audit_list where action = 'reassign' and changed_by_name = 'Mgmt Sample'
+    and (new_values ->> 'companies')::int = 1 and (new_values ->> 'engagements')::int = 1$q$) = 1);
+select pg_temp.check('reassign: each record''s own history shows the owner change',
+  pg_temp.rows_of($q$select * from public.audit_list where table_name = 'engagements' and record_id = '00000000-0000-0000-0000-0000000e0009'
+    and 'owner_id' = any (changed_fields) and changed_by = '00000000-0000-0000-0000-00000000000a'$q$) = 1);
+select pg_temp.check('reassign: nothing left to move is refused',
+  pg_temp.refused($q$select public.reassign_owner('00000000-0000-0000-0000-00000000000d', '00000000-0000-0000-0000-00000000000b', 0)$q$));
+
+-- Change history
+select pg_temp.check('history: an engagement edit shows the field, old and new values',
+  pg_temp.affected($q$update public.engagements set next_action = 'Sample new step' where id = '00000000-0000-0000-0000-0000000e0009'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.audit_list where record_id = '00000000-0000-0000-0000-0000000e0009' and action = 'update'
+    and changed_fields = array['next_action'] and old_values ->> 'next_action' = 'Hand over' and new_values ->> 'next_action' = 'Sample new step'$q$) = 1);
+
+-- Users
+select pg_temp.check('users: the last management user cannot be made team',
+  pg_temp.refused($q$update public.allowed_users set role = 'team' where email = 'mgmt.sample@gmail.com'$q$));
+select pg_temp.check('users: the last management user cannot be archived',
+  pg_temp.refused($q$update public.allowed_users set deleted_at = now() where email = 'mgmt.sample@gmail.com'$q$));
+select pg_temp.check('users: an email cannot be changed',
+  pg_temp.refused($q$update public.allowed_users set email = 'other.sample@gmail.com' where email = 'team2.sample@gmail.com'$q$));
+select pg_temp.check('users: a blank name is refused',
+  pg_temp.refused($q$update public.allowed_users set name = '  ' where email = 'team2.sample@gmail.com'$q$));
+select pg_temp.check('users: a new name shows on the profile too',
+  pg_temp.affected($q$update public.allowed_users set name = 'Team Two Renamed' where email = 'team2.sample@gmail.com'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.profiles where id = '00000000-0000-0000-0000-00000000000c' and name = 'Team Two Renamed'$q$) = 1);
+select pg_temp.check('users: a second manager can be added, and then the first can step down',
+  pg_temp.affected($q$update public.allowed_users set role = 'management' where email = 'team2.sample@gmail.com'$q$) = 1
+  and pg_temp.affected($q$update public.allowed_users set role = 'team' where email = 'team2.sample@gmail.com'$q$) = 1);
+select pg_temp.check('history: user changes are recorded',
+  pg_temp.rows_of($q$select * from public.audit_list where table_name = 'allowed_users' and 'role' = any (changed_fields)$q$) >= 2);
+
+-- Settings
+select pg_temp.check('settings: Stale days must be a whole number from 1',
+  pg_temp.refused($q$update public.settings set value = '0' where key = 'stale_days'$q$)
+  and pg_temp.refused($q$update public.settings set value = '2.5' where key = 'stale_days'$q$)
+  and pg_temp.refused($q$update public.settings set value = '"ten"' where key = 'stale_days'$q$));
+select pg_temp.check('settings: Ageing must be fewer days than Stale',
+  pg_temp.refused($q$update public.settings set value = '30' where key = 'ageing_days'$q$));
+select pg_temp.check('settings: the rate must be a positive number or empty',
+  pg_temp.refused($q$update public.settings set value = '-1' where key = 'usd_inr'$q$)
+  and pg_temp.affected($q$update public.settings set value = '84.5' where key = 'usd_inr'$q$) = 1
+  and pg_temp.affected($q$update public.settings set value = 'null' where key = 'usd_inr'$q$) = 1);
+select pg_temp.check('settings: the EI commitment cannot be negative',
+  pg_temp.refused($q$update public.settings set value = '-5' where key = 'ei_annual_commitment'$q$)
+  and pg_temp.affected($q$update public.settings set value = '2500000' where key = 'ei_annual_commitment'$q$) = 1);
+select pg_temp.check('settings: review months are 1 to 60',
+  pg_temp.refused($q$update public.settings set value = '61' where key = 'contact_review_months'$q$));
+select pg_temp.check('history: setting changes are recorded with old and new values',
+  pg_temp.rows_of($q$select * from public.audit_list where table_name = 'settings' and new_values ->> 'key' = 'ei_annual_commitment'
+    and new_values -> 'value' = '2500000'::jsonb$q$) = 1);
+
+-- Archived records
+select pg_temp.check('archive list: an archived company shows with who archived it',
+  pg_temp.affected($q$update public.companies set deleted_at = now() where id = '00000000-0000-0000-0000-0000000c0009'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.archived_records where id = '00000000-0000-0000-0000-0000000c0009' and archived_by_name = 'Mgmt Sample'$q$) = 1);
+select pg_temp.check('archive list: restoring removes it from the list',
+  pg_temp.affected($q$update public.companies set deleted_at = null where id = '00000000-0000-0000-0000-0000000c0009'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.archived_records where id = '00000000-0000-0000-0000-0000000c0009'$q$) = 0);
+reset role;
+
+-- Feedback
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('feedback: a team member sends feedback',
+  pg_temp.affected($q$insert into public.feedback (id, page, message) values ('00000000-0000-0000-0000-0000000fb001', '/cb', 'Sample: the board is great')$q$) = 1);
+select pg_temp.check('feedback: it is recorded as sent by them, whatever they claim',
+  pg_temp.affected($q$insert into public.feedback (id, page, message, created_by) values ('00000000-0000-0000-0000-0000000fb002', '/', 'Sample', '00000000-0000-0000-0000-00000000000c')$q$) = 1
+  and pg_temp.rows_of($q$select * from public.feedback where id = '00000000-0000-0000-0000-0000000fb002' and created_by = '00000000-0000-0000-0000-00000000000b'$q$) = 1);
+select pg_temp.check('feedback: an empty message is refused',
+  pg_temp.refused($q$insert into public.feedback (page, message) values ('/', '   ')$q$));
+select pg_temp.check('feedback: a team member cannot send it as already done',
+  pg_temp.refused($q$insert into public.feedback (page, message, status) values ('/', 'x', 'done')$q$));
+select pg_temp.check('feedback: a team member cannot mark it done',
+  pg_temp.affected($q$update public.feedback set status = 'done' where id = '00000000-0000-0000-0000-0000000fb001'$q$) = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.affected($q$insert into public.feedback (page, message) values ('/tasks', 'Sample: add a due time')$q$);
+select pg_temp.check('feedback: team members read only their own',
+  pg_temp.rows_of('select * from public.feedback') = 1 and pg_temp.rows_of('select * from public.feedback_list') = 1);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('feedback: management reads all, with names',
+  pg_temp.rows_of($q$select * from public.feedback_list where sent_by_name is not null$q$) = 3);
+select pg_temp.check('feedback: management marks it done',
+  pg_temp.affected($q$update public.feedback set status = 'done' where id = '00000000-0000-0000-0000-0000000fb001'$q$) = 1);
+select pg_temp.check('feedback: the words cannot be changed',
+  pg_temp.refused($q$update public.feedback set message = 'edited' where id = '00000000-0000-0000-0000-0000000fb001'$q$));
+select pg_temp.check('feedback: management archives it, and cannot hard delete',
+  pg_temp.affected($q$update public.feedback set deleted_at = now() where id = '00000000-0000-0000-0000-0000000fb002'$q$) = 1
+  and pg_temp.affected($q$delete from public.feedback$q$) = 0);
+reset role;
+select pg_temp.check('history: feedback changes are recorded',
+  pg_temp.rows_of($q$select * from public.audit_log where table_name = 'feedback' and action in ('update', 'archive')$q$) = 2);
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: reads no change history', pg_temp.rows_of('select * from public.audit_list') = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: cannot send or read feedback',
+  pg_temp.refused($q$insert into public.feedback (page, message) values ('/', 'x')$q$) and pg_temp.rows_of('select * from public.feedback') = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('outsider: cannot send or read feedback',
+  pg_temp.refused($q$insert into public.feedback (page, message) values ('/', 'x')$q$) and pg_temp.rows_of('select * from public.feedback') = 0);
+select pg_temp.check('outsider: cannot reassign', pg_temp.refused($q$select * from public.reassign_counts('00000000-0000-0000-0000-00000000000b')$q$));
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: cannot send feedback', pg_temp.refused($q$insert into public.feedback (page, message) values ('/', 'x')$q$));
+select pg_temp.check('anonymous: cannot reassign',
+  pg_temp.refused($q$select public.reassign_owner('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c', 1)$q$));
+reset role;
+
 -- ================= Every table has row level security =================
 
 select pg_temp.check('every public table has row level security on',

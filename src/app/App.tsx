@@ -9,7 +9,8 @@ import { TasksPage } from '../modules/tasks/TasksPage';
 import { TodayPage } from '../modules/today/TodayPage';
 import { ModulePlaceholder } from '../modules/ModulePlaceholder';
 import { HealthPage } from './HealthPage';
-import { RequireAuth, RequireModule } from './RequireAuth';
+import { RequireAuth, RequireManagement, RequireModule } from './RequireAuth';
+import { AdminPage } from '../modules/admin/AdminPage';
 import { SignInPage } from './SignInPage';
 import { copy } from '../copy/en';
 
@@ -30,6 +31,14 @@ export function App() {
       <Route path="/sign-in" element={<SignInPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/" element={<TodayPage />} />
+        <Route
+          path="/admin/*"
+          element={
+            <RequireManagement title={copy.nav.admin}>
+              <AdminPage />
+            </RequireManagement>
+          }
+        />
         {MODULES.map((m) => (
           <Route
             key={m.id}

@@ -145,6 +145,58 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - The engagement and company browser checks still pass.
     - A page scan of Today, Weekly log, Meetings and Tasks at desktop and phone widths found no text under 12px and no banned colours.
 
+- **Prompt 8 (14 Dec 2026):** Change history, the Admin area, Reassign owner and Send feedback.
+  - **Migration 009:**
+    - `audit_list` view: history rows with the name of the person who made each change.
+    - People (`allowed_users`):
+      - a Gmail address cannot be changed (archive the person and add them again);
+      - at least one person with access must stay in management;
+      - a name cannot be blank, and a name change also updates the person's profile.
+    - Settings are checked by the database:
+      - day counts are whole numbers from 1 to 365;
+      - Ageing must be fewer days than Stale;
+      - the dollar rate is between 0 and 1,000;
+      - the EI commitment cannot be negative.
+    - `archived_records` view: archived companies, contacts, engagements and activities, with who archived them and when.
+    - `reassign_counts` and `reassign_owner` (management only):
+      - move every company and engagement from one person to another in one step;
+      - the number of records must match the number the person confirmed, otherwise nothing moves;
+      - each record's change goes in its history, plus one summary entry.
+    - `feedback` table and `feedback_list` view.
+  - **Screens:**
+    - **Change history tab** on each engagement (management only): who changed what and when, with before and after values in plain words (stage names, owner names, rupee amounts, dates).
+    - **Send feedback** button at the top of every page. It saves the page address, the message and who sent it.
+    - **Admin** (management only, in the Management menu). Its tabs:
+      - People: add, edit name and role, remove access, give access again;
+      - Settings;
+      - Archived records: filter by kind, then Restore;
+      - Reassign owner: the confirmation names the number of records, and that number must be typed before the button works;
+      - Feedback: mark done or reopen;
+      - Admin history: people, settings and reassignments.
+  - **Who can do what:** Admin is blocked in the menu, by the route guard and in the database. The team cannot see change history, even by typing the address.
+  - **Checks:**
+    - 240 database checks, 45 of them new:
+      - reassign as each role;
+      - a wrong confirmed number moves nothing;
+      - the reassign records in history;
+      - before and after values in history;
+      - the people rules;
+      - the settings rules;
+      - archived records and restore;
+      - feedback access for each role, an archived user, an outsider and someone signed out.
+    - Two deliberate breaks were each caught by the checks:
+      - taking out the count check;
+      - letting the team read all feedback.
+    - 98 unit tests, adding: history formatting, people and settings rules, the typed-number check, feedback and the menu.
+    - 48 browser checks, as a team member and as management:
+      - the team is kept out of Admin and change history;
+      - feedback;
+      - history with before and after values;
+      - every Admin tab;
+      - reassign refused when the count changed in the meantime, then 3 records moved and logged.
+    - The weekly log, engagement and company browser checks still pass.
+    - A page scan of every Admin tab and the history tab, at desktop and phone widths, found no text under 12px and no banned colours.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -187,6 +239,13 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Investor entries** cannot be linked to an engagement, so they never reach a trail the team can read.
 - **Tasks:** management can read everyone's tasks but not change them, and nobody can create a task for someone else. Done tasks stay in the list (sorted last) until archived.
 - **Today** is built from three database views. Its tiles turn magenta when something needs doing.
+- **Change history is management only.** The tab does not show for the team. Automatic fields such as "last touched" are left out.
+- **People:** a Gmail address cannot be changed; archive the person and add them again. At least one manager must keep access. Name changes copy to the person's profile.
+- **Removing access** stops all data access at once. Ending a person's open sessions is a manual step in the Supabase dashboard (Authentication, Users), noted on the People tab.
+- **Settings are checked in the database**, not only on screen. The AI switch is not shown until the AI features exist.
+- **Reassign owner** moves companies and engagements, archived ones included. Contacts follow their company. Personal tasks are not moved. The person must type the number of records, and the database refuses if that number has changed since.
+- **Feedback:** every member can send feedback and read their own. Management reads all and marks it done. The words cannot be edited after sending.
+- **Admin** lives in the Management menu at `/admin`.
 - **Scope:** AI features (Prompts 20 to 22) and the outside watcher (Prompt 24) go in the roadmap section of the final report, not into this build.
 
 ## Open issues
@@ -215,7 +274,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     | Dates | Prompts |
     |---|---|
     | 14 to 20 Dec | 0 to 6 (done 14 Dec) |
-    | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 done 14 Dec) |
+    | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 and 8 done 14 Dec) |
     | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 |
     | 4 to 10 Jan | 14, 17, 18, 19, 23, 25 |
 
@@ -243,6 +302,28 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 ### Team notes from Prompt 7
 
 25. **App size:** the app's script is now just over 500 kB (154 kB compressed), and the build warns about it. It still loads quickly, but each module should load only when opened (split by route) before Release 2 adds charts.
+
+### Questions from Prompt 8 (for the SPOC; the build works either way)
+
+26. **Reassign and tasks:** Reassign owner moves companies and engagements, but not a leaver's personal tasks. Should it move open tasks too?
+27. **New people:** who approves adding someone to the workspace, and who removes a leaver's access on their last day?
+
+### Team notes from Prompt 8
+
+28. **App size grew** to 552 kB (164 kB compressed). Splitting by route (item 25) should be done before charts are added.
+
+## Check by hand (Prompt 8)
+
+On the test project, after applying migration 009:
+1. Sign in as a team member. There is no Admin item in the menu. Type `/admin` in the address bar: you are taken back with a message. Open an engagement: there is no Change history tab, even with `?tab=history` added to the address.
+2. As a team member, press Send feedback, send an empty message (refused), then a real one.
+3. Sign in as management. Edit an engagement's next step and change its stage. Open its Change history tab: both changes show with before and after values and your name.
+4. In Admin, People: try to make the only manager a team member (refused). Add a person with a capitalised Gmail address: it is saved in lower case. Remove their access, then give it back.
+5. In Settings, set Ageing to 20 while Stale is 14: refused with a plain message. Set Stale to 21: the boards now use 21 days.
+6. Archive a company, find it in Archived records with your name, and restore it.
+7. In Reassign owner, pick a person who owns records and a receiver. The confirmation names the number of records, and the Move button stays off until you type that number. Afterwards, check the owners on the boards and the summary in Admin history.
+8. In Feedback, find the team member's message with its page address. Mark it done.
+9. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line should say PASS.
 
 ## Check by hand (Prompt 7)
 

@@ -177,3 +177,71 @@ Each has `person_id`, `person_name` and `is_mine`. Today shows the `is_mine` row
 | Key | Default | Meaning |
 |---|---|---|
 | `meeting_notes_days` | 14 | How many days back Today looks for meetings that still need notes. |
+
+## audit_log changes in migration 009
+
+The action list adds `reassign`. Each Reassign owner run writes one summary row: `table_name` is `reassign`, `record_id` is the person the records came from, and `new_values` holds `owner_id` (who received them), `companies` and `engagements` (how many moved). Each moved record also gets its own `update` row.
+
+## audit_list (view, migration 009)
+
+`audit_log` with `changed_by_name`. It follows the audit_log access rule (management only).
+
+## allowed_users rules added in migration 009
+
+| Rule | Message code |
+|---|---|
+| The Gmail address cannot change after adding. | `ECUBE_EMAIL_FIXED` |
+| At least one person with access must be in management. | `ECUBE_LAST_MANAGER` |
+| The name cannot be blank. | constraint `allowed_users_name` |
+
+A name change also updates `profiles.name`.
+
+## settings checks added in migration 009
+
+| Key | Allowed values |
+|---|---|
+| `stale_days`, `ageing_days`, `due_soon_days`, `meeting_notes_days` | Whole numbers from 1 to 365. `ageing_days` must be fewer than `stale_days`. |
+| `contact_review_months` | Whole numbers from 1 to 60. |
+| `usd_inr` | Empty, or more than 0 and less than 1,000. |
+| `ei_annual_commitment` | Empty, or 0 or more (rupees). |
+| `ai_enabled` | true or false. |
+
+Wrong values are refused with `ECUBE_SETTING_VALUE` or `ECUBE_SETTING_AGEING_STALE`.
+
+## archived_records (view, migration 009)
+
+| Column | Meaning |
+|---|---|
+| `table_name` | companies, contacts, engagements or activities (automatic stage-change entries are left out). |
+| `id` | The archived record. |
+| `label` | Its name, as shown in the list. |
+| `detail` | Extra context: a company's sector, a contact's company, an engagement's track, an activity's type and date. |
+| `deleted_at` | When it was archived. |
+| `archived_by`, `archived_by_name` | Who archived it, from the latest archive entry in history. |
+
+Each row still follows its table's access rules.
+
+## Reassign functions (migration 009)
+
+| Function | What it does |
+|---|---|
+| `reassign_counts(person)` | How many companies and engagements the person owns, archived ones included. Management only. |
+| `reassign_owner(from_person, to_person, expected_total)` | Moves them all to `to_person` in one step. Refused unless the caller is management, the two people differ, the receiver has access, and the total still equals `expected_total`. |
+
+Messages: `ECUBE_REASSIGN_NOTHING`, `ECUBE_REASSIGN_COUNT_CHANGED`, `ECUBE_REASSIGN_PEOPLE`, `ECUBE_REASSIGN_TARGET`. Contacts follow their company. Personal tasks are not moved.
+
+## feedback (migration 009)
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | uuid | Key. |
+| `page` | text, up to 500 characters | The page address it was sent from. |
+| `message` | text, 1 to 2,000 characters | What the person wrote. |
+| `status` | `new` or `done` | Set by management. |
+| `created_by`, `created_at`, `updated_at`, `deleted_at` | | Standard columns. `created_by` is set by the database. |
+
+Access: every member can send feedback and read their own. Management reads all and changes the status. The page and message cannot be edited (`ECUBE_FEEDBACK_FIXED`). Changes are recorded in history.
+
+## feedback_list (view, migration 009)
+
+`feedback` with `sent_by_name`.

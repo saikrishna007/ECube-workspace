@@ -17,6 +17,7 @@ export function navGroupsFor(role: Role): NavGroup[] {
     { label: copy.nav.workspace, audience: copy.nav.audienceAll, items: pick('workspace') },
   ];
   const management = pick('management');
+  if (role === 'management') management.push({ to: '/admin', label: copy.nav.admin });
   if (management.length > 0) {
     groups.push({ label: copy.nav.management, audience: copy.nav.audienceManagement, items: management });
   }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   addDays,
+  formatDateTime,
   daysBetween,
   financialYearMonths,
   financialYearOf,
@@ -119,5 +120,12 @@ describe('financial year (April to March)', () => {
     expect(formatMonth('2026-08')).toBe('Aug 2026');
     expect(formatMonth('2026-08', { short: true })).toBe('Aug');
     expect(() => formatMonth('2026-13')).toThrow();
+  });
+});
+
+describe('formatDateTime', () => {
+  it('shows India date and time, so late evening UTC is the next day', () => {
+    expect(formatDateTime('2026-12-14T16:45:00Z')).toBe('14 Dec 2026, 10:15 pm');
+    expect(formatDateTime('2026-12-14T18:31:00Z')).toBe('15 Dec 2026, 12:01 am');
   });
 });
