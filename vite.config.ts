@@ -1,9 +1,47 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import pkg from './package.json' with { type: 'json' };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      // The app asks before switching to a new version, so nobody loses a half-filled form.
+      registerType: 'prompt',
+      injectRegister: false,
+      includeAssets: ['icons/icon.svg', 'icons/apple-touch-icon.png'],
+      manifest: {
+        name: 'ECube Workspace',
+        short_name: 'ECube',
+        description: 'ECube Investment Advisors: deals, companies, tasks and the weekly review.',
+        lang: 'en-IN',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        orientation: 'any',
+        // Placeholder colours and icons from tokens.css; the design pass replaces the icons.
+        theme_color: '#0f7c82',
+        background_color: '#f3f5f7',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // Only the app's own files. Data from the database is never stored by
+        // the service worker (offline lists are kept by src/lib/offline.ts and
+        // wiped on sign-out). The Excel writer is left out: export needs the
+        // connection anyway.
+        globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globIgnores: ['**/exceljs*'],
+        navigateFallback: '/index.html',
+        cleanupOutdatedCaches: true,
+        runtimeCaching: [],
+      },
+    }),
+  ],
   build: {
     rollupOptions: {
       output: {
@@ -21,6 +59,7 @@ export default defineConfig({
   },
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_ID__: JSON.stringify(`${pkg.version}-${Date.now()}`),
   },
   test: {
     environment: 'node',

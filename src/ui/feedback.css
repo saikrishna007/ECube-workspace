@@ -116,3 +116,26 @@
   font-weight: var(--fw-medium);
   border-bottom: 1px solid var(--c-warning);
 }
+
+/* New version ready: a bar at the foot of the screen, above everything but dialogs. */
+.ui-update {
+  position: fixed;
+  left: var(--sp-4);
+  right: var(--sp-4);
+  bottom: calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
+  z-index: 120;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  max-width: 480px;
+  margin: 0 auto;
+  padding: var(--sp-3) var(--sp-4);
+  background: var(--c-surface);
+  color: var(--c-text);
+  border: 1px solid var(--c-primary);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-sm);
+}

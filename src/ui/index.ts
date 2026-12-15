@@ -23,3 +23,4 @@ export { Tabs, type TabItem } from './Tabs';
 export { ChangeLog, type ChangeLogEntry } from './ChangeLog';
 export { StatementTable, type StatementColumn, type StatementRow } from './StatementTable';
 export { PrintOnly, Widget, WidgetGrid } from './Widget';
+export { UpdateNotice } from './UpdateNotice';

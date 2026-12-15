@@ -43,6 +43,13 @@ describe('DataTable', () => {
     expect(screen.getByRole('columnheader', { name: /Value/ }).getAttribute('aria-sort')).toBe('descending');
   });
 
+  it('can stack rows on a phone, naming each cell by its column', () => {
+    render(<DataTable columns={columns} rows={rows} rowKey={(r) => r.id} caption="Test" empty={empty} stackOnPhone />);
+    expect(screen.getByRole('table').className).toContain('ui-table--stack');
+    const cells = screen.getAllByRole('cell');
+    expect(cells.every((c) => c.getAttribute('data-label'))).toBe(true);
+  });
+
   it('shows the empty state when there are no rows', () => {
     render(<DataTable columns={columns} rows={[]} rowKey={(r) => r.id} caption="Test" empty={empty} />);
     expect(screen.getByText('Nothing yet')).toBeTruthy();

@@ -198,13 +198,26 @@ Load the sample files on the test project first (`007_sample_engagements.sql` ag
 | 8e.12 | Safari or Firefox: no Speak button (or a line saying voice works in Chrome); typing works. | [ ] | [ ] |
 | 8e.13 | On a phone the box and confirm screen fit without spilling off the side. | [ ] | [ ] |
 
+## 8f. Phone, install and offline reading
+
+The full phone list, for one Android phone in Chrome and one iPhone in Safari, is `docs/PHONE_CHECKS.md`. In short:
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8f.1 | The Workspace installs (Chrome: Install app; iPhone: Share → Add to Home Screen) and opens full screen from the home screen. | [ ] | [ ] |
+| 8f.2 | On a phone: Today reads; CB shows the board on the first screen with filters folded behind one button; a log entry saves; a task moves from its card. | [ ] | [ ] |
+| 8f.3 | Offline after opening a list: the list shows with the offline bar. A list not opened shows a plain message. | [ ] | [ ] |
+| 8f.4 | Saving offline: a clear message, the text stays, nothing is saved; back online the same Save works. | [ ] | [ ] |
+| 8f.5 | Sign out, then open offline: no lists. Someone else signs in: none of the first person's things. | [ ] | [ ] |
+| 8f.6 | After a new version is published: a "new version is ready" bar; nothing reloads until Reload. | [ ] | [ ] |
+
 ## 9. Keyboard and screen size
 
 | # | Check | Management | Team |
 |---|---|---|---|
 | 9.1 | Using only Tab, Shift+Tab, Enter and Escape: reach the menu, open a page, open Add company, fill it in, save. Focus is always visible. | [ ] | [ ] |
 | 9.2 | In a dialog, Tab stays inside it; Escape closes it and focus returns to the button that opened it. | [ ] | [ ] |
-| 9.3 | On a phone (or the browser at phone width): the menu opens from "Menu"; boards and tables scroll sideways, and nothing is cut off. | [ ] | [ ] |
+| 9.3 | On a phone (or the browser at phone width): the menu opens from "Menu"; boards and tables scroll sideways inside themselves (Personal tasks shows cards), and nothing is cut off. | [ ] | [ ] |
 | 9.4 | Browser zoom at 200%: pages still read and work. | [ ] | [ ] |
 
 ## 10. Speed

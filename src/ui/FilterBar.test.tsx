@@ -47,6 +47,14 @@ describe('FilterBar', () => {
     expect(search()).toBe('?stage=active');
   });
 
+  it('has a phone button that folds the filters and names how many are in use', () => {
+    renderAt('/cb?stage=done');
+    const toggle = screen.getByRole('button', { name: copy.ui.filtersToggleCount(1) });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.getAttribute('aria-controls')).toBe(screen.getByRole('search').id);
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  });
   it('clears only its own filters', () => {
     renderAt('/cb?stage=done&due_to=2026-12-31&archived=1');
     fireEvent.click(screen.getByRole('button', { name: copy.ui.clearFilters(2) }));

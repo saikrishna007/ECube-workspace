@@ -52,6 +52,15 @@ export function EmptyState({
 }
 
 export function Loading({ label = copy.ui.loading }: { label?: string }) {
+  // Offline, a read waits for the connection: say why nothing appears instead of spinning.
+  const online = useOnline();
+  if (!online) {
+    return (
+      <div className="ui-loading" role="status" aria-live="polite">
+        <span>{copy.ui.offlineNotKept}</span>
+      </div>
+    );
+  }
   return (
     <div className="ui-loading" role="status" aria-live="polite">
       <span className="ui-spinner" aria-hidden="true" />
@@ -216,7 +225,8 @@ export function ConfirmDialog({
 // ---------- Offline ----------
 
 /** Shows a bar while the device is offline. Saving needs a connection. */
-export function OfflineNotice() {
+/** True while the browser says it has a connection. */
+export function useOnline(): boolean {
   const [online, setOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine));
   useEffect(() => {
     const up = () => setOnline(true);
@@ -228,6 +238,11 @@ export function OfflineNotice() {
       window.removeEventListener('offline', down);
     };
   }, []);
+  return online;
+}
+
+export function OfflineNotice() {
+  const online = useOnline();
   if (online) return null;
   return (
     <div className="ui-offline" role="status">

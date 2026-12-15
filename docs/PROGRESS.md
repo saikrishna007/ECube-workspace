@@ -477,6 +477,34 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - The earlier browser checks all still pass, and so do the 46 accessibility checks. A scan of the open quick-add box and confirm screen at desktop and phone width found no text under 12px, no banned colours and nothing spilling sideways.
     - On a phone the header now puts the search box on its own row under Quick add and Send feedback.
 
+- **Prompt 16 (15 Dec 2026): installable on a phone, offline reading, phone checks.**
+  - **Choices made with the user (15 Dec):**
+    - lists a person opened are kept on the device for up to 24 hours for reading offline, management lists included for management;
+    - this is about 80 lines of our own code using TanStack Query's built-in save and restore, with no new package.
+  - **Installable:** vite-plugin-pwa adds the app manifest (name, teal theme, home-screen icons) and a service worker. Chrome finds nothing stopping install. On iPhone it is Share → Add to Home Screen; the page has the Apple tags and icon for it.
+    - The icons are a placeholder: a teal square with a white "E".
+  - **The service worker keeps only the app's own files** (pages, scripts, styles, icons), never data from the database. The Excel export file is left out and loads when first used.
+  - **New version:** a bar says a new version is ready, with Reload. Nothing reloads by itself, so a half-filled form is never lost.
+  - **Offline reading** (`src/lib/offline.ts`):
+    - each list that loads is saved on the device, labelled with the person and the app version;
+    - on opening, the lists come back only for the same person, the same version and if under 24 hours old; anything else is wiped;
+    - restored lists are shown at once and reloaded as soon as they are opened online;
+    - the store is capped at about 3 MB, and saving is held to once a second (and done straight away when the page is closed).
+    - Offline, a bar says lists opened in the last day can be read and nothing can be saved. A list not opened shows a plain message instead of a spinner.
+  - **Saving offline:** the form says nothing was saved and keeps what was typed; Save works again when the connection is back. Saves are tried once, never queued and replayed later.
+  - **Sign-out** clears the lists in memory, the kept lists and any data caches (the app files stay). A different person signing in on the same device also wipes the previous person's lists.
+  - **Phone layout** (structural only; no colours or sizes in modules):
+    - the pipeline and task filters fold behind a "Filters, saved views and export" button on narrow screens, so the board is on the first screen;
+    - the Personal tasks table becomes one card per task on a phone, so the task buttons need no sideways scrolling (`DataTable stackOnPhone`);
+    - sort buttons are at least 24 px tall.
+  - `docs/PHONE_CHECKS.md`: the list to tick on a real Android phone in Chrome and an iPhone in Safari.
+  - **Checks:**
+    - 285 unit tests (13 new): the offline store (other person, other version, 24 hours, damaged store, size cap, sign-out stop, restored lists reload, save on page close), the filter fold button and the stacked table.
+    - 49 browser checks: install (manifest, icons, service worker, no install errors, only app files cached); offline reading of a kept list (same count as online), management's investors list offline, a not-kept list; saving offline keeps the text and writes nothing, and the same form saves when back online; 24-hour expiry; sign-out wipes the store and data caches; another person never sees the kept lists; the four phone actions on Pixel 7 and iPhone 13 sizes (Today, the board on the first screen, add a log entry, tick a task), no sideways spill, no page errors.
+    - **A bug found by rerunning the earlier browser checks (saved views, upload history, archived companies) and fixed:** after a reload, a list saved a moment before could show its older copy for up to 30 seconds (a new saved view was missing). Restored lists now reload when opened, and the store is saved when the page closes.
+    - The earlier browser checks all still pass, and so do the 46 accessibility checks. The font and colour scan at desktop and phone width is clean.
+    - Emulated phones only: real phones are still to be checked (`docs/PHONE_CHECKS.md`).
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -487,7 +515,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Personal tasks for every user.** Each user sees only their own; management can read all.
 - **Import:** a management-only import screen in the app with a dry run, using the user's session (confirmed 15 Dec). The Node script in `scripts/import/` only checks a file offline. No tokens or keys.
 - **Export:** buttons for management only. Treated as convenience, not a security control.
-- **PWA:** the app shell is cached; data is not cached offline in version 1. Caches are cleared on sign-out.
+- **PWA (changed 15 Dec, Prompt 16):** the service worker caches only the app's own files. Lists a person opened are kept on the device for 24 hours for offline reading, for that person and app version only, and wiped on sign-out, when someone else signs in, and after 24 hours. Saves are never queued offline: the form says so and keeps the text.
 - **Backup:** Export all to Excel, saved weekly to the admin-owned Drive folder, with a monthly restore test. No database dumps in GitHub Actions artifacts.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
@@ -673,6 +701,24 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 56. **Voice privacy:** Chrome sends speech to Google to turn it into text. Fine for the pilot with sample data. With real names and deals, should voice stay on, be a setting, or be turned off?
 57. **Names misheard by voice** (Indian names especially) are not matched. The text box is always there to correct them. If one name is often misheard, a list of spellings to accept could be added.
 58. **Times with no am or pm:** 1 to 7 are taken as pm and 8 to 11 as am. Does anyone schedule early-morning calls?
+
+### Notes from Prompt 16 (for the team; the build works either way)
+
+59. **Real phones:** everything was checked on emulated phone screens in Chromium. Tick `docs/PHONE_CHECKS.md` on one Android phone (Chrome) and one iPhone (Safari) before the pilot.
+60. **iPhone differences:** install is Share → Add to Home Screen (no install prompt); the home-screen app may need its own sign-in; Safari may delete kept lists after some days without use, and voice may not be offered.
+61. **Connected but no internet** (for example hotel Wi-Fi before login): the phone thinks it is online, so a page may show a load error instead of the kept list. Turning Wi-Fi off shows the kept lists.
+62. **A lost phone that is still signed in** holds up to a day of the lists that person opened. Sign out on shared phones. With real data, is 24 hours right, or should management lists not be kept?
+63. **Placeholder icons:** a teal square with "E". Replace with the ECube mark when the design pass is done.
+64. **Stacked task cards in Safari** may be read out by screen readers as plain text rather than a table. Check with VoiceOver on the iPhone.
+
+## Check by hand (Prompt 16)
+
+On the test project, signed in through the real Google sign-in. Sample data only. `docs/PHONE_CHECKS.md` has the full phone list; the most important:
+1. Install the Workspace on an Android phone (Chrome menu → Install app) and an iPhone (Share → Add to Home Screen). It opens full screen from the home screen.
+2. On each phone: see Today, open CB (the board is on the first screen), add a log entry on your own deal, and move a task in Personal tasks.
+3. Open Today, CB and Personal tasks, turn on airplane mode, close and reopen the app: the lists show, with the offline bar. Add a task: a clear message, and the text stays. Turn airplane mode off and save again: it saves.
+4. Sign out, turn on airplane mode, reopen: only the sign-in page, no lists. Sign in as someone else: none of the first person's things.
+5. After the next version is published: the "new version is ready" bar appears and nothing reloads until Reload is tapped.
 
 ## Check by hand (Prompt 15)
 

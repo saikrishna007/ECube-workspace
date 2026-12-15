@@ -1,8 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { clearSignInErrorFromUrl, parseSignInError, type SignInError } from '../lib/authErrors';
+import { clearOffline, keepOffline, restoreOffline } from '../lib/offline';
 import type { Role } from '../modules/registry';
 
 export interface CurrentUser {
@@ -28,6 +29,20 @@ interface AuthApi {
 
 const AuthContext = createContext<AuthApi | null>(null);
 
+/**
+ * Removes any browser cache that is not the app's own files. The service
+ * worker stores no data, so this is a safeguard for anything added later.
+ */
+async function clearDataCaches(): Promise<void> {
+  if (typeof caches === 'undefined') return;
+  try {
+    const names = await caches.keys();
+    await Promise.all(names.filter((n) => !n.startsWith('workbox-precache')).map((n) => caches.delete(n)));
+  } catch {
+    // Not available (old browser or private mode): nothing to clear.
+  }
+}
+
 /** Reads the caller's role and display name. Role null means not on the allowed list. */
 async function fetchMe(userId: string): Promise<{ role: Role | null; name: string | null }> {
   if (!supabase) throw new Error('Supabase is not configured');
@@ -51,13 +66,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (signInError) clearSignInErrorFromUrl();
   }, [signInError]);
 
+  const shownUser = useRef<string | null>(null);
+
   useEffect(() => {
     if (!supabase) return;
     let active = true;
     supabase.auth.getSession().then(({ data }) => {
-      if (active) setSession(data.session);
+      if (!active) return;
+      // Lists this person opened recently, for reading offline. Anyone else's are wiped.
+      if (data.session) restoreOffline(queryClient, data.session.user.id, __BUILD_ID__);
+      else clearOffline();
+      shownUser.current = data.session?.user.id ?? null;
+      setSession(data.session);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
+      const nextId = next?.user.id ?? null;
+      // Signed out elsewhere, or a different person: nothing of the last one may stay.
+      if (shownUser.current && nextId !== shownUser.current) {
+        clearOffline();
+        queryClient.clear();
+      }
+      shownUser.current = nextId;
       setSession(next);
       if (next) setSignInError(null);
     });
@@ -65,9 +94,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, []);
+  }, [queryClient]);
 
   const userId = session?.user.id;
+  // While signed in, keep each list that finishes loading for offline reading.
+  useEffect(() => {
+    if (!userId) return;
+    return keepOffline(queryClient, userId, __BUILD_ID__);
+  }, [queryClient, userId]);
   const me = useQuery({
     queryKey: ['me', userId],
     queryFn: () => fetchMe(userId as string),
@@ -88,8 +122,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     if (supabase) await supabase.auth.signOut({ scope: 'local' });
-    // Nothing from the previous user may stay in memory.
+    // Nothing from the previous user may stay in memory or on the device.
+    shownUser.current = null;
+    clearOffline();
     queryClient.clear();
+    await clearDataCaches();
     setSession(null);
   }, [queryClient]);
 

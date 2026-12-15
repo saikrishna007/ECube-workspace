@@ -31,6 +31,8 @@ interface DataTableProps<T> {
   initialSort?: { key: string; dir: SortDir };
   /** Marks rows that are archived, so they can be shown differently. */
   isArchived?: (row: T) => boolean;
+  /** On a phone, show each row as a card of label and value instead of a wide table. */
+  stackOnPhone?: boolean;
 }
 
 function compare(a: string | number | null | undefined, b: string | number | null | undefined): number {
@@ -57,6 +59,7 @@ export function DataTable<T>({
   pageSize = 50,
   initialSort,
   isArchived,
+  stackOnPhone = false,
 }: DataTableProps<T>) {
   const [sort, setSort] = useState(initialSort ?? null);
   const [page, setPage] = useState(0);
@@ -94,7 +97,7 @@ export function DataTable<T>({
 
   return (
     <div className="ui-table-wrap">
-      <table className="ui-table">
+      <table className={`ui-table${stackOnPhone ? ' ui-table--stack' : ''}`}>
         <caption className="ui-sr-only">{caption}</caption>
         <thead>
           <tr>
@@ -141,6 +144,7 @@ export function DataTable<T>({
               {columns.map((c) => (
                 <td
                   key={c.key}
+                  data-label={c.header}
                   className={[c.align === 'right' ? 'is-right ui-num' : '', c.hideOnNarrow ? 'is-wide-only' : ''].join(' ')}
                 >
                   {c.render ? c.render(row) : String((row as Record<string, unknown>)[c.key] ?? '')}

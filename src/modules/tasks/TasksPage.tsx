@@ -143,6 +143,7 @@ export function TasksPage() {
         <ArchivedToggle />
       </div>
       <DataTable
+        stackOnPhone
         caption={t.caption}
         columns={columns}
         rows={rows}

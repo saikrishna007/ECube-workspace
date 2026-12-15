@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ReactNode } from 'react';
+import { useCallback, useId, useMemo, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { copy } from '../copy/en';
 import type { Option } from './forms';
@@ -122,9 +122,15 @@ export function FilterBar({
 }) {
   const { values, set, clear, activeCount } = filters;
   const chips = activeChips(defs, values);
+  // On a phone the filters fold away so the list comes first; the chips still show what is in use.
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
   return (
-    <div className="ui-filters-wrap">
-    <div className="ui-filters" role="search" aria-label={label}>
+    <div className={`ui-filters-wrap${open ? ' is-open' : ''}`}>
+    <button type="button" className="ui-btn ui-btn--small ui-filters__toggle" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
+      {activeCount > 0 ? copy.ui.filtersToggleCount(activeCount) : copy.ui.filtersToggle}
+    </button>
+    <div className="ui-filters" role="search" aria-label={label} id={panelId}>
       {defs.map((def) => {
         if (def.type === 'select') {
           return (

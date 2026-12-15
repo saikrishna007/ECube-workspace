@@ -31,7 +31,10 @@ export function describeError(error: unknown): string {
   if (message === 'NOT_PERMITTED' || /row-level security|permission denied|MANAGEMENT_ONLY/i.test(message)) {
     return copy.saveErrors.permission;
   }
-  if (/failed to fetch|network/i.test(message)) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return copy.saveErrors.offline;
+  }
+  if (/failed to fetch|network|load failed/i.test(message)) {
     return copy.saveErrors.network;
   }
   if (/duplicate key|unique/i.test(message)) {
