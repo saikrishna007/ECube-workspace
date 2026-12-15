@@ -41,6 +41,22 @@ jobs:
             exit 1
           fi
 
+      # Guard for open issue 65 (docs/SECURITY_REVIEW.md, item B1): once real data is
+      # loaded, set the repository variable REAL_DATA to true (Settings → Secrets and
+      # variables → Actions → Variables). From then on no backup is made while this
+      # repository is public, so real data is never published by mistake.
+      - name: Refuse to publish real data
+        env:
+          REAL_DATA: ${{ vars.REAL_DATA }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private="$(gh api "repos/${GITHUB_REPOSITORY}" --jq .private)"
+          echo "Repository private: ${private}. REAL_DATA: ${REAL_DATA:-not set}."
+          if [ "$REAL_DATA" = "true" ] && [ "$private" != "true" ]; then
+            echo "::error::REAL_DATA is true but this repository is public: anyone could download the backup. Make the repository private, or lock the file first. See docs/SECURITY_REVIEW.md, item B1."
+            exit 1
+          fi
+
       - uses: supabase/setup-cli@v1
         with:
           version: 3.6.0 # the version the restore test used; see docs/BACKUP_RESTORE.md

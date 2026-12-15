@@ -15,6 +15,8 @@ A backup contains every table, including:
 2. ask for the backup file to be locked with a password; or
 3. switch the weekly workflow off and use Export all by hand instead.
 
+Then set the repository variable **`REAL_DATA`** to `true` (GitHub → Settings → Secrets and variables → Actions → **Variables** → New repository variable). From then on the workflow's first step, **Refuse to publish real data**, stops every run while the repository is public. So a backup with real data is never made where anyone can download it (`docs/SECURITY_REVIEW.md`, item B1).
+
 **Left out on purpose:** sign-in sessions and one-time sign-in codes, because they could be used to sign in as someone. A restore doesn't need them; people simply sign in again.
 
 ## The two copies

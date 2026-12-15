@@ -16,6 +16,14 @@
 
 begin;
 
+-- The helper functions below are temporary and are run as each role. Since
+-- migration 019, new functions are closed to everyone by default, so open
+-- this session's temporary ones (undone by the rollback at the end).
+create temp table helpers_open (x int);
+do $$ begin
+  execute format('alter default privileges in schema %I grant execute on functions to public', pg_my_temp_schema()::regnamespace);
+end $$;
+
 create function pg_temp.check(label text, ok boolean) returns void language plpgsql as $$
 begin
   if ok is distinct from true then raise exception 'FAIL: %', label; end if;

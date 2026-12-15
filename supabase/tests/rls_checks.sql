@@ -12,6 +12,14 @@
 
 begin;
 
+-- The helper functions below are temporary and are run as each role. Since
+-- migration 019, new functions are closed to everyone by default, so open
+-- this session's temporary ones (undone by the rollback at the end).
+create temp table helpers_open (x int);
+do $$ begin
+  execute format('alter default privileges in schema %I grant execute on functions to public', pg_my_temp_schema()::regnamespace);
+end $$;
+
 -- ---------- Helpers (temporary, gone after the session) ----------
 
 create function pg_temp.check(label text, ok boolean) returns void language plpgsql as $$
@@ -26,6 +34,15 @@ declare n bigint;
 begin
   execute format('select count(*) from (%s) s', q) into n;
   return n;
+end $$;
+
+-- Like rows_of, but a refusal counts as no rows: for people who may read
+-- nothing, where either answer is right.
+create function pg_temp.rows_or_refused(q text) returns bigint language plpgsql as $$
+begin
+  return pg_temp.rows_of(q);
+exception when insufficient_privilege then
+  return 0;
 end $$;
 
 -- Number of rows a write statement touched, as the current role.
@@ -147,8 +164,8 @@ reset role;
 
 -- Not signed in at all.
 select pg_temp.act_as_anon();
-select pg_temp.check('anonymous: reads no settings', pg_temp.rows_of('select * from public.settings') = 0);
-select pg_temp.check('anonymous: reads no profiles', pg_temp.rows_of('select * from public.profiles') = 0);
+select pg_temp.check('anonymous: reads no settings', pg_temp.rows_or_refused('select * from public.settings') = 0);
+select pg_temp.check('anonymous: reads no profiles', pg_temp.rows_or_refused('select * from public.profiles') = 0);
 select pg_temp.check('anonymous: cannot call my_role', pg_temp.refused('select public.my_role()'));
 reset role;
 
@@ -338,7 +355,7 @@ reset role;
 
 select pg_temp.act_as_anon();
 select pg_temp.check('anonymous: reads no companies',
-  pg_temp.refused('select * from public.companies') or pg_temp.rows_of('select * from public.companies') = 0);
+  pg_temp.refused('select * from public.companies') or pg_temp.rows_or_refused('select * from public.companies') = 0);
 select pg_temp.check('anonymous: cannot call close match', pg_temp.refused($q$select * from public.similar_companies('Sample Solar')$q$));
 reset role;
 
@@ -527,7 +544,7 @@ select pg_temp.check('outsider: reads no engagements', pg_temp.rows_of('select *
 reset role;
 select pg_temp.act_as_anon();
 select pg_temp.check('anonymous: reads no engagements',
-  pg_temp.refused('select * from public.engagements') or pg_temp.rows_of('select * from public.engagements') = 0);
+  pg_temp.refused('select * from public.engagements') or pg_temp.rows_or_refused('select * from public.engagements') = 0);
 select pg_temp.check('anonymous: cannot change a stage',
   pg_temp.refused($q$select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Active'))$q$));
 reset role;
@@ -694,9 +711,9 @@ select pg_temp.check('outsider: cannot add a task', pg_temp.refused($q$insert in
 reset role;
 select pg_temp.act_as_anon();
 select pg_temp.check('anonymous: reads no tasks',
-  pg_temp.refused('select * from public.tasks') or pg_temp.rows_of('select * from public.tasks') = 0);
+  pg_temp.refused('select * from public.tasks') or pg_temp.rows_or_refused('select * from public.tasks') = 0);
 select pg_temp.check('anonymous: reads no Today rows',
-  pg_temp.refused('select * from public.today_tasks') or pg_temp.rows_of('select * from public.today_tasks') = 0);
+  pg_temp.refused('select * from public.today_tasks') or pg_temp.rows_or_refused('select * from public.today_tasks') = 0);
 reset role;
 
 -- ================= 009 history, admin, reassign and feedback =================
@@ -1187,7 +1204,7 @@ select pg_temp.check('archived user: reads nothing from the management modules',
 reset role;
 select pg_temp.act_as_anon();
 select pg_temp.check('anonymous: reads nothing from the management modules',
-  pg_temp.refused('select * from public.investor_list') or pg_temp.rows_of('select * from public.investor_list') = 0);
+  pg_temp.refused('select * from public.investor_list') or pg_temp.rows_or_refused('select * from public.investor_list') = 0);
 reset role;
 select pg_temp.check('team checks changed nothing',
   not exists (select 1 from public.investor_conversations where name like 'Team %')
@@ -1454,7 +1471,7 @@ select pg_temp.check('archived user: reads no snapshots, figures or rates',
 reset role;
 select pg_temp.act_as_anon();
 select pg_temp.check('anonymous: reads no snapshots',
-  pg_temp.refused('select * from public.sheet_snapshots') or pg_temp.rows_of('select * from public.sheet_snapshots') = 0);
+  pg_temp.refused('select * from public.sheet_snapshots') or pg_temp.rows_or_refused('select * from public.sheet_snapshots') = 0);
 reset role;
 select pg_temp.check('team checks changed nothing',
   not exists (select 1 from public.sheet_snapshots where file_name = 'team.csv')
@@ -1794,6 +1811,28 @@ select pg_temp.check('management: cannot change or remove visits either',
   and pg_temp.refused($q$delete from public.module_visits$q$));
 reset role;
 
+-- ================= 019 signed-out access =================
+-- Signed-out visitors hold no grant but the health check, now and for
+-- anything made later. Signed-in people keep theirs.
+
+select pg_temp.check('019: signed out holds no grant on any table or view',
+  not exists (select 1 from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm')
+    and (has_table_privilege('anon', c.oid, 'select') or has_table_privilege('anon', c.oid, 'insert')
+      or has_table_privilege('anon', c.oid, 'update') or has_table_privilege('anon', c.oid, 'delete'))));
+select pg_temp.check('019: signed out may run only the health check',
+  (select array_agg(p.proname::text) from pg_proc p where p.pronamespace = 'public'::regnamespace
+     and has_function_privilege('anon', p.oid, 'execute')) = array['health_check']);
+create table public.zz_made_later (id int);
+create function public.zz_made_later_fn() returns int language sql as 'select 1';
+select pg_temp.check('019: a table made later is closed to signed-out visitors',
+  not has_table_privilege('anon', 'public.zz_made_later', 'select'));
+select pg_temp.check('019: a function made later is closed to signed-out visitors',
+  not has_function_privilege('anon', 'public.zz_made_later_fn()', 'execute'));
+select pg_temp.check('019: a function made later is open to signed-in people (it checks its own rules)',
+  has_function_privilege('authenticated', 'public.zz_made_later_fn()', 'execute'));
+drop function public.zz_made_later_fn();
+drop table public.zz_made_later;
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -2033,6 +2072,172 @@ select pg_temp.check('every foreign key column has an index',
     join pg_namespace n on n.oid = t.relnamespace
     where c.contype = 'f' and n.nspname = 'public'
       and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])));
+
+-- ================= Access matrix: every view and every function, every role =================
+-- Views: one read per role. Functions: one call per role, with arguments that
+-- would work for someone allowed to use it. Results for functions: rows (gave
+-- back something), none (gave back nothing), denied (a permission error),
+-- error (any other error, such as a bad argument or a trigger function called
+-- directly). blocked means anything but rows; allowed means anything but
+-- denied. Each call is rolled back. Final checks fail if a view or function is
+-- missing, so a new one cannot skip the matrix.
+
+create temp table vf_seen (kind text, name text, who text);
+grant all on vf_seen to public;
+
+create function pg_temp.call(q text) returns text language plpgsql as $$
+declare n bigint;
+begin
+  begin
+    execute format('select count(*) from (%s) s', q) into n;
+    raise exception using errcode = 'P0099', message = n::text;
+  exception
+    when sqlstate 'P0099' then return case when sqlerrm::bigint > 0 then 'rows' else 'none' end;
+    when insufficient_privilege then return 'denied';
+    when others then return 'error';
+  end;
+end $$;
+
+create function pg_temp.vf(kind text, name text, who text, q text, expect text) returns void language plpgsql as $$
+declare got text := pg_temp.call(q);
+begin
+  insert into vf_seen values (kind, name, who);
+  if expect = '?' then raise notice 'GOT % % % = %', kind, name, who, got; return; end if;
+  perform pg_temp.check(format('matrix: %s, %s %s: %s', who, kind, name, expect),
+    case expect when 'blocked' then got <> 'rows' when 'allowed' then got <> 'denied' else got = expect end);
+end $$;
+
+-- name, query, then the expected result for management, team, left the
+-- company, outsider, signed out.
+create temp table vf_sql (kind text, name text, q text, mg text, tm text, lv text, os text, an text);
+grant select on vf_sql to public;
+insert into vf_sql (kind, name, q) select 'view', c.relname, format('select * from public.%I', c.relname)
+  from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm');
+insert into vf_sql (kind, name, q) values
+  ('function', 'activity_ends_at', $q$select x from public.activity_ends_at(current_date, '10:00', '11:00') x where x is not null$q$),
+  ('function', 'activity_starts_at', $q$select x from public.activity_starts_at(current_date, '10:00') x where x is not null$q$),
+  ('function', 'add_standard_triggers', $q$select * from public.add_standard_triggers('public.tasks')$q$),
+  ('function', 'backup_rows', $q$select x from public.backup_rows('companies', 0, 10) x where x is not null$q$),
+  ('function', 'backup_tables', $q$select * from public.backup_tables()$q$),
+  ('function', 'can_edit_company', $q$select 1 where public.can_edit_company('00000000-0000-0000-0000-0000000c0001')$q$),
+  ('function', 'can_edit_engagement', $q$select 1 where public.can_edit_engagement('00000000-0000-0000-0000-0000000e0001')$q$),
+  ('function', 'change_engagement_stage', $q$select * from public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001',
+     (select id from public.stages where track = 'cb' and position = 2), 'Matrix check')$q$),
+  ('function', 'company_name_key', $q$select x from public.company_name_key('Sample Co Pvt Ltd') x where x is not null$q$),
+  ('function', 'company_name_plain', $q$select x from public.company_name_plain('Sample Co Pvt Ltd') x where x is not null$q$),
+  ('function', 'compliance_due_state', $q$select x from public.compliance_due_state(current_date, 'open', current_date, 7) x where x is not null$q$),
+  ('function', 'export_rows', $q$select x from public.export_rows('companies', array['00000000-0000-0000-0000-0000000c0001']::uuid[], 'csv', '') x where x is not null$q$),
+  ('function', 'figures_disagree', $q$select 1 where public.figures_disagree(1, 2)$q$),
+  ('function', 'freshness_of', $q$select x from public.freshness_of(now(), null, false, now(), 7, 14) x where x is not null$q$),
+  ('function', 'fy_start_year', $q$select x from public.fy_start_year(current_date) x where x is not null$q$),
+  ('function', 'health_check', $q$select 1 where public.health_check()$q$),
+  ('function', 'import_check', $q$select x from public.import_check('companies', '[{"row": 2, "name": "Matrix Sample Co"}]') x where x is not null$q$),
+  ('function', 'import_issue', $q$select x from public.import_issue(2, 'name', 'missing', '') x where x is not null$q$),
+  ('function', 'import_owner', $q$select x from public.import_owner('team.sample@gmail.com') x where x is not null$q$),
+  ('function', 'import_rows', $q$select x from public.import_rows('companies', 'matrix.csv', '[{"row": 2, "name": "Matrix Sample Co"}]', true) x where x is not null$q$),
+  ('function', 'import_touch_time', $q$select x from public.import_touch_time(current_date) x where x is not null$q$),
+  ('function', 'is_management', $q$select 1 where public.is_management()$q$),
+  ('function', 'is_member', $q$select 1 where public.is_member()$q$),
+  ('function', 'log_export', $q$select * from public.log_export('companies', 'csv', 1, '')$q$),
+  ('function', 'monthly_check', $q$select x from public.monthly_check() x where x is not null$q$),
+  ('function', 'my_role', $q$select x from public.my_role() x where x is not null$q$),
+  ('function', 'note_visit', $q$select * from public.note_visit('search')$q$),
+  ('function', 'reassign_counts', $q$select * from public.reassign_counts('00000000-0000-0000-0000-00000000000b') r
+     where r.companies + r.engagements + r.investors + r.candidates + r.compliance > 0$q$),
+  ('function', 'reassign_owner', $q$select x from public.reassign_owner('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c',
+     (select (r.companies + r.engagements + r.investors + r.candidates + r.compliance)::int from public.reassign_counts('00000000-0000-0000-0000-00000000000b') r)) x where x > 0$q$),
+  ('function', 'search_all', $q$select * from public.search_all('Sample')$q$),
+  ('function', 'search_escape', $q$select x from public.search_escape('50%') x where x is not null$q$),
+  ('function', 'search_snippet', $q$select x from public.search_snippet('A sample note', 'sample') x where x is not null$q$),
+  ('function', 'similar_companies', $q$select * from public.similar_companies('Sample', null)$q$),
+  ('function', 'snapshot_rows_problem', $q$select * from public.snapshot_rows_problem('financials', '[]', 2026, current_date)$q$),
+  ('function', 'today_ist', $q$select x from public.today_ist() x where x is not null$q$),
+  ('function', 'undo_import', $q$select * from public.undo_import(gen_random_uuid(), 1)$q$);
+-- Trigger functions can only run as triggers: nobody can call one directly.
+insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
+select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
+from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prorettype = 'trigger'::regtype;
+
+-- fx_current always gives back one line; it is empty for anyone who may not read rates.
+update vf_sql set q = 'select * from public.fx_current where rate is not null' where name = 'fx_current';
+
+-- Views. Management reads all of them; a few hold nothing for the fixtures
+-- (allowed: read without error). The team reads the shared modules and
+-- nothing from the management ones. Nobody else reads anything; signed-out
+-- visitors are refused outright (migration 019).
+update vf_sql set mg = 'rows', tm = 'none', lv = 'none', os = 'none', an = 'denied' where kind = 'view';
+update vf_sql set tm = 'rows' where kind = 'view' and name in (
+  'activity_list', 'archived_records', 'company_summary', 'engagement_freshness', 'engagement_list',
+  'feedback_list', 'financials_deals', 'financials_monthly', 'financials_summary', 'financials_units',
+  'fx_current', 'snapshot_current', 'snapshot_values', 'task_list', 'today_tasks');
+update vf_sql set mg = 'allowed' where kind = 'view' and name in
+  ('dash_deals_needing_action', 'today_meetings_without_notes', 'today_stale_engagements');
+update vf_sql set tm = 'allowed' where kind = 'view' and name in ('today_meetings_without_notes', 'today_stale_engagements');
+
+-- Functions that only work things out from their arguments and read no
+-- table: anyone signed in may call them; they reveal nothing.
+update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied' where kind = 'function' and name in (
+  'activity_ends_at', 'activity_starts_at', 'company_name_key', 'company_name_plain', 'compliance_due_state',
+  'figures_disagree', 'freshness_of', 'fy_start_year', 'import_issue', 'import_touch_time', 'search_escape',
+  'search_snippet', 'snapshot_rows_problem', 'today_ist');
+-- Management only (the function refuses everyone else).
+update vf_sql set mg = 'rows', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied' where kind = 'function' and name in (
+  'backup_rows', 'backup_tables', 'export_rows', 'import_check', 'import_rows', 'log_export', 'monthly_check',
+  'reassign_counts', 'reassign_owner');
+-- undo_import: management passes the check and is told the batch is unknown.
+update vf_sql set mg = 'error', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied' where name = 'undo_import';
+-- Members only: the team member owns the sample engagement.
+update vf_sql set mg = 'rows', tm = 'rows', lv = 'denied', os = 'denied', an = 'denied' where name in ('change_engagement_stage', 'note_visit');
+-- Answers about the caller, or reads through row level security: members get
+-- an answer, others get nothing.
+update vf_sql set mg = 'rows', tm = 'rows', lv = 'none', os = 'none', an = 'denied' where name in
+  ('can_edit_company', 'can_edit_engagement', 'is_member', 'my_role', 'search_all', 'similar_companies');
+update vf_sql set mg = 'rows', tm = 'none', lv = 'none', os = 'none', an = 'denied' where name in ('is_management', 'import_owner');
+-- Only for building the database; nobody signed in can call it.
+update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied' where name = 'add_standard_triggers';
+-- The health check is open to everyone, signed out included.
+update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'rows' where name = 'health_check';
+
+create function pg_temp.run_vf(who text, col text) returns void language plpgsql as $$
+declare r record; e text;
+begin
+  for r in select * from vf_sql order by kind, name loop
+    e := to_jsonb(r) ->> col;
+    if e is null then raise exception 'matrix: no expectation for % % %', who, r.kind, r.name; end if;
+    perform pg_temp.vf(r.kind, r.name, who, r.q, e);
+  end loop;
+end $$;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.run_vf('management', 'mg');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.run_vf('team', 'tm');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.run_vf('left the company', 'lv');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.run_vf('outsider', 'os');
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.run_vf('signed out', 'an');
+reset role;
+
+select pg_temp.check('matrix: every view is read by every role',
+  not exists (
+    select 1 from pg_class c
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out')) w(who)
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm')
+      and not exists (select 1 from vf_seen s where s.kind = 'view' and s.name = c.relname and s.who = w.who)));
+select pg_temp.check('matrix: every function is called by every role',
+  not exists (
+    select 1 from pg_proc p
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out')) w(who)
+    where p.pronamespace = 'public'::regnamespace
+      and not exists (select 1 from vf_seen s where s.kind = 'function' and s.name = p.proname and s.who = w.who)));
+select pg_temp.check('matrix: views and functions changed nothing',
+  not exists (select 1 from public.companies where name = 'Matrix Sample Co'));
 
 -- ================= Every table has row level security =================
 

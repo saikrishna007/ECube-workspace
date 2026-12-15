@@ -97,11 +97,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   const userId = session?.user.id;
-  // While signed in, keep each list that finishes loading for offline reading.
-  useEffect(() => {
-    if (!userId) return;
-    return keepOffline(queryClient, userId, __BUILD_ID__);
-  }, [queryClient, userId]);
   const me = useQuery({
     queryKey: ['me', userId],
     queryFn: () => fetchMe(userId as string),
@@ -109,6 +104,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     staleTime: 5 * 60_000,
     retry: 1,
   });
+  const role = me.data?.role ?? null;
+
+  // While signed in and on the list, keep each list that finishes loading for offline reading.
+  useEffect(() => {
+    if (!userId || !role) return;
+    return keepOffline(queryClient, userId, __BUILD_ID__);
+  }, [queryClient, userId, role]);
+
+  // Taken off the list, or moved to another role: lists kept under the old
+  // access must not stay on the device or on screen.
+  const roleSeen = useRef<{ userId: string; role: Role | null } | null>(null);
+  useEffect(() => {
+    if (!userId || !me.data) return;
+    const before = roleSeen.current;
+    roleSeen.current = { userId, role: me.data.role };
+    const changed = before !== null && before.userId === userId && before.role !== me.data.role;
+    if (!me.data.role || changed) {
+      clearOffline();
+      if (changed) void queryClient.resetQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+    }
+  }, [queryClient, userId, me.data]);
 
   const signIn = useCallback(async () => {
     if (!supabase) return { ok: false };

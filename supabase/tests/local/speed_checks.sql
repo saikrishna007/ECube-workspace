@@ -7,6 +7,14 @@
 \set ON_ERROR_STOP on
 begin;
 
+-- The helper functions below are temporary and are run as each role. Since
+-- migration 019, new functions are closed to everyone by default, so open
+-- this session's temporary ones (undone by the rollback at the end).
+create temp table helpers_open (x int);
+do $$ begin
+  execute format('alter default privileges in schema %I grant execute on functions to public', pg_my_temp_schema()::regnamespace);
+end $$;
+
 insert into public.allowed_users (email, name, role) values
   ('mgmt.sample@gmail.com', 'Mgmt Sample', 'management'),
   ('team.sample@gmail.com', 'Team Sample', 'team');
@@ -53,6 +61,15 @@ insert into speed_queries values
   ('Monday review: compliance', $q$select * from public.dash_compliance$q$),
   ('Search: a common word', $q$select * from public.search_all('sample')$q$),
   ('Search: a misspelt name', $q$select * from public.search_all('Samplle Compny')$q$),
+  ('Search: one company', $q$select * from public.search_all('Speed Sample Company 2999')$q$),
+  ('Search: an email address', $q$select * from public.search_all('speed.sample.1500@example.com')$q$),
+  ('Search: a word that matches nothing', $q$select * from public.search_all('Zzyzx')$q$),
+  ('Close match while adding a company', $q$select * from public.similar_companies('Speed Sample Compny 12', null)$q$),
+  ('Monday review: every tile at once', $q$select 1 from public.dash_pipeline_by_stage union all select 1 from public.dash_deals_needing_action
+     union all select 1 from public.dash_overdue_tasks union all select 1 from public.dash_revenue_budget union all select 1 from public.dash_cash
+     union all select 1 from public.dash_ei_plan union all select 1 from public.dash_compliance$q$),
+  ('Financials summary', $q$select * from public.financials_summary$q$),
+  ('Monthly check: weekly use', $q$select * from public.usage_weekly$q$),
   ('Saved views on a list', $q$select * from public.saved_views where page = '/cb' and deleted_at is null$q$);
 
 create function pg_temp.run_as(uid uuid, who text) returns void language plpgsql as $$

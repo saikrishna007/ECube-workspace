@@ -1,4 +1,4 @@
-# Release 1 test checklist
+# Release 1 and 2 test checklist
 
 Run on the **test project** with sample data only, once as a **management** user and once as a **team** user. Use two real Gmail accounts on the allowed list, signed in at the same time in two browsers (or one normal and one private window).
 
@@ -7,12 +7,66 @@ Run on the **test project** with sample data only, once as a **management** user
 Tick each box when the result matches. If something does not match, write the step number, the role and what happened, and send it with **Send feedback** or to the build team.
 
 Before you start:
-- [ ] Migrations 001 to 011 are applied (see `docs/RUNNING_MIGRATIONS.md`).
+- [ ] Migrations 001 to 019 are applied (see `docs/RUNNING_MIGRATIONS.md`).
 - [ ] The sample data files in `supabase/seed/` have been run.
 - [ ] Both users have signed in at least once.
-- [ ] `supabase/tests/rls_checks.sql`, run in the SQL editor, says PASS on every line. Its last lines check every table for read, add, change and delete by each role.
+- [ ] `supabase/tests/rls_checks.sql`, run in the SQL editor, says PASS on every line. Its last sections check every table for read, add, change and delete, and every view and function, by each role (management, team, left the company, outsider, signed out).
 
 The **Typed address** rows mean: type the address straight into the browser's address bar and press Enter, without using the menu.
+
+## 0. Before go-live: security (Release 2)
+
+These come from `docs/SECURITY_REVIEW.md`. **Go-live waits until 0.1 and 0.2 are signed.**
+
+| # | Check | Who | Done |
+|---|---|---|---|
+| 0.1 | **A second person**, not the one who built the rules, signs in as a **team** user and tries for 30 minutes to see management data. Things to try: typed addresses (`/investors`, `/candidates`, `/compliance`, `/ei`, `/accounts`, `/dashboard`, `/weekly`, `/meetings`, `/admin`, `/admin/backup`, `/admin/monthly`), search words ("investor", "candidate", "GST", a candidate's name), exports, and an old bookmark. They note anything they saw. | Second person | [ ] |
+| 0.2 | Weekly backup: either the repository is private, the backup file is locked, or the workflow is switched off. Then set the repository variable `REAL_DATA` to `true`. A started run says "Repository private: true" (or refuses, if still public). | Admin | [ ] |
+| 0.3 | `https://ecube-workspace.pages.dev/cb` sends the security headers: in the browser's developer tools, Network, the page's Response headers list `content-security-policy`, `x-frame-options: DENY` and `strict-transport-security`. | Admin | [ ] |
+| 0.4 | Without signing in, `https://<live-ref>.supabase.co/rest/v1/companies?select=*` with the anon key gives an error, not `[]`. `/api/health` still says ok. | Admin | [ ] |
+| 0.5 | The access matrix in `rls_checks.sql` passes on **ecube-test** after migration 019 (Supabase's own roles, not the local stand-in). | Admin | [ ] |
+| 0.6 | Cloudflare Pages, Settings, Variables: only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`. Nothing named service role, secret or password. | Admin | [ ] |
+| 0.7 | Each manager knows exported files go into the admin Drive folder and are deleted from laptops and Downloads. | Management | [ ] |
+
+## R2. Every module by both roles (Release 2)
+
+One row per module. Tick **Management** and **Team** separately, signed in as each. A dash means that role has nothing to check there.
+
+- **Open:** opens from the menu, and by typed address.
+- **Blocked:** typed address as Team goes back to Today with a plain message, and no data flashes first.
+- **Search:** a word from one of its sample records finds it (management) or finds nothing management-only (team).
+- **Export:** management sees CSV and Excel on the list, and Admin, History logs the export; the team sees no export button.
+- **Offline:** open the list once, turn the network off, reload: the kept list shows with its "as of" time and nothing can be changed.
+
+| Module | Open | Blocked (team) | Search | Export | Offline | Management | Team |
+|---|---|---|---|---|---|---|---|
+| 1. CB and advisory BD (`/cb`) | both | — | a deal name | list, management | board and list | [ ] | [ ] |
+| 2. SEM BD (`/sem`) | both | — | a deal name | list, management | board and list | [ ] | [ ] |
+| 3. Companies and contacts (`/companies`) | both | — | a company, a contact's email | list, management | list | [ ] | [ ] |
+| 4. Financials (`/financials`) | both | — | — | — | tiles and charts | [ ] | [ ] |
+| 5. Statement of accounts (`/accounts`) | management | yes | — | — | table | [ ] | [ ] |
+| 6. Weekly log (`/weekly`) | management | yes | a note word | list, management | list | [ ] | [ ] |
+| 7. Meetings (`/meetings`) | management | yes | a meeting title | list, management | list | [ ] | [ ] |
+| 8. Investor conversations (`/investors`) | management | yes | "Sample strategic investor" | list, management | board | [ ] | [ ] |
+| 9. Compliance (`/compliance`) | management | yes | "GST" | list, management | list | [ ] | [ ] |
+| 10. Candidates (`/candidates`) | management | yes | "Candidate One" | list, management | board | [ ] | [ ] |
+| 11. EI tracker (`/ei`) | management | yes | an investee name | list, management | tiles and chart | [ ] | [ ] |
+| 12. Personal tasks (`/tasks`) | both, own only | Everyone view: management only | a task title (own only for team) | list, management | list | [ ] | [ ] |
+| Monday review (`/dashboard`) | management | yes | — | — | widgets | [ ] | [ ] |
+| Today (`/`) | both | — | — | — | lists | [ ] | [ ] |
+| Admin (`/admin/...`) | management | yes | — | Export all (Backup tab) | — | [ ] | [ ] |
+
+Across modules:
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| R2.1 | **Dashboard widgets:** every widget's number opens the list it counts, with the same number of rows. As Team, `/dashboard` goes back to Today. | [ ] | [ ] |
+| R2.2 | **Uploads:** Admin, Import (CSV) and Admin, Finance uploads refuse a broken file row by row, and load a clean one. As Team, `/admin/import` and `/admin/finance` go back to Today. | [ ] | [ ] |
+| R2.3 | **Voice fallback:** in a browser without speech recognition (Firefox), Quick add hides Speak and says typing works everywhere. With the microphone blocked (Chrome), Speak gives a plain message and typing still works. | [ ] | [ ] |
+| R2.4 | **Offline, then sign out:** after an offline read, sign out and sign in as the other person in the same browser: none of the first person's lists show, online or offline. | [ ] | [ ] |
+| R2.5 | **Role change:** management makes the team user Management, the team user opens Investor conversations, management makes them Team again. On their next online page, Investor conversations is gone from the menu and does not show offline either. | [ ] | [ ] |
+| R2.6 | **Search across roles:** the same word ("Sample") gives management more results than the team; the team sees no investor, candidate, compliance or EI result. | [ ] | [ ] |
+| R2.7 | **Export refused:** as Team, there is no export button anywhere. (The database refuses the export too; that is checked by `rls_checks.sql`.) | — | [ ] |
 
 ## 1. Sign-in and the shell
 
@@ -247,8 +301,9 @@ The full phone list, for one Android phone in Chrome and one iPhone in Safari, i
 | # | Check | Management | Team |
 |---|---|---|---|
 | 10.1 | Every list screen (CB, SEM, Companies, Review contacts, Weekly log, Meetings, Tasks, Admin lists) opens in under two seconds on office Wi-Fi. | [ ] | [ ] |
+| 10.2 | Monday review (all eight widgets) and Search (a common word, a misspelt name) each finish in under two seconds on office Wi-Fi. | [ ] | [ ] |
 
-To check speed with 3,000 rows, use a **separate test database**, never one with ECube's data. Run `supabase/tests/local/perf_seed.sql` there after the seed files, then repeat 10.1.
+To check speed with 3,000 rows, use a **separate test database**, never one with ECube's data. Run `supabase/tests/local/perf_seed.sql` there after the seed files, then repeat 10.1 and 10.2. The local runs on 3,000 rows (Prompt 19): every page opened in 0.15 to 0.9 seconds, search showed results in 0.5 to 0.65 seconds, and the boards drew all 2,409 CB cards in under 0.9 seconds.
 
 ## Sign-off
 

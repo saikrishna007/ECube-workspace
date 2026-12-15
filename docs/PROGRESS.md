@@ -610,6 +610,57 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - The earlier browser checks still pass. The 48 accessibility checks pass, and the font and colour scan of the Monthly check tab at desktop and phone width is clean.
     - **Not done:** nothing is deployed yet. The live checks are the hand checks below.
 
+- **Prompt 19 (15 Dec 2026): Release 2 hardening and security review.** No new features.
+  - **`docs/SECURITY_REVIEW.md`:** 19 findings, each **Fixed** (with the check that proves it) or **Accepted** (with why and when to look again). No high risk is left open:
+    - the public backup (B1) is accepted while the data is sample-only, with a guard and a go-live gate;
+    - the second-person test (P1) is a go-live blocker in the checklist.
+    It covers:
+    - every place the service role key could be used (none);
+    - every function and who may call it;
+    - the 18 functions that run with owner rights;
+    - every view over management tables;
+    - cached data on the device;
+    - every export path;
+    - browser headers, libraries, sign-in and voice.
+  - **Migration 019 (signed-out access):**
+    - Supabase gave the signed-out role grants on every table, view and function, including future ones. Row level security still returned nothing, but one missing policy later would have exposed a table.
+    - The signed-out role now holds no grant except `health_check()`, now and for anything made later.
+    - Signed-in people keep exactly the grants they had.
+    - Tested on the real Supabase database image as well as the local stand-in. That run found Postgres needs a database-wide rule to close functions made later; the migration has it, and a check proves it.
+  - **Access matrix for views and functions** (`rls_checks.sql`):
+    - every one of the 37 views is read, and every one of the 56 functions is called, as management, team, a leaver, an outsider and a signed-out visitor, each with its expected result;
+    - the run fails if a view or function is missing from the matrix;
+    - a planted leaky view and an unlisted function both made it fail.
+  - **Cached data fix:** when the database says a person is off the list, or their role changed (for example management to team), the lists kept for offline reading are wiped from the device and the screen at the next online check. Before, they stayed up to 24 hours. Sign-out and a different person signing in already wiped them.
+  - **Browser security headers** (`public/_headers`):
+    - a content security policy (own scripts only, connections only to Supabase, never inside another site);
+    - nosniff, DENY framing, referrer policy;
+    - permissions (microphone for voice only);
+    - HTTPS only;
+    - long caching for fingerprinted files.
+    Every page for both roles, the dashboard charts, and CSV and Excel downloads work under it, both with the header added in the test and under Cloudflare's own local server (`wrangler pages dev`), where the service worker still installs. `npm run check:security` now fails if a header goes missing or scripts are loosened.
+  - **Backup guard:** the weekly workflow's first step refuses to back up when the repository variable `REAL_DATA` is `true` and the repository is public.
+  - **Speed with 3,000 rows each** (companies, contacts, deals, activities; 600 tasks):
+    - Database: every list, all seven Monday-review widget sources, search (common word, misspelling, one company, an email address, no match) and the close-match check, as management and team. The slowest is 0.31 s ("deals needing action"); the whole dashboard takes 0.08 s; search takes 0.1 to 0.3 s.
+    - Browser:
+      - 32 pages, both roles, open in 0.15 to 0.9 s;
+      - search shows its results in 0.5 to 0.65 s;
+      - the CB board draws all 2,409 cards in 0.86 s.
+  - **`docs/TEST_CHECKLIST.md`:**
+    - new section 0, "Before go-live: security": the second-person test, the backup decision, headers, signed-out refusal, the matrix on ecube-test, Cloudflare variables, exported files;
+    - new section R2: every module by both roles, for typed addresses, search, export and offline, plus rows for dashboard widgets, uploads, voice fallback, sign-out after offline, role change, search across roles and refused export;
+    - a dashboard and search speed row.
+  - **Docs:** `RUNNING_MIGRATIONS.md` (019 row), `BACKUP_RESTORE.md` (`REAL_DATA`), `DEPLOYMENT.md` (header check).
+  - **Checks:**
+    - 1,398 database checks (473 new), passing both locally and on the real Supabase database image;
+    - 28 dashboard checks;
+    - the speed run;
+    - 304 unit tests;
+    - lint, build and the security check;
+    - 55 new browser checks: signed-out refusal, the team refused 20 management views, 6 management functions and 11 typed addresses, the role change and removal wipe, plus the policy run and the 3,000-row timings.
+    - All earlier browser suites pass (p7 to p18, engagements, companies, sign-in, offline, 48 accessibility checks), and the font and colour scan is clean.
+  - **Not done:** the second-person test and the checklist ticks are hand work (below). Nothing is deployed yet.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -629,6 +680,9 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - Replaces: "Export all to Excel, saved weekly to the admin-owned Drive folder, with a monthly restore test. No database dumps in GitHub Actions artifacts."
 - **Hosting (Prompt 18):** Cloudflare Pages builds with `npm run build` into `dist`, on Node 22. Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set: Production uses ecube-live, Preview uses ecube-test. Uptime is checked by a free UptimeRobot monitor on `/api/health`.
 - **Usage counting (Prompt 18):** person, module and day only, at most once a day; only management can read it, in Admin → Monthly check.
+- **Signed-out access (Prompt 19):** a signed-out visitor holds no database grant except `health_check()`. New tables, views and functions start closed to them. Every new view and function must be added to the access matrix, or the tests fail.
+- **Security headers (Prompt 19):** `public/_headers` sets a strict content security policy. A new outside address the app calls must be added to `connect-src` there.
+- **Offline lists and access changes (Prompt 19):** kept lists are wiped when a person is taken off the list or changes role, as well as on sign-out.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -825,7 +879,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 ### Notes from Prompt 17 (for the team; decide before real data)
 
-65. **The weekly backup is public and unlocked** (chosen 15 Dec). With real data, any GitHub user could download every investor, deal, finance record and staff email. Before real data: make the repository private, lock the file with a password, or switch the workflow off and keep Export all files in the admin Drive folder (the earlier plan).
+65. **The weekly backup is public and unlocked** (chosen 15 Dec; recorded as accepted risk B1 in `docs/SECURITY_REVIEW.md`, with a `REAL_DATA` guard since Prompt 19). With real data, any GitHub user could download every investor, deal, finance record and staff email. Before real data: make the repository private, lock the file with a password, or switch the workflow off and keep Export all files in the admin Drive folder (the earlier plan).
 66. **The weekly run fails until `SUPABASE_DB_URL` is added.** ecube-live has no migrations applied yet. Until the secret exists, Sunday's run is red and GitHub emails the person who last changed the workflow. Add the secret once live exists, or turn the workflow off until then (Actions → Weekly backup → ⋯ → Disable workflow).
 67. **The restore copies live data into ecube-test.** With real data that breaks "never load real data into ecube-test unless ECube has approved it". Get approval, keep ecube-test management-only, and empty it after each test (step 7 of the guide).
 68. **The database password sits in a GitHub secret** and gives full access to the database. Anyone who can edit workflows in the repository could misuse it. Keep write access to the repository limited to the admin account and its co-owner.
@@ -838,6 +892,22 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 72. **The free project may still pause** in a quiet week (holidays). The uptime check and Sunday backup connect to it, but Supabase does not promise they count as activity. The runbook says how to wake it; the uptime alert will say when.
 73. **The UptimeRobot account** is another service holding the live address. Sign it up with the admin Gmail account, so alerts go somewhere monitored.
 74. **The 7 Gmail addresses and roles** (2 management, 5 team) are to be confirmed by ECube before section 5 of the deployment guide.
+75. **Second-person test before go-live** (checklist 0.1). Someone other than the builder signs in as a team user and tries to see management data. Go-live waits for it.
+76. **Migration 019 is not yet run on hosted Supabase.** It passed on the Supabase database image, but ecube-test is the real proof (checklist 0.4 and 0.5).
+77. **Search finds nothing when every word is misspelt** ("Sampel Compny"); one misspelt word works ("Samplle Compny"). Low; typing part of a name finds it.
+78. **Boards draw every card.** With 3,000 deals the CB board draws 2,409 cards in 0.9 s. At about ten times that it would slow down; then add paging per lane.
+79. **exceljs advisories** (`npm audit`: 2 high, 6 moderate, all inside exceljs). Not reachable in the app, which only writes Excel files in the browser. npm's only fix breaks exports. Check again at each release.
+80. **Offline lists after removal:** a person taken off the list whose device stays offline can still read lists they had opened, for up to 24 hours. Accepted: they saw them while on the list.
+
+## Check by hand (Prompt 19)
+
+1. **A second person tries to read management data as a team user** (checklist 0.1). Give them 30 minutes and the list of typed addresses and search words in that row. **Go-live waits for this.**
+2. Run migration 019 on ecube-test. Then run `supabase/tests/rls_checks.sql` in its SQL editor: every line PASS, including "019: …" and "matrix: every view …" / "every function …" (checklist 0.5).
+3. Without signing in, open `https://<test-ref>.supabase.co/rest/v1/companies?select=*&apikey=<anon key>`: it gives an error, not `[]` (checklist 0.4).
+4. After the next Cloudflare deploy, check the security headers in the browser's developer tools (checklist 0.3). Click through Monday review, Financials and an Excel export: nothing is blocked.
+5. Role change on a real phone: make a team user Management, have them open Investor conversations, make them Team again. On their next online page the module is gone, and it is not there offline either (checklist R2.5).
+6. Tick section R2 of `docs/TEST_CHECKLIST.md` as management and as team, on ecube-test.
+7. Before any real data: decide B1 (private repository, locked file, or workflow off), then set `REAL_DATA` to `true` (checklist 0.2).
 
 ## Check by hand (Prompt 18)
 

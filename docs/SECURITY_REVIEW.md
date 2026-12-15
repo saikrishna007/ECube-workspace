@@ -1,0 +1,218 @@
+# Security review: Release 2
+
+**Reviewed:** 15 Dec 2026, at the end of Release 2 (Prompt 19), against migrations 001–019.
+**Scope:** the web app, the database, the Pages Function, the GitHub workflow, and the files people download.
+**Result:** no high risk is left open. The one high risk (B1, the public backup) is accepted by the team while the database holds sample data only. It has a guard and a go-live gate.
+
+How to read this:
+- **Risk** is what could go wrong with real data: high, medium or low.
+- **Status** is either **Fixed** (with the check that proves it) or **Accepted** (why, by whom, and when it must be looked at again).
+- Open issue numbers refer to `docs/PROGRESS.md`.
+
+## Summary
+
+| # | Area | Finding | Risk | Status |
+|---|---|---|---|---|
+| K1 | Service role key | Not used anywhere in the app, functions, workflow or docs | — | Fixed: `npm run check:security` |
+| K2 | Database password | Held as a GitHub secret for the weekly backup | Medium | Accepted (issue 68) |
+| F1 | Public functions | Signed-out visitors could call 30 of the 56 functions and had read grants on 37 views and 19 of the 20 tables (row level security returned nothing) | Medium | **Fixed: migration 019** |
+| F2 | Security definer functions | 18 functions run with owner rights | Medium | Fixed: each checks the caller; matrix-tested |
+| F3 | Helper functions | Anyone signed in, even an outsider, can call 14 pure helpers | Low | Accepted |
+| V1 | Views over management tables | 20 views read management tables | High if wrong | Fixed: all `security_invoker`; matrix-tested |
+| C1 | Offline store | Lists kept on the device for 24 hours | Medium | Fixed: cleared on sign-out, person change, **role change or removal** (new) |
+| C2 | Query cache, service worker, browser cache | Data in memory; the service worker caches app files only | Low | Fixed: cleared on sign-out |
+| C3 | Sign-in token in the browser | Supabase keeps the session in localStorage | Medium | Fixed: content security policy (H1) |
+| E1 | List export (CSV, Excel) | Management only, logged | Medium | Fixed: database refuses others; formula guard |
+| E2 | Export all | Management only, logged | Medium | Fixed: database refuses others |
+| E3 | Downloaded files | Leave the app's control once saved | Medium | Accepted: checklist 0.7 |
+| B1 | Weekly backup | Public repository; the file is not locked | **High** with real data | **Accepted** while sample-only; guard added |
+| B2 | Restore into ecube-test | Live data copied to the test project | Medium | Accepted (issue 67) |
+| H1 | Browser security headers | None were set | Medium | **Fixed: `public/_headers`** |
+| D1 | Library advisories | exceljs pulls in packages with known advisories | Low | Accepted |
+| S1 | Sign-in | Anyone with a Gmail account can try to sign in | Low | Fixed: gate refuses unlisted emails |
+| S2 | Voice input | The browser maker turns speech into text | Low | Accepted (Prompt 15 decision) |
+| P1 | Two people's test | No second person has yet tried to break in as a team user | High until done | **Open: before go-live** (checklist 0.1) |
+
+## K. The service role key and other secrets
+
+**K1. Every place the service role key could be used.** The app never uses it, and no file holds it.
+
+| Place | What it holds | Checked |
+|---|---|---|
+| The web app (`src/`) | Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the public key) | `npm run check:security` fails on any mention of `service_role` outside the local test stand-in |
+| Cloudflare Pages variables | The same two names only (`docs/DEPLOYMENT.md`) | Check 0.6 in `docs/TEST_CHECKLIST.md` |
+| Pages Function `functions/api/health.ts` | Calls with the public key only, and only the `apikey` header | Unit tests in `healthCheck.test.ts` |
+| GitHub workflow | `SUPABASE_DB_URL` (see K2), not the service role key | Read `weekly-backup.yml` |
+| Supabase dashboard | The key exists there, as in every Supabase project | Nobody copies it; the runbook never asks for it |
+| Local tests | `supabase/tests/local/supabase_stub.sql` creates a role by that name for the stand-in database; there is no key | — |
+
+**K2. The database password** (inside `SUPABASE_DB_URL`) gives full access to the database: more than the service role key.
+- It is stored as a repository secret. GitHub never shows it after saving, and workflows started from forks cannot read it.
+- Anyone who can edit workflows in this repository could misuse it. **Accepted** (open issue 68): keep write access to the admin account and its co-owner, and change the password if anyone with write access leaves.
+
+## F. Functions anyone can call
+
+**F1. Fixed by migration 019.** Supabase grants the signed-out role (`anon`) every table, view and function, including ones made later. Row level security already returned nothing, but one missing policy in a future migration would have exposed a table.
+- Migration 019 removes every grant from `anon`, now and for anything made later.
+- It keeps one: `health_check()`, which returns `true` and nothing else.
+- Signed-in people keep exactly the grants they had: the migration copies them first.
+- **Checks:**
+  - the access matrix calls every function and reads every view as a signed-out visitor: all refused except the health check;
+  - the Prompt 19 browser checks confirm `companies`, `investor_list`, `settings`, `search_all` and `my_role` give 401 without signing in, while `/api/health` still works.
+
+**F2. Security definer functions** run with the owner's rights, so each must check the caller itself. All 18 set `search_path = ''`, so a caller cannot swap in their own tables.
+
+| Function | Who may call | Guard |
+|---|---|---|
+| `my_role`, `is_member`, `is_management` | Anyone signed in | Answer only about the caller |
+| `can_edit_company`, `can_edit_engagement` | Anyone signed in | Answer only about the caller's rights |
+| `note_visit` | Members | Refuses non-members; records only the caller and today |
+| `log_export` | Management | Refuses everyone else |
+| `backup_tables`, `backup_rows` | Management | Refuses everyone else; only real tables, never views |
+| `monthly_check` | Management | Refuses everyone else |
+| `reassign_counts`, `reassign_owner` | Management | Refuses everyone else; the total must match what was shown |
+| `handle_new_user`, `sync_profile_name`, `keep_one_manager`, `audit_row`, `audit_setting`, `touch_engagement_from_activity` | Nobody (triggers) | Not callable by anyone signed in |
+
+**F3. Pure helpers.** Fourteen functions only work something out from their arguments: `today_ist`, `fy_start_year`, `freshness_of`, `company_name_key` and the like. They read no table. Anyone signed in, even someone not on the list, can call them, and learns nothing. **Accepted**, low.
+
+**How the matrix guards this from now on.** `supabase/tests/rls_checks.sql`, section "Access matrix: every view and every function", does two things:
+- It calls every function and reads every view as management, team, a leaver, an outsider and a signed-out visitor, and checks the expected result for each (rows, nothing, refused or error).
+- It fails if any view or function in the database is missing from the matrix, so the next migration cannot add one without saying who may use it.
+
+A planted test (a management view without `security_invoker`, and an unlisted function) made the run fail, as it should.
+
+## V. Views over management tables
+
+**V1.** The four management tables are investor conversations, candidates, compliance items and EI payments. Finance snapshots are also partly management-only (statement of accounts), as are the audit log, import batches and module visits.
+
+All 37 views are `security_invoker`, so each reader's own row level security applies. These views read management-only rows, and the team reads nothing from each one (matrix-tested):
+
+`investor_list`, `candidate_list`, `compliance_list`, `ei_list`, `ei_summary`, `ei_monthly`, `dash_ei_plan`, `dash_compliance`, `dash_cash`, `dash_revenue_budget`, `dash_pipeline_by_stage`, `dash_overdue_tasks`, `dash_deals_needing_action`, `soa_lines`, `soa_totals`, `soa_bank`, `finance_mismatches`, `audit_list` (management rows), `import_list`, `usage_weekly`.
+
+Views that mix shared and management rows show the team only its share. This is checked row by row in sections 013 and 014 of `rls_checks.sql`:
+- `archived_records`
+- `audit_list`
+- `activity_list` (investor-linked activities)
+
+`fx_current` always returns one line. For anyone who may not read rates, that line is empty.
+
+## C. Cached data
+
+**C1. The offline store** (`localStorage`, key `ecube-offline-lists`) keeps lists the person opened, for reading offline for up to 24 hours. It is tied to one person and one app version. It is wiped when:
+- they sign out;
+- another person signs in on the same browser;
+- it is older than 24 hours;
+- **new in Prompt 19:** the database says they are no longer on the list, or their role changed (for example from management to team). The lists kept under the old access are removed from the device and from the screen at the next online check.
+
+Proved by the Prompt 19 browser checks: an investor list kept while management is gone after the move to team, and everything is gone after removal from the list.
+
+**Accepted:** a person taken off the list whose device stays offline can still read, for up to 24 hours, lists they had already opened. They saw that data while employed, and it is on their own device. Low.
+
+**C2. Other caches.**
+- The query cache is memory only and is cleared on sign-out.
+- The service worker precaches the app's own files only (`runtimeCaching: []`). `/api/` is never served from it.
+- On sign-out, every browser cache except the app files is deleted.
+- Database answers are not cached by the service worker.
+
+**C3. The sign-in token** sits in `localStorage`, as Supabase does by default. A script injected into the page could read it. Two things guard against that:
+- the content security policy (H1) blocks inline and outside scripts;
+- React escapes all text it shows.
+
+## E. Every export path
+
+| Path | Who | Guard | Logged |
+|---|---|---|---|
+| List export, CSV or Excel (`export_rows`) | Management | The database refuses anyone else (team, leaver, outsider, signed out); at most 20,000 rows | Yes, in Admin → History |
+| Export all (`backup_tables`, `backup_rows`) | Management | The database refuses anyone else; tables only; key order | Yes |
+| Weekly backup (GitHub artifact) | See B1 | — | GitHub run log |
+| Import template download | Anyone signed in | Holds column names only, no data | No need |
+| Monthly check (`monthly_check`) | Management | Refuses everyone else | No |
+| Restore scripts (`supabase/restore/`) | The admin, by hand | `empty_for_restore.sql` refuses unless told which target it is | — |
+
+**Spreadsheet formulas.** Any cell starting with `=`, `+`, `-`, `@`, a tab or a return is saved as text, with a leading apostrophe, in list exports and in Export all. So a value typed into the workspace cannot run as a formula when the file is opened (`exporting.ts`, `backup.ts`, unit-tested).
+
+**E3. Downloaded files** sit in the person's Downloads folder, outside the app's control. **Accepted:**
+- only management can export, and every export is logged;
+- the runbook asks that files go into the admin Drive folder and are deleted from laptops (check 0.7 in `docs/TEST_CHECKLIST.md`).
+
+## B. Backups
+
+**B1. The weekly backup is public and not locked.**
+- **The finding.** This repository is public, so any signed-in GitHub user can download the weekly backup. With real data, that would publish every investor, deal and finance figure, and the staff Gmail addresses.
+- **The decision.** The team chose this on 15 Dec 2026, twice, while the database holds sample data only.
+- **Status: Accepted** while sample-only. Two things hold it in place:
+  1. **A guard (new).** The workflow refuses to make a backup when the repository variable `REAL_DATA` is `true` and the repository is public. Turning on `REAL_DATA` is step 1 of the go-live gate below.
+  2. **A go-live gate.** Before the first real record is loaded, one of these must be done:
+     - make the repository private;
+     - lock the backup file with a password;
+     - switch the workflow off and use Export all into the admin Drive folder.
+
+  **This is a hard stop for go-live, not a later improvement.**
+
+**B2. Restoring into ecube-test** copies live data into the test project. **Accepted** (open issue 67): get approval, keep ecube-test management-only, and empty it afterwards.
+
+## H. Browser security headers
+
+**H1. Fixed: `public/_headers`.** Cloudflare Pages sends these headers with every page:
+
+| Header | What it does |
+|---|---|
+| `Content-Security-Policy` | The app's own scripts only, with no inline or text-built scripts. Connections go only to Supabase. The page cannot be shown inside another site. No plug-ins. Forms post only to the app. |
+| `X-Frame-Options: DENY` | Older browsers: never inside another site |
+| `X-Content-Type-Options: nosniff` | Files are read only as the type they say they are |
+| `Referrer-Policy: strict-origin-when-cross-origin` | Other sites never see page addresses (which can hold search words) |
+| `Permissions-Policy` | Microphone for the app itself only (voice input); no camera, location, payment or USB |
+| `Strict-Transport-Security` | Always HTTPS |
+
+**Checks:**
+- Every page, for both roles, opens under the policy with no violation, including:
+  - the Monday dashboard charts;
+  - search;
+  - all management modules;
+  - Admin;
+  - CSV and Excel downloads.
+- An injected inline script is blocked.
+- Under `wrangler pages dev`, the headers are served and the service worker still installs.
+- `npm run check:security` fails if a header goes missing or the policy is loosened for scripts.
+
+## D. Libraries
+
+**D1. Advisories.** `npm audit` reports 2 high and 6 moderate advisories. All of them come through exceljs and its zip, uuid and glob helpers.
+- The app only **writes** Excel files in the browser. It never opens an uploaded zip or Excel file (imports and uploads are CSV), and has no file system to write into.
+- The fix npm offers is a downgrade to exceljs 1.7.0, which would break the exports.
+
+**Accepted**, low. Run `npm audit` again at each release.
+
+## S. Sign-in and voice
+
+**S1. Sign-in.**
+- Google sign-in creates an account only for emails on the allowed list: the trigger from migration 005 refuses anyone else.
+- A person taken off the list keeps a valid session for up to an hour. Every policy refuses them at once, because the list is checked on each request (matrix: "left the company").
+
+**S2. Voice.** In Chrome the browser maker (Google) turns speech into text. The app says so next to the Speak button, and typing always works. **Accepted** in Prompt 15. Do not dictate sensitive figures.
+
+## P. Before go-live
+
+**P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.
+
+## Re-running this review
+
+At each release, or after any migration:
+
+```bash
+npm run test:db
+```
+
+```bash
+npm run test:speed
+```
+
+```bash
+npm run check:security
+```
+
+```bash
+npm audit --omit=dev
+```
+
+Add each new view or function to the access matrix in `supabase/tests/rls_checks.sql`; the run fails until you do. Add any new outside address the app calls to `connect-src` in `public/_headers`.

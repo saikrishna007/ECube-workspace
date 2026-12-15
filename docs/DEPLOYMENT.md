@@ -80,6 +80,7 @@ Each push to the production branch updates the live address. Each push to anothe
 1. `https://ecube-workspace.pages.dev/api/health` shows `"status":"ok"`. If it shows `not-configured`, the two variables are missing; if `problem`, see `docs/RUNBOOK.md`.
 2. `https://ecube-workspace.pages.dev/health` shows the app version, with Sign-in service and Database both "Answering".
 3. Opening `https://ecube-workspace.pages.dev/cb` directly, or refreshing it, opens the app, not a "not found" page.
+4. The page sends its security headers. In the browser's developer tools, open Network, click the page, then Response headers: `content-security-policy`, `x-frame-options: DENY` and `strict-transport-security` are there. They come from `public/_headers` (`docs/SECURITY_REVIEW.md`, item H1). If the app ever calls a new outside address, add it to `connect-src` there, or the browser will block the call.
 
 ## 5. The seven people on live
 
