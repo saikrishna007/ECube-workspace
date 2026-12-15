@@ -186,7 +186,7 @@ export const copy = {
     errors: {
       title: 'Enter the task.',
       tag: 'Keep the tag under 30 characters.',
-      notYours: 'You can only change your own tasks.',
+      notYours: 'You can only change your own tasks. Ask the owner to update it.',
     },
     readOnly: 'Read only',
   },
@@ -205,6 +205,40 @@ export const copy = {
     audienceManagement: 'Management only',
     audienceOwn: 'Only you',
     admin: 'Admin',
+    modules: {
+      cb: 'CB and advisory BD',
+      sem: 'SEM BD',
+      companies: 'Companies',
+      financials: 'Financials',
+      weekly: 'Weekly log',
+      meetings: 'Meetings',
+      accounts: 'Statement of accounts',
+      investors: 'Investor conversations',
+      compliance: 'Compliance',
+      candidates: 'Candidates',
+      ei: 'EI tracker',
+      tasks: 'Personal tasks',
+    },
+  },
+
+  /** Form checks shared by several screens. */
+  validation: {
+    tooLong: (max: number) => `Keep this under ${max} characters.`,
+    tooLongNamed: (what: string, max: number) => `Keep the ${what} under ${max} characters.`,
+    date: 'Choose a date.',
+    email: 'Enter an email like name@example.com.',
+    companyName: 'Enter the company name.',
+    contactName: 'Enter the contact’s name.',
+    owner: 'Choose an owner.',
+    futureContact: 'The last contact date cannot be in the future. Choose today or an earlier date.',
+  },
+
+  /** Errors when saving, shared by every screen. */
+  saveErrors: {
+    permission: 'You do not have permission to change this record. Ask a Workspace admin if you think you should.',
+    network: 'Could not reach the database. Check the internet connection and try again.',
+    duplicate: 'A record with the same name already exists. Search for it instead of adding a new one.',
+    generic: 'Something went wrong while saving. Try again. If it keeps happening, use Send feedback.',
   },
 
   ui: {
@@ -217,7 +251,7 @@ export const copy = {
     cancel: 'Cancel',
     required: '(required)',
     currency: 'Currency',
-    noRate: 'No USD to INR rate is set yet, so a rupee value cannot be shown.',
+    noRate: 'No USD to INR rate is set yet, so a rupee value cannot be shown. Management can set it in Admin, Settings.',
     offline: 'You are offline. You can read what is on screen, but changes cannot be saved until the connection is back.',
     filters: 'Filters',
     all: 'All',
@@ -322,7 +356,7 @@ export const copy = {
     emptyTitle: 'No contacts yet',
     emptyBody: 'Add the people we talk to at this company.',
     emptyArchivedTitle: 'No archived contacts',
-    loadError: 'Could not load contacts. Try again.',
+    loadError: 'Could not load contacts. Check the internet connection and try again.',
     reviewTitle: 'Review contacts',
     reviewDescription: (months: number) =>
       `Contacts not touched in ${months} months, or with no contact date. Check they are still right, then update the date or archive them.`,
@@ -428,6 +462,7 @@ export const copy = {
       link: 'Give each link a name and an address starting with https://',
       stageBack: 'Moving a stage backwards needs a one-line reason.',
       snoozeDate: 'Choose an end date between tomorrow and 90 days from today.',
+      stageUnusable: 'That stage cannot be used here. Reload the page and try again.',
       snoozeReason: 'Give a reason for the snooze.',
     },
     detail: {
@@ -442,7 +477,7 @@ export const copy = {
       trailCaption: 'Activities, newest first',
       trailEmpty: 'No activity yet',
       trailEmptyBody: 'Add the first call, meeting or note.',
-      trailError: 'Could not load the trail. Try again.',
+      trailError: 'Could not load the trail. Check the internet connection and try again.',
       archivedBanner: 'This engagement is archived. It is hidden from boards and lists until it is restored.',
       readOnly: (owner: string) => `Only ${owner} and management can change this engagement.`,
       rupees: (value: string) => `≈ ${value}`,
@@ -513,7 +548,7 @@ export const copy = {
     tabsLabel: 'Engagement sections',
     caption: 'Changes, newest first',
     empty: 'No changes recorded yet',
-    loadError: 'Could not load the change history. Try again.',
+    loadError: 'Could not load the change history. Check the internet connection and try again.',
     by: (name: string) => `by ${name}`,
     unknownPerson: 'someone no longer listed',
     system: 'the system',
@@ -613,8 +648,8 @@ export const copy = {
       errors: {
         name: 'Enter a name.',
         email: 'Enter a Gmail address like name@gmail.com.',
-        duplicate: 'This address is already on the list.',
-        lastManager: 'At least one person must stay in Management, so ECube is never locked out.',
+        duplicate: 'This address is already on the list. Find it below; if its access was removed, use Give access again.',
+        lastManager: 'At least one person must stay in Management, so ECube is never locked out. Make someone else Management first.',
         emailFixed: 'An email cannot be changed. Remove access for this row and add the new address.',
       },
     },
@@ -635,11 +670,11 @@ export const copy = {
         contact_review_months: { label: 'Review contacts after (months)', hint: 'A contact not reached for this long appears in Review contacts.' },
       } as Record<string, { label: string; hint: string }>,
       errors: {
-        whole: 'Enter a whole number from 1.',
+        whole: 'Enter a whole number from 1 to 365.',
         positive: 'Enter a number above 0, or leave empty.',
         notNegative: 'Enter 0 or more, or leave empty.',
-        ageingStale: 'Ageing must be fewer days than Stale.',
-        range: 'That number is outside the allowed range.',
+        ageingStale: 'Ageing must be fewer days than Stale. Lower Ageing, or raise Stale first.',
+        range: 'That number is outside the allowed range: days from 1 to 365, months from 1 to 60, a dollar rate below 1,000.',
       },
     },
     archived: {
@@ -674,11 +709,11 @@ export const copy = {
       errors: {
         same: 'Choose two different people.',
         changed: 'The number of records changed while you were confirming. Check the new number and try again.',
-        target: 'The new owner must be someone who can still sign in.',
-        nothing: 'There is nothing to move.',
+        target: 'The new owner must be someone who can still sign in. Choose another person.',
+        nothing: 'There is nothing to move. Choose a person who owns records.',
         typed: 'Type the number of records exactly.',
       },
-      loadError: 'Could not count the records. Try again.',
+      loadError: 'Could not count the records. Check the internet connection and try again.',
     },
     feedback: {
       caption: 'Feedback',
@@ -766,7 +801,7 @@ export const copy = {
       errors: {
         children: 'Undo the contacts and engagements loaded for these companies first.',
         changed: 'Records from this import changed while you were confirming. Check the numbers and try again.',
-        already: 'This import was already undone.',
+        already: 'This import was already undone. Restore single records from Archived records if needed.',
       },
     },
     issues: {

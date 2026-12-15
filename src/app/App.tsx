@@ -1,18 +1,26 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { MODULES, type ModuleId } from '../modules/registry';
-import { CompaniesModule } from '../modules/companies/CompaniesModule';
-import { EngagementsModule } from '../modules/engagements/EngagementsModule';
-import { MeetingsPage } from '../modules/activities/MeetingsPage';
-import { WeeklyLogPage } from '../modules/activities/WeeklyLogPage';
-import { TasksPage } from '../modules/tasks/TasksPage';
 import { TodayPage } from '../modules/today/TodayPage';
 import { ModulePlaceholder } from '../modules/ModulePlaceholder';
+import { Loading } from '../ui';
 import { HealthPage } from './HealthPage';
 import { RequireAuth, RequireManagement, RequireModule } from './RequireAuth';
-import { AdminPage } from '../modules/admin/AdminPage';
 import { SignInPage } from './SignInPage';
 import { copy } from '../copy/en';
+
+// Each module's code loads only when it is first opened, so the first page
+// (Today) loads quickly. Today, sign-in and the shell load at once.
+const CompaniesModule = lazy(() => import('../modules/companies/CompaniesModule').then((m) => ({ default: m.CompaniesModule })));
+const EngagementsModule = lazy(() => import('../modules/engagements/EngagementsModule').then((m) => ({ default: m.EngagementsModule })));
+const MeetingsPage = lazy(() => import('../modules/activities/MeetingsPage').then((m) => ({ default: m.MeetingsPage })));
+const WeeklyLogPage = lazy(() => import('../modules/activities/WeeklyLogPage').then((m) => ({ default: m.WeeklyLogPage })));
+const TasksPage = lazy(() => import('../modules/tasks/TasksPage').then((m) => ({ default: m.TasksPage })));
+const AdminPage = lazy(() => import('../modules/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
+
+function Lazy({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<Loading />}>{children}</Suspense>;
+}
 
 /** Modules that are built. The rest show a placeholder until their prompt is done. */
 const BUILT: Partial<Record<ModuleId, ReactNode>> = {
@@ -35,7 +43,9 @@ export function App() {
           path="/admin/*"
           element={
             <RequireManagement title={copy.nav.admin}>
-              <AdminPage />
+              <Lazy>
+                <AdminPage />
+              </Lazy>
             </RequireManagement>
           }
         />
@@ -45,7 +55,7 @@ export function App() {
             path={`${m.path}/*`}
             element={
               <RequireModule id={m.id}>
-                {BUILT[m.id] ?? <ModulePlaceholder title={m.title} />}
+                {BUILT[m.id] ? <Lazy>{BUILT[m.id]}</Lazy> : <ModulePlaceholder title={m.title} />}
               </RequireModule>
             }
           />

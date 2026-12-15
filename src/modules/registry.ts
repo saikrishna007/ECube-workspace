@@ -4,6 +4,8 @@
  * this list only drives navigation and route guards.
  */
 
+import { copy } from '../copy/en';
+
 export type Role = 'management' | 'team';
 
 /** all: every signed-in user. management: management only. own: everyone, own rows only. */
@@ -32,19 +34,19 @@ export interface ModuleDef {
 }
 
 export const MODULES: readonly ModuleDef[] = [
-  { id: 'cb', title: 'CB and advisory BD', path: '/cb', access: 'all', group: 'workspace' },
-  { id: 'sem', title: 'SEM BD', path: '/sem', access: 'all', group: 'workspace' },
-  { id: 'companies', title: 'Companies', path: '/companies', access: 'all', group: 'workspace' },
+  { id: 'cb', title: copy.nav.modules.cb, path: '/cb', access: 'all', group: 'workspace' },
+  { id: 'sem', title: copy.nav.modules.sem, path: '/sem', access: 'all', group: 'workspace' },
+  { id: 'companies', title: copy.nav.modules.companies, path: '/companies', access: 'all', group: 'workspace' },
   // Financials visibility to the team is still to be confirmed with the SPOC (PROGRESS.md, open issue 2).
-  { id: 'financials', title: 'Financials', path: '/financials', access: 'all', group: 'workspace' },
-  { id: 'weekly', title: 'Weekly log', path: '/weekly', access: 'management', group: 'management' },
-  { id: 'meetings', title: 'Meetings', path: '/meetings', access: 'management', group: 'management' },
-  { id: 'accounts', title: 'Statement of accounts', path: '/accounts', access: 'management', group: 'management' },
-  { id: 'investors', title: 'Investor conversations', path: '/investors', access: 'management', group: 'management' },
-  { id: 'compliance', title: 'Compliance', path: '/compliance', access: 'management', group: 'management' },
-  { id: 'candidates', title: 'Candidates', path: '/candidates', access: 'management', group: 'management' },
-  { id: 'ei', title: 'EI tracker', path: '/ei', access: 'management', group: 'management' },
-  { id: 'tasks', title: 'Personal tasks', path: '/tasks', access: 'own', group: 'personal' },
+  { id: 'financials', title: copy.nav.modules.financials, path: '/financials', access: 'all', group: 'workspace' },
+  { id: 'weekly', title: copy.nav.modules.weekly, path: '/weekly', access: 'management', group: 'management' },
+  { id: 'meetings', title: copy.nav.modules.meetings, path: '/meetings', access: 'management', group: 'management' },
+  { id: 'accounts', title: copy.nav.modules.accounts, path: '/accounts', access: 'management', group: 'management' },
+  { id: 'investors', title: copy.nav.modules.investors, path: '/investors', access: 'management', group: 'management' },
+  { id: 'compliance', title: copy.nav.modules.compliance, path: '/compliance', access: 'management', group: 'management' },
+  { id: 'candidates', title: copy.nav.modules.candidates, path: '/candidates', access: 'management', group: 'management' },
+  { id: 'ei', title: copy.nav.modules.ei, path: '/ei', access: 'management', group: 'management' },
+  { id: 'tasks', title: copy.nav.modules.tasks, path: '/tasks', access: 'own', group: 'personal' },
 ];
 
 export function getModule(id: ModuleId): ModuleDef {

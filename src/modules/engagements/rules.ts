@@ -18,12 +18,12 @@ const optionalText = (max: number) =>
   z
     .string()
     .transform((s) => s.trim())
-    .pipe(z.string().max(max, `Keep this under ${max} characters.`))
+    .pipe(z.string().max(max, copy.validation.tooLong(max)))
     .transform((s) => (s === '' ? null : s));
 
 const optionalDate = z
   .string()
-  .refine((s) => s === '' || /^\d{4}-\d{2}-\d{2}$/.test(s), 'Choose a date.')
+  .refine((s) => s === '' || /^\d{4}-\d{2}-\d{2}$/.test(s), copy.validation.date)
   .transform((s) => (s === '' ? null : s));
 
 /** Amount typed as text; empty means not known. */
@@ -60,7 +60,7 @@ export const engagementInput = z
     next_action: z
       .string()
       .transform((s) => s.trim())
-      .pipe(z.string().min(1, e.nextAction).max(300, 'Keep the next step under 300 characters.')),
+      .pipe(z.string().min(1, e.nextAction).max(300, copy.validation.tooLongNamed('next step', 300))),
     next_action_date: optionalDate,
     delivery_date: optionalDate,
     payment_status: z.string(),
@@ -101,13 +101,13 @@ export type EngagementInput = z.output<typeof engagementInput>;
 export const activityInput = z
   .object({
   type: z.enum(ACTIVITY_TYPES),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.'),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, copy.validation.date),
   start_time: optionalTime,
   end_time: optionalTime,
   title: z
     .string()
     .transform((s) => s.trim())
-    .pipe(z.string().min(1, copy.engagements.activity.titleRequired).max(200, 'Keep the title under 200 characters.')),
+    .pipe(z.string().min(1, copy.engagements.activity.titleRequired).max(200, copy.validation.tooLongNamed('title', 200))),
   note: optionalText(5000),
   people: z.array(z.string()).max(30),
 })
@@ -125,7 +125,7 @@ export function stageReasonError(reason: string, backward: boolean): string | nu
   const r = reason.trim();
   if (!backward) return null;
   if (r === '' || /[\r\n]/.test(r)) return e.stageBack;
-  if (r.length > 200) return 'Keep the reason under 200 characters.';
+  if (r.length > 200) return copy.validation.tooLongNamed('reason', 200);
   return null;
 }
 

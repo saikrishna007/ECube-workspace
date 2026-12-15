@@ -45,6 +45,8 @@ npm run test:db
 | 008_weekly_log_meetings_tasks.sql | not yet | not yet |
 | 009_admin_history_feedback.sql | not yet | not yet |
 | 010_import.sql | not yet | not yet |
+| 011_indexes.sql | not yet | not yet |
+| 012_faster_access_checks.sql | not yet | not yet |
 
 ## Sample data (test project only)
 
@@ -55,3 +57,13 @@ Files in `supabase/seed/` hold made-up records for trying the app. Run them in t
 | `006_sample_companies.sql` | 10 sample companies and 11 sample contacts, some not contacted for over six months. Safe to run twice. |
 | `007_sample_engagements.sql` | 12 sample engagements (9 CB, 3 SEM), each with a short trail; some fresh, some ageing, some stale, one snoozed. Needs `006_sample_companies.sql` first. Safe to run twice. |
 | `008_sample_log_and_tasks.sql` | 10 weekly log entries and meetings for this week and last (some planned meetings still need notes, one at 11 pm), and 10 personal tasks spread across whoever has signed in. Needs `007_sample_engagements.sql` first. Safe to run twice. |
+
+## Writing access rules (from migration 012)
+
+Write each rule's checks inside a `select`, for example `using ((select public.is_management()))` and `owner_id = (select auth.uid())`. The database then checks once per query instead of once per row, which keeps lists fast with thousands of rows. Give every link column an index; `supabase/tests/rls_checks.sql` fails if one is missing.
+
+## Checks you can run on your computer
+
+- `npm run test:db`: applies every migration to a local database and runs the access checks.
+- `npm run test:speed`: loads 3,000 sample rows per list and fails if any list query takes 2 seconds or more.
+- `npm run check:security`: looks for `.env` files, the service role key and anything that looks like a secret in the tracked files.

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { copy } from '../../copy/en';
 import { adminErrorMessage, isRestorable, parseSetting, typedCountMatches, userInput } from './rules';
 
 describe('people', () => {
@@ -26,7 +27,7 @@ describe('settings', () => {
     expect(parseSetting('contact_review_months', '61', current).ok).toBe(false);
   });
   it('keeps Ageing below Stale', () => {
-    expect(parseSetting('ageing_days', '14', current)).toEqual({ ok: false, error: 'Ageing must be fewer days than Stale.' });
+    expect(parseSetting('ageing_days', '14', current)).toEqual({ ok: false, error: copy.admin.settings.errors.ageingStale });
     expect(parseSetting('stale_days', '7', current).ok).toBe(false);
     expect(parseSetting('ageing_days', '10', current)).toEqual({ ok: true, value: 10 });
   });

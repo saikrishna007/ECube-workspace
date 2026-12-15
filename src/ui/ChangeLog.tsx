@@ -33,6 +33,7 @@ export function ChangeLog({
           {e.summary && <p className="ui-changelog__summary">{e.summary}</p>}
           {e.changes.length > 0 && (
             <table className="ui-changelog__table">
+              <caption className="ui-sr-only">{`${e.action}, ${e.when}`}</caption>
               <thead>
                 <tr>
                   <th scope="col">{headers.field}</th>

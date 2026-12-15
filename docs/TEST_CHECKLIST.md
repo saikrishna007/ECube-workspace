@@ -1,0 +1,132 @@
+# Release 1 test checklist
+
+Run on the **test project** with sample data only, once as a **management** user and once as a **team** user. Use two real Gmail accounts on the allowed list, signed in at the same time in two browsers (or one normal and one private window).
+
+**Run it as an actual team user.** Do not tick the Team column by reasoning from the management run.
+
+Tick each box when the result matches. If something does not match, write the step number, the role and what happened, and send it with **Send feedback** or to the build team.
+
+Before you start:
+- [ ] Migrations 001 to 011 are applied (see `docs/RUNNING_MIGRATIONS.md`).
+- [ ] The sample data files in `supabase/seed/` have been run.
+- [ ] Both users have signed in at least once.
+- [ ] `supabase/tests/rls_checks.sql`, run in the SQL editor, says PASS on every line. Its last lines check every table for read, add, change and delete by each role.
+
+The **Typed address** rows mean: type the address straight into the browser's address bar and press Enter, without using the menu.
+
+## 1. Sign-in and the shell
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 1.1 | Sign in with Google lands on Today. | [ ] | [ ] |
+| 1.2 | A Gmail address not on the list is refused with a plain message (try a third account). | [ ] | — |
+| 1.3 | The menu shows: My work (Today, Personal tasks), Workspace (CB, SEM, Companies, Financials). Management also sees the Management group and Admin. | [ ] | [ ] |
+| 1.4 | Team: no Management group and no Admin item in the menu. | — | [ ] |
+| 1.5 | Send feedback opens from every page, refuses an empty message, and sends a real one. | [ ] | [ ] |
+| 1.6 | Sign out returns to the sign-in page. Pressing Back does not show data. | [ ] | [ ] |
+| 1.7 | Typed address `/no-such-page` shows "Page not found" with a link home. | [ ] | [ ] |
+| 1.8 | Modules not built yet (for example Financials) show "This module is being built.", not an error. | [ ] | [ ] |
+
+## 2. Offline notice
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 2.1 | Turn off Wi-Fi (or in Chrome: DevTools, Network, Offline). A notice says you are offline and changes cannot be saved. | [ ] | [ ] |
+| 2.2 | Turn the connection back on: the notice goes away and the page works again without signing in. | [ ] | [ ] |
+
+## 3. Today
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 3.1 | Tiles show tasks due, stale engagements and meetings needing notes. | [ ] | [ ] |
+| 3.2 | Lists show only your own items. | [ ] | [ ] |
+| 3.3 | Management: "Whole team" shows everyone's items, with names and no buttons on other people's tasks. | [ ] | — |
+| 3.4 | Team: there is no "Whole team" switch. | — | [ ] |
+| 3.5 | With nothing due, each list shows a friendly empty message (try on a fresh user, or after finishing tasks). | [ ] | [ ] |
+
+## 4. Companies and contacts
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 4.1 | The list shows every company. Search and filters narrow it, and reloading keeps them. | [ ] | [ ] |
+| 4.2 | Add a company. The same name in capitals or with extra spaces is refused; a misspelling gives a warning listing the close name. | [ ] | [ ] |
+| 4.3 | Open a company you own: Edit, Archive and Add contact are shown. | [ ] | [ ] |
+| 4.4 | Open a company you do not own. Management can edit it; Team sees no Edit, Archive or Add contact. | [ ] | [ ] |
+| 4.5 | Archive a company you may edit: it leaves the list. Under "Show archived" it appears; Restore brings it back. | [ ] | [ ] |
+| 4.6 | Add, edit, archive and restore a contact. A bad email gets a plain message. | [ ] | [ ] |
+| 4.7 | Review contacts lists people not contacted for 6 months, "Not recorded" first. | [ ] | [ ] |
+| 4.8 | Typed address of a company page (copy one from the address bar, sign in as the other role, paste it): it opens with the right buttons for that role. | [ ] | [ ] |
+| 4.9 | With a filter that matches nothing, an empty message suggests clearing filters. | [ ] | [ ] |
+
+## 5. CB and advisory BD, and SEM BD
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 5.1 | CB opens as a board: stage columns by owner lanes. Switch lanes to Type, then to List. | [ ] | [ ] |
+| 5.2 | SEM opens as a list; Board shows stage columns with lanes by country or instrument. | [ ] | [ ] |
+| 5.3 | Freshness filter "Stale" shows only stale cards. Totals match the cards shown. | [ ] | [ ] |
+| 5.4 | Add an engagement. Team: the owner is you and cannot be changed. Management: any owner. | [ ] | [ ] |
+| 5.5 | On your own engagement: add an activity (it turns Fresh), change stage forward, and try back with no reason (refused). | [ ] | [ ] |
+| 5.6 | Snooze for 100 days is refused; 10 days with a reason works; End snooze works. | [ ] | [ ] |
+| 5.7 | On someone else's engagement: Management can change it; Team sees the trail but no Edit, Stage, Snooze or Add activity. | [ ] | [ ] |
+| 5.8 | Management logs an Investor activity on an engagement; the team user does not see it in that trail. | [ ] | [ ] |
+| 5.9 | Archive and restore an engagement you may edit ("Show archived"). | [ ] | [ ] |
+| 5.10 | Change history tab: Management sees who changed what, with before and after. Team has no such tab, even with `?tab=history` typed at the end of the address. | [ ] | [ ] |
+| 5.11 | Typed address `/sem` and `/cb?view=list` open directly. | [ ] | [ ] |
+
+## 6. Weekly log and Meetings (management only)
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 6.1 | Weekly log shows Monday to Friday, with today marked. Previous and Next week work, and reloading stays on that week. | [ ] | — |
+| 6.2 | Add an entry today at 11:00 pm linked to an engagement: it shows in today's column and in the engagement's trail. | [ ] | — |
+| 6.3 | Meetings: Upcoming, Need notes, Past. "Add to Google Calendar" shows the right date and time. Adding notes removes it from Need notes. | [ ] | — |
+| 6.4 | Typed address `/weekly` and `/meetings` as Team: sent back to Today with a plain message. | — | [ ] |
+
+## 7. Personal tasks
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 7.1 | Add a task, move it to In progress and Done, and filter by status, priority, due and tag. | [ ] | [ ] |
+| 7.2 | Archive a task, find it under Show archived, and restore it. | [ ] | [ ] |
+| 7.3 | Only your own tasks are listed. | [ ] | [ ] |
+| 7.4 | Management: "Everyone" shows all tasks, read only. | [ ] | — |
+| 7.5 | With no tasks (new user), a friendly empty message with an Add task button. | [ ] | [ ] |
+
+## 8. Admin (management only)
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8.1 | Typed address `/admin`, `/admin/users` and `/admin/import` as Team: sent back with a plain message. | — | [ ] |
+| 8.2 | People: add, edit name and role, remove access, give access again. Making the only manager Team is refused. | [ ] | — |
+| 8.3 | Remove the team user's access while they are signed in: their next action shows no data. Give access again. | [ ] | [ ] |
+| 8.4 | Settings: Ageing equal to or above Stale is refused. Change Stale; the boards follow. Put it back. | [ ] | — |
+| 8.5 | Import: the broken sample file is rejected row by row, the clean sample loads once, and a second load is flagged as duplicates. Undo works in reverse order. (See `docs/DATA_LOADING.md`.) | [ ] | — |
+| 8.6 | Archived records: filter by kind, see who archived each, Restore. | [ ] | — |
+| 8.7 | Reassign owner: the confirmation names the number of records, the button stays off until that number is typed, and Admin history shows the move. | [ ] | — |
+| 8.8 | Feedback: the team user's message shows with its page; Mark done. | [ ] | — |
+| 8.9 | Admin history lists people, settings, imports and reassignments. | [ ] | — |
+
+## 9. Keyboard and screen size
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 9.1 | Using only Tab, Shift+Tab, Enter and Escape: reach the menu, open a page, open Add company, fill it in, save. Focus is always visible. | [ ] | [ ] |
+| 9.2 | In a dialog, Tab stays inside it; Escape closes it and focus returns to the button that opened it. | [ ] | [ ] |
+| 9.3 | On a phone (or the browser at phone width): the menu opens from "Menu"; boards and tables scroll sideways, and nothing is cut off. | [ ] | [ ] |
+| 9.4 | Browser zoom at 200%: pages still read and work. | [ ] | [ ] |
+
+## 10. Speed
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 10.1 | Every list screen (CB, SEM, Companies, Review contacts, Weekly log, Meetings, Tasks, Admin lists) opens in under two seconds on office Wi-Fi. | [ ] | [ ] |
+
+To check speed with 3,000 rows, use a **separate test database**, never one with ECube's data. Run `supabase/tests/local/perf_seed.sql` there after the seed files, then repeat 10.1.
+
+## Sign-off
+
+| Role | Name | Date | All ticked? |
+|---|---|---|---|
+| Management | | | |
+| Team | | | |

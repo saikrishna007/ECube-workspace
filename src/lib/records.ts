@@ -1,4 +1,5 @@
 import { requireSupabase } from './supabase';
+import { copy } from '../copy/en';
 
 /**
  * Archive and restore: the only way records are removed. Nothing is hard
@@ -28,13 +29,13 @@ export function restoreRecord(table: string, id: string): Promise<void> {
 export function describeError(error: unknown): string {
   const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
   if (message === 'NOT_PERMITTED' || /row-level security|permission denied/i.test(message)) {
-    return 'You do not have permission to change this record. Ask a Workspace admin if you think you should.';
+    return copy.saveErrors.permission;
   }
   if (/failed to fetch|network/i.test(message)) {
-    return 'Could not reach the database. Check the internet connection and try again.';
+    return copy.saveErrors.network;
   }
   if (/duplicate key|unique/i.test(message)) {
-    return 'A record with the same name already exists. Search for it instead of adding a new one.';
+    return copy.saveErrors.duplicate;
   }
-  return 'Something went wrong while saving. Try again. If it keeps happening, use Send feedback.';
+  return copy.saveErrors.generic;
 }

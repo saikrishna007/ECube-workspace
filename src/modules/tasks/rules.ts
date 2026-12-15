@@ -17,12 +17,12 @@ export function nextStatus(status: Status): Status {
 }
 
 export const taskInput = z.object({
-  title: z.string().transform((s) => s.trim()).pipe(z.string().min(1, e.title).max(200, 'Keep the task under 200 characters.')),
+  title: z.string().transform((s) => s.trim()).pipe(z.string().min(1, e.title).max(200, copy.validation.tooLongNamed('task', 200))),
   priority: z.enum(PRIORITIES),
   status: z.enum(STATUSES),
   due_date: z
     .string()
-    .refine((s) => s === '' || /^\d{4}-\d{2}-\d{2}$/.test(s), 'Choose a date.')
+    .refine((s) => s === '' || /^\d{4}-\d{2}-\d{2}$/.test(s), copy.validation.date)
     .transform((s) => (s === '' ? null : s)),
   tag: z
     .string()

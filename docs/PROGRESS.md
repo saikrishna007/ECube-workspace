@@ -260,6 +260,22 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - The Prompt 7, Prompt 8, engagement and company browser checks still pass.
     - A page scan of the import screen at desktop and phone widths found no text under 12px and no banned colours.
 
+- **Prompt 10 (15 Dec 2026): Release 1 hardening.** No new features.
+  - **Test checklist:** `docs/TEST_CHECKLIST.md` covers every module for management and team: sign-in and typed addresses, archive and restore, empty states, the offline notice, keyboard use and screen sizes, and speed. It has a tick box per role and a sign-off table.
+  - **Access checks per table:** `supabase/tests/rls_checks.sql` now tries read, add, change and archive/delete on every table as management, team, a leaver, an outsider and a signed-out visitor, and checks the result is what the rules say. It also fails if a new table is missing from this grid, if the grid changed any data, or if a link column has no index. 532 checks pass. Deliberate breaks were caught: letting the team read the sign-in list, letting the team add a stage, and a new table left out of the grid.
+  - **Speed:**
+    - Migration 011 adds indexes on every link column, plus three for filtered lists (tasks by owner and due date, engagements by pipeline and stage, history by table and date).
+    - **A real problem was found and fixed.** Straight after a large load, before the database had gathered its statistics, the CB list ran the access check once per row, millions of times, and did not finish in 170 seconds. Migration 012 rewrites every access rule so the check runs once per query (same rules, faster form), and rebuilds the engagement list without a slow join. The same list now takes about 30 ms. `engagement_list` also gains `import_id`.
+    - `npm run test:speed` loads 3,000 sample companies, contacts, engagements and log entries and 600 tasks, times 14 list queries as management and as team, and fails at 2 seconds. All finish in under 40 ms. Without migration 012 it fails, so it guards against this problem coming back.
+    - In the browser with 3,000 rows, every list screen opened in under 0.6 seconds for both roles.
+    - Each module now loads only when first opened. The main script went from 572 kB to 491 kB (151 kB compressed), and the build size warning is gone.
+  - **Wording:** every error message now says what to do next. Messages that were written inside module code were moved to `src/copy/en.ts`.
+  - **Accessibility:** a browser scan of 18 screens (both roles) checked labels, button names, heading order, duplicate ids, table captions and that every Tab stop is visible. Two problems were found and fixed:
+    - the change history tables had no caption for screen readers;
+    - closing a pop-up form sent focus to the top of the page instead of back to the button that opened it. When the form had a field that takes focus on its own, the pop-up could not tell where it was opened from. A unit test now covers this.
+  - **Security review:** no `.env` file, service role key or other secret is in the files or the git history. Every table has row level security and policies, and the checks fail if one does not. `npm run check:security` now scans the tracked files for secrets and prints only file names; a planted fake key was caught.
+  - **Checks:** 532 database checks, 128 unit tests, the browser checks for Prompts 7, 8 and 9, engagements, companies and sign-in, 27 accessibility checks, 20 speed checks, and the offline notice. All pass.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -315,6 +331,9 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Import dates** must be written 2026-12-31 or 31 Dec 2026. Slash dates are refused, because India and the US read them differently.
 - **Import limits:** 2,000 rows and 2 MB per file.
 - **Scope:** AI features (Prompts 20 to 22) and the outside watcher (Prompt 24) go in the roadmap section of the final report, not into this build.
+- **Access rules are written in the faster form** (`(select public.is_management())` and so on), so the check runs once per query, not once per row. New tables must follow it; `docs/RUNNING_MIGRATIONS.md` says so.
+- **Every link column gets an index.** The database checks fail if one is missing.
+- **Modules load when first opened** (split by route). Today loads with the app.
 
 ## Open issues
 
@@ -342,7 +361,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     | Dates | Prompts |
     |---|---|
     | 14 to 20 Dec | 0 to 6 (done 14 Dec) |
-    | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 and 8 done 14 Dec, 9 done 15 Dec) |
+    | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 and 8 done 14 Dec, 9 and 10 done 15 Dec) |
     | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 |
     | 4 to 10 Jan | 14, 17, 18, 19, 23, 25 |
 
@@ -369,7 +388,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 ### Team notes from Prompt 7
 
-25. **App size:** the app's script is now just over 500 kB (154 kB compressed), and the build warns about it. It still loads quickly, but each module should load only when opened (split by route) before Release 2 adds charts.
+25. **Closed in Prompt 10.** ~~App size~~: modules now load when opened.
+   Earlier note: the app's script is now just over 500 kB (154 kB compressed), and the build warns about it. It still loads quickly, but each module should load only when opened (split by route) before Release 2 adds charts.
 
 ### Questions from Prompt 8 (for the SPOC; the build works either way)
 
@@ -378,13 +398,30 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 ### Team notes from Prompt 8
 
-28. **App size grew** to 572 kB (170 kB compressed) after Prompt 9. Splitting by route (item 25) should be done before charts are added.
+28. **Closed in Prompt 10** (see item 25). Earlier note: to 572 kB (170 kB compressed) after Prompt 9. Splitting by route (item 25) should be done before charts are added.
 
 ### Questions from Prompt 9 (for the SPOC; the build works either way)
 
 29. **Trail history:** the import loads each engagement's current state, but not its past conversation notes. Should the trackers' older notes be loaded as trail entries (a later step), or is the current state enough?
 30. **Owners must sign in first:** each owner named in a file must have signed in once before the import. Please ask all seven users to sign in before the first real load.
 31. **Item 7 still open:** which files may be loaded, when, and who signs off each one. `docs/DATA_LOADING.md` assumes the SPOC signs off in writing.
+
+### Notes from Prompt 10
+
+32. **Run the hand checklist as a real team user.** The automated checks use sample accounts on a local copy of the database. `docs/TEST_CHECKLIST.md` must still be ticked on the test project by one manager and one real team member, signed in with their own Gmail, before the pilot.
+33. **After a large import, refresh the database statistics.** Migration 012 removes the worst slowdown, but after loading thousands of rows it is still good practice to run `analyze;` once in the SQL editor. `docs/DATA_LOADING.md` says so.
+34. **Not checked here:** screen-reader use with real readers (NVDA, VoiceOver) and real phones. The scan covers labels, names and focus, not how a reader announces each screen. Worth a short session with one person during the pilot.
+35. **Ending sessions** after removing someone's access is still a manual step in the Supabase dashboard (unchanged from Prompt 8).
+
+## Check by hand (Prompt 10)
+
+On the test project, after applying migrations 011 and 012.
+1. Work through `docs/TEST_CHECKLIST.md` twice: once signed in as management and once as a real team member, with their own Gmail. Tick each line and sign the table at the end.
+2. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line should say PASS, including the new "matrix" lines.
+3. Open the CB board, Companies and Tasks. Each should open in about a second or less.
+4. Open Add task, press Escape: focus returns to the Add task button. Do the same for Add entry and Add meeting.
+5. Turn off Wi-Fi with the app open: the offline bar appears. Turn it back on: the bar goes away.
+6. On your computer, run `npm run check:security`: it should pass.
 
 ## Check by hand (Prompt 9)
 

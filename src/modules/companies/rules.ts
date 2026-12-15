@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { copy } from '../../copy/en';
 import { todayKey, toDateKey } from '../../lib/format';
 
 /**
@@ -20,17 +21,17 @@ const optionalText = (max: number) =>
   z
     .string()
     .transform((s) => s.trim())
-    .pipe(z.string().max(max, `Keep this under ${max} characters.`))
+    .pipe(z.string().max(max, copy.validation.tooLong(max)))
     .transform((s) => (s === '' ? null : s));
 
 export const companyInput = z.object({
   name: z
     .string()
     .transform(tidyName)
-    .pipe(z.string().min(1, 'Enter the company name.').max(200, 'Keep the name under 200 characters.')),
+    .pipe(z.string().min(1, copy.validation.companyName).max(200, copy.validation.tooLongNamed('name', 200))),
   sector: optionalText(100),
   notes: optionalText(5000),
-  owner_id: z.guid('Choose an owner.').nullable(),
+  owner_id: z.guid(copy.validation.owner).nullable(),
 });
 export type CompanyInput = z.infer<typeof companyInput>;
 
@@ -38,12 +39,12 @@ export const contactInput = z.object({
   name: z
     .string()
     .transform(tidyName)
-    .pipe(z.string().min(1, 'Enter the contact’s name.').max(200, 'Keep the name under 200 characters.')),
+    .pipe(z.string().min(1, copy.validation.contactName).max(200, copy.validation.tooLongNamed('name', 200))),
   role: optionalText(200),
   email: z
     .string()
     .transform((s) => s.trim().toLowerCase())
-    .pipe(z.union([z.literal(''), z.string().regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, 'Enter an email like name@example.com.')]))
+    .pipe(z.union([z.literal(''), z.string().regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/, copy.validation.email)]))
     .transform((s) => (s === '' ? null : s)),
   phone: z
     .string()
@@ -53,7 +54,7 @@ export const contactInput = z.object({
   /** A date key (YYYY-MM-DD) or empty. */
   last_contacted: z
     .string()
-    .refine((s) => s === '' || s <= todayKey(), 'The last contact date cannot be in the future.'),
+    .refine((s) => s === '' || s <= todayKey(), copy.validation.futureContact),
 });
 export type ContactInput = z.infer<typeof contactInput>;
 

@@ -292,3 +292,11 @@ Codes the database check reports:
 | `company_similar` | no | A close company name is already there. |
 
 When an engagement row has `last_activity_date`, `last_touched_at` is set to the end of that day, India time.
+
+## Indexes (migration 011)
+
+Every link column (`created_by` on each table, and the others already present) has an index. Three more serve filtered lists: `tasks (owner_id, due_date)` and `engagements (track, stage_id)` for live records, and `audit_log (table_name, changed_at desc)`.
+
+## Access rules and engagement_list (migration 012)
+
+The access rules are unchanged in meaning; they are rewritten so each check runs once per query. `engagement_list` works out freshness directly instead of joining `engagement_freshness`, keeps the same columns in the same order, and adds `import_id` at the end.

@@ -1013,6 +1013,196 @@ select pg_temp.act_as_anon();
 select pg_temp.check('anonymous: cannot import', pg_temp.refused($q$select public.import_rows('companies', 'x.csv', '[{"row": 2, "name": "Anon Import Sample"}]'::jsonb)$q$));
 reset role;
 
+-- ================= Access matrix: every table, every role, every operation =================
+-- Each statement runs and is then rolled back, so the matrix changes nothing.
+-- Results: rows (worked on at least one row), none (no error, no rows),
+-- refused (a permission, policy or rule error), blocked (none, refused or any
+-- other error: nothing happened). A final check fails if a table, role or
+-- operation is missing, so a new table cannot skip the matrix.
+
+create temp table matrix_seen (tbl text, who text, op text);
+grant all on matrix_seen to public;
+insert into public.tasks (owner_id, title) values ('00000000-0000-0000-0000-00000000000a', 'Matrix sample task for management');
+
+create function pg_temp.try(op text, q text) returns text language plpgsql as $$
+declare n bigint;
+begin
+  begin
+    if op = 'select' then
+      execute format('select count(*) from (%s) s', q) into n;
+    else
+      execute q;
+      get diagnostics n = row_count;
+    end if;
+    raise exception using errcode = 'P0099', message = n::text;  -- undo whatever happened
+  exception
+    when sqlstate 'P0099' then return case when sqlerrm::bigint > 0 then 'rows' else 'none' end;
+    when insufficient_privilege or check_violation or raise_exception then return 'refused';
+    when others then return 'error';
+  end;
+end $$;
+
+create function pg_temp.m(tbl text, who text, op text, q text, expect text) returns void language plpgsql as $$
+declare got text := pg_temp.try(op, q);
+begin
+  insert into matrix_seen values (tbl, who, op);
+  perform pg_temp.check(format('matrix: %s, %s %s: %s', who, op, tbl, expect),
+    case when expect = 'blocked' then got in ('none', 'refused', 'error') else got = expect end);
+end $$;
+
+-- One statement per table and operation, used for every role.
+create temp table matrix_sql (tbl text, op text, q text);
+grant select on matrix_sql to public;
+insert into matrix_sql values
+  ('activities', 'select', $q$select * from public.activities$q$),
+  ('activities', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('E1', 'note', current_date, 'Matrix sample')$q$),
+  ('activities', 'update', $q$update public.activities set note = 'Matrix' where engagement_id = 'E1'$q$),
+  ('activities', 'delete', $q$delete from public.activities$q$),
+  ('allowed_users', 'select', $q$select * from public.allowed_users$q$),
+  ('allowed_users', 'insert', $q$insert into public.allowed_users (email, name, role) values ('matrix.sample@gmail.com', 'Matrix Sample', 'team')$q$),
+  ('allowed_users', 'update', $q$update public.allowed_users set name = name where email = 'team2.sample@gmail.com'$q$),
+  ('allowed_users', 'delete', $q$delete from public.allowed_users$q$),
+  ('audit_log', 'select', $q$select * from public.audit_log$q$),
+  ('audit_log', 'insert', $q$insert into public.audit_log (table_name, record_id, action) values ('companies', gen_random_uuid(), 'insert')$q$),
+  ('audit_log', 'update', $q$update public.audit_log set action = action$q$),
+  ('audit_log', 'delete', $q$delete from public.audit_log$q$),
+  ('companies', 'select', $q$select * from public.companies$q$),
+  ('companies', 'insert', $q$insert into public.companies (name) values ('Matrix Sample Co')$q$),
+  ('companies', 'update', $q$update public.companies set notes = 'Matrix' where id = 'C1'$q$),
+  ('companies', 'delete', $q$delete from public.companies$q$),
+  ('contacts', 'select', $q$select * from public.contacts$q$),
+  ('contacts', 'insert', $q$insert into public.contacts (company_id, name) values ('C1', 'Matrix Contact Sample')$q$),
+  ('contacts', 'update', $q$update public.contacts set role = 'Matrix' where company_id = 'C1'$q$),
+  ('contacts', 'delete', $q$delete from public.contacts$q$),
+  ('engagements', 'select', $q$select * from public.engagements$q$),
+  ('engagements', 'insert', $q$insert into public.engagements (company_id, track, stage_id, owner_id, next_action)
+     values ('C1', 'cb', (select id from public.stages where track = 'cb' and position = 1), '00000000-0000-0000-0000-00000000000b', 'Matrix step')$q$),
+  ('engagements', 'update', $q$update public.engagements set summary = 'Matrix' where id = 'E1'$q$),
+  ('engagements', 'delete', $q$delete from public.engagements$q$),
+  ('feedback', 'select', $q$select * from public.feedback$q$),
+  ('feedback', 'insert', $q$insert into public.feedback (page, message) values ('/matrix', 'Matrix sample')$q$),
+  ('feedback', 'update', $q$update public.feedback set status = 'done'$q$),
+  ('feedback', 'delete', $q$delete from public.feedback$q$),
+  ('import_batches', 'select', $q$select * from public.import_batches$q$),
+  ('import_batches', 'insert', $q$insert into public.import_batches (kind, file_name, row_count) values ('companies', 'matrix.csv', 1)$q$),
+  ('import_batches', 'update', $q$update public.import_batches set updated_at = now()$q$),
+  ('import_batches', 'delete', $q$delete from public.import_batches$q$),
+  ('profiles', 'select', $q$select * from public.profiles$q$),
+  ('profiles', 'insert', $q$insert into public.profiles (id, email, name) values (gen_random_uuid(), 'matrix.sample@gmail.com', 'Matrix')$q$),
+  ('profiles', 'update', $q$update public.profiles set name = name where id = auth.uid()$q$),
+  ('profiles', 'delete', $q$delete from public.profiles$q$),
+  ('settings', 'select', $q$select * from public.settings$q$),
+  ('settings', 'insert', $q$insert into public.settings (key, value, description) values ('matrix_key', '1', 'Matrix')$q$),
+  ('settings', 'update', $q$update public.settings set description = description where key = 'stale_days'$q$),
+  ('settings', 'delete', $q$delete from public.settings$q$),
+  ('stages', 'select', $q$select * from public.stages$q$),
+  ('stages', 'insert', $q$insert into public.stages (track, name, position) values ('cb', 'Matrix stage', 99)$q$),
+  ('stages', 'update', $q$update public.stages set active = active where track = 'cb' and position = 1$q$),
+  ('stages', 'delete', $q$delete from public.stages$q$),
+  ('tasks', 'select', $q$select * from public.tasks$q$),
+  ('tasks', 'insert', $q$insert into public.tasks (title) values ('Matrix task')$q$),
+  ('tasks', 'update', $q$update public.tasks set tag = 'matrix' where owner_id = auth.uid()$q$),
+  ('tasks', 'delete', $q$delete from public.tasks$q$);
+update matrix_sql set q = replace(replace(q, '''E1''', '''00000000-0000-0000-0000-0000000e0001'''), '''C1''', '''00000000-0000-0000-0000-0000000c0001''');
+
+-- Runs one role's row of the matrix. expects: 'table:op=result,...'.
+create function pg_temp.run_matrix(who text, expects text) returns void language plpgsql as $$
+declare r record; e text;
+begin
+  for r in select * from matrix_sql order by tbl, op loop
+    e := substring(expects from (r.tbl || ':' || r.op || '=([a-z]+)'));
+    if e is null then raise exception 'matrix: no expectation for % % %', who, r.op, r.tbl; end if;
+    perform pg_temp.m(r.tbl, who, r.op, r.q, e);
+  end loop;
+end $$;
+
+-- Management (a)
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.run_matrix('management',
+  'activities:select=rows activities:insert=rows activities:update=rows activities:delete=none '
+  'allowed_users:select=rows allowed_users:insert=rows allowed_users:update=rows allowed_users:delete=none '
+  'audit_log:select=rows audit_log:insert=refused audit_log:update=none audit_log:delete=none '
+  'companies:select=rows companies:insert=rows companies:update=rows companies:delete=none '
+  'contacts:select=rows contacts:insert=rows contacts:update=rows contacts:delete=none '
+  'engagements:select=rows engagements:insert=rows engagements:update=rows engagements:delete=none '
+  'feedback:select=rows feedback:insert=rows feedback:update=rows feedback:delete=none '
+  'import_batches:select=rows import_batches:insert=rows import_batches:update=rows import_batches:delete=none '
+  'profiles:select=rows profiles:insert=refused profiles:update=rows profiles:delete=none '
+  'settings:select=rows settings:insert=rows settings:update=rows settings:delete=none '
+  'stages:select=rows stages:insert=rows stages:update=rows stages:delete=none '
+  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=none');
+-- Management can read everyone's tasks but not change them.
+select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
+reset role;
+
+-- Team (b): owns company C1 and engagement E1, not E2.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.run_matrix('team',
+  'activities:select=rows activities:insert=rows activities:update=rows activities:delete=none '
+  'allowed_users:select=none allowed_users:insert=refused allowed_users:update=none allowed_users:delete=none '
+  'audit_log:select=none audit_log:insert=refused audit_log:update=none audit_log:delete=none '
+  'companies:select=rows companies:insert=rows companies:update=rows companies:delete=none '
+  'contacts:select=rows contacts:insert=rows contacts:update=rows contacts:delete=none '
+  'engagements:select=rows engagements:insert=rows engagements:update=rows engagements:delete=none '
+  'feedback:select=rows feedback:insert=rows feedback:update=none feedback:delete=none '
+  'import_batches:select=none import_batches:insert=refused import_batches:update=none import_batches:delete=none '
+  'profiles:select=rows profiles:insert=refused profiles:update=rows profiles:delete=none '
+  'settings:select=rows settings:insert=refused settings:update=none settings:delete=none '
+  'stages:select=rows stages:insert=refused stages:update=none stages:delete=none '
+  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=none');
+-- What the team cannot touch: other people's records.
+select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
+select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');
+select pg_temp.m('companies', 'team', 'update', $q$update public.companies set notes = 'x' where owner_id is distinct from auth.uid()$q$, 'none');
+select pg_temp.m('contacts', 'team', 'update', $q$update public.contacts set role = 'x' where company_id in (select id from public.companies where owner_id is distinct from auth.uid())$q$, 'none');
+select pg_temp.m('engagements', 'team', 'update', $q$update public.engagements set summary = 'x' where owner_id is distinct from auth.uid()$q$, 'none');
+select pg_temp.m('engagements', 'team', 'insert', $q$insert into public.engagements (company_id, track, stage_id, owner_id, next_action)
+  values ('00000000-0000-0000-0000-0000000c0001', 'cb', (select id from public.stages where track = 'cb' and position = 1), '00000000-0000-0000-0000-00000000000c', 'x')$q$, 'refused');
+select pg_temp.m('feedback', 'team', 'select', $q$select * from public.feedback where created_by <> auth.uid()$q$, 'none');
+select pg_temp.m('profiles', 'team', 'update', $q$update public.profiles set name = 'x' where id <> auth.uid()$q$, 'none');
+select pg_temp.m('tasks', 'team', 'select', $q$select * from public.tasks where owner_id <> auth.uid()$q$, 'none');
+select pg_temp.m('tasks', 'team', 'update', $q$update public.tasks set tag = 'x' where owner_id <> auth.uid()$q$, 'none');
+reset role;
+
+-- People with no access: nothing happens, whatever they try.
+create function pg_temp.blocked_matrix(who text) returns void language plpgsql as $$
+declare r record;
+begin
+  for r in select * from matrix_sql order by tbl, op loop
+    perform pg_temp.m(r.tbl, who, r.op, r.q, 'blocked');
+  end loop;
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.blocked_matrix('left the company');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.blocked_matrix('outsider');
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.blocked_matrix('signed out');
+reset role;
+
+select pg_temp.check('matrix: every table is checked for read, insert, update and delete by every role',
+  not exists (
+    select 1
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out')) w(who)
+    cross join (values ('select'), ('insert'), ('update'), ('delete')) o(op)
+    where n.nspname = 'public' and c.relkind = 'r'
+      and not exists (select 1 from matrix_seen m where m.tbl = c.relname and m.who = w.who and m.op = o.op)));
+select pg_temp.check('matrix: changed nothing',
+  not exists (select 1 from public.companies where name = 'Matrix Sample Co')
+  and not exists (select 1 from public.tasks where tag = 'matrix'));
+
+-- Every foreign key has an index, so joins and access rules stay fast as tables grow.
+select pg_temp.check('every foreign key column has an index',
+  not exists (
+    select 1 from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where c.contype = 'f' and n.nspname = 'public'
+      and not exists (select 1 from pg_index i where i.indrelid = c.conrelid and i.indkey[0] = c.conkey[1])));
+
 -- ================= Every table has row level security =================
 
 select pg_temp.check('every public table has row level security on',

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { copy } from '../../copy/en';
 import { z } from 'zod';
 import { requireSupabase } from '../../lib/supabase';
 import { archiveRecord, restoreRecord } from '../../lib/records';
@@ -281,8 +282,8 @@ export function useArchiveEngagement() {
 /** Plain words for the database's rule errors. Falls back to the shared messages. */
 export function engagementErrorMessage(error: unknown, fallback: (e: unknown) => string): string {
   const message = error && typeof error === 'object' && 'message' in error ? String((error as { message: unknown }).message) : '';
-  if (message.includes('ECUBE_STAGE_BACK_NEEDS_REASON') || message.includes('ECUBE_REASON_ONE_LINE')) return 'Moving a stage backwards needs a one-line reason.';
-  if (message.includes('ECUBE_SNOOZE_DATE')) return 'Choose a snooze end date between tomorrow and 90 days from today.';
-  if (message.includes('ECUBE_STAGE')) return 'That stage cannot be used here. Reload the page and try again.';
+  if (message.includes('ECUBE_STAGE_BACK_NEEDS_REASON') || message.includes('ECUBE_REASON_ONE_LINE')) return copy.engagements.errors.stageBack;
+  if (message.includes('ECUBE_SNOOZE_DATE')) return copy.engagements.errors.snoozeDate;
+  if (message.includes('ECUBE_STAGE')) return copy.engagements.errors.stageUnusable;
   return fallback(error);
 }

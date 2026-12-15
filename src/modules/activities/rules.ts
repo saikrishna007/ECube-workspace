@@ -28,7 +28,7 @@ const trimmedOptional = (max: number) =>
   z
     .string()
     .transform((s) => s.trim())
-    .pipe(z.string().max(max, `Keep this under ${max} characters.`))
+    .pipe(z.string().max(max, copy.validation.tooLong(max)))
     .transform((s) => (s === '' ? null : s));
 
 /** Checks the start and end of a meeting. Times are dropped for other types. */
@@ -54,10 +54,10 @@ export function splitNames(text: string): string[] {
 export const logEntryInput = z
   .object({
     type: z.enum(LOG_TYPES),
-    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Choose a date.'),
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, copy.validation.date),
     start_time: optionalTime,
     end_time: optionalTime,
-    title: z.string().transform((s) => s.trim()).pipe(z.string().min(1, e.title).max(200, 'Keep the title under 200 characters.')),
+    title: z.string().transform((s) => s.trim()).pipe(z.string().min(1, e.title).max(200, copy.validation.tooLongNamed('title', 200))),
     note: trimmedOptional(5000),
     people: z.array(z.string()).max(20),
     others: z.string(),
@@ -83,7 +83,7 @@ export type LogEntryInput = z.output<typeof logEntryInput>;
 export const afterNoteInput = z
   .string()
   .transform((s) => s.trim())
-  .pipe(z.string().min(1, copy.meetings.notes.required).max(5000, 'Keep this under 5000 characters.'));
+  .pipe(z.string().min(1, copy.meetings.notes.required).max(5000, copy.validation.tooLong(5000)));
 
 // ---------- Weeks ----------
 

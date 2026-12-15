@@ -12,7 +12,7 @@ export const ROLES = ['team', 'management'] as const;
 export type Role = (typeof ROLES)[number];
 
 export const userInput = z.object({
-  name: z.string().transform((s) => s.trim().replace(/\s+/g, ' ')).pipe(z.string().min(1, u.name).max(100, 'Keep the name under 100 characters.')),
+  name: z.string().transform((s) => s.trim().replace(/\s+/g, ' ')).pipe(z.string().min(1, u.name).max(100, copy.validation.tooLongNamed('name', 100))),
   email: z
     .string()
     .transform((s) => s.trim().toLowerCase())

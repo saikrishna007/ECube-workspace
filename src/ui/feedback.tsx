@@ -141,14 +141,30 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  // Keep the latest onCancel without re-running the focus effect on every render:
+  // re-running it would lose the element to return focus to and pull focus to the first field.
+  const cancelRef = useRef(onCancel);
+  useEffect(() => {
+    cancelRef.current = onCancel;
+  }, [onCancel]);
+
+  // Note where focus was when the dialog opened. This must happen while rendering,
+  // because a field with autoFocus takes focus before any effect runs.
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== 'undefined') {
+    opener.current = document.activeElement as HTMLElement | null;
+  }
+  wasOpen.current = open;
 
   useEffect(() => {
     if (!open) return;
-    const previous = document.activeElement as HTMLElement | null;
-    const first = panel.current?.querySelector<HTMLElement>('input, select, textarea, button');
-    first?.focus();
+    const previous = opener.current;
+    if (!panel.current?.contains(document.activeElement)) {
+      panel.current?.querySelector<HTMLElement>('input, select, textarea, button')?.focus();
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCancel();
+      if (e.key === 'Escape') cancelRef.current();
       if (e.key === 'Tab' && panel.current) {
         const focusable = Array.from(
           panel.current.querySelectorAll<HTMLElement>('input, select, textarea, button:not([disabled])'),
@@ -170,7 +186,7 @@ export function ConfirmDialog({
       document.removeEventListener('keydown', onKey);
       previous?.focus();
     };
-  }, [open, onCancel]);
+  }, [open]);
 
   if (!open) return null;
   return (

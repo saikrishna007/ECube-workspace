@@ -51,6 +51,7 @@ Rules that apply to every engagement file:
 5. **Fix and repeat.** Fix the rows marked Must fix in the spreadsheet, save as CSV again, and choose the file again.
 6. **Load.** When no problems remain, press Load and confirm. Every row goes in together, or none does. Each record's history shows it was added by you, and the load is listed under Past imports.
 7. **Check.** Open the boards and lists and spot-check a few records against the tracker.
+8. **After a large load (several hundred rows or more),** open the project's SQL editor and run `analyze;` once. It refreshes the database's statistics so lists stay fast. It reads data only and changes nothing.
 
 Loading the same file twice is safe: the second time, every row is reported as already in the workspace, and nothing loads.
 
