@@ -141,5 +141,14 @@ describe('next-step filter', () => {
     const f = { q: '', owner: '', type: '', instrument: '', country: '', stage: '', freshness: '', next: 'overdue', today: '2026-12-15' };
     expect(filterEngagements(rows, f).map((r) => r.company_name)).toEqual(['Late']);
     expect(filterEngagements(rows, { ...f, next: '' })).toHaveLength(3);
+    // 15 Dec 2026 is a Tuesday: this week runs 14 to 20 Dec.
+    const week = [
+      { ...base, company_name: 'Mon', next_action_date: '2026-12-14', stage_is_terminal: false },
+      { ...base, company_name: 'Sun', next_action_date: '2026-12-20', stage_is_terminal: false },
+      { ...base, company_name: 'NextMon', next_action_date: '2026-12-21', stage_is_terminal: false },
+      { ...base, company_name: 'Today', next_action_date: '2026-12-15', stage_is_terminal: false },
+    ];
+    expect(filterEngagements(week, { ...f, next: 'week' }).map((r) => r.company_name)).toEqual(['Mon', 'Sun', 'Today']);
+    expect(filterEngagements(week, { ...f, next: 'today' }).map((r) => r.company_name)).toEqual(['Today']);
   });
 });

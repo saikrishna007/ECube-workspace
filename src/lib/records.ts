@@ -28,7 +28,7 @@ export function restoreRecord(table: string, id: string): Promise<void> {
 /** Turns a Supabase or network error into a plain message. */
 export function describeError(error: unknown): string {
   const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
-  if (message === 'NOT_PERMITTED' || /row-level security|permission denied/i.test(message)) {
+  if (message === 'NOT_PERMITTED' || /row-level security|permission denied|MANAGEMENT_ONLY/i.test(message)) {
     return copy.saveErrors.permission;
   }
   if (/failed to fetch|network/i.test(message)) {

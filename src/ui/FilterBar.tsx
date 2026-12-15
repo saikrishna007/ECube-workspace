@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { copy } from '../copy/en';
 import type { Option } from './forms';
@@ -60,21 +60,70 @@ export function useFilters(defs: FilterDef[]) {
     );
   }, [defs, setParams]);
 
+  /** The filters in use as an address string, e.g. "owner=…&freshness=stale" (for saved views). */
+  const query = useMemo(() => {
+    const out = new URLSearchParams();
+    for (const def of defs) for (const k of addressKeys(def)) if (values[k]) out.set(k, values[k]);
+    return out.toString();
+  }, [defs, values]);
+
+  /** Replaces the filters in use with a saved set; other address keys (view, lanes) stay. */
+  const apply = useCallback(
+    (saved: string) => {
+      const incoming = new URLSearchParams(saved);
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          for (const def of defs) for (const k of addressKeys(def)) next.delete(k);
+          incoming.forEach((v, k) => {
+            if (defs.some((d) => addressKeys(d).includes(k)) || k === 'view' || k === 'lanes' || k === 'whose') next.set(k, v);
+          });
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [defs, setParams],
+  );
+
   const activeCount = Object.values(values).filter(Boolean).length;
-  return { values, set, clear, activeCount };
+  return { values, set, clear, activeCount, query, apply };
+}
+
+/** The filters in use, in words, one chip each, e.g. "Owner: Harsh". */
+export function activeChips(defs: FilterDef[], values: FilterValues): { keys: string[]; label: string }[] {
+  const chips: { keys: string[]; label: string }[] = [];
+  for (const def of defs) {
+    if (def.type === 'select' && values[def.key]) {
+      const option = def.options.find((o) => o.value === values[def.key]);
+      chips.push({ keys: [def.key], label: `${def.label}: ${option?.label ?? values[def.key]}` });
+    } else if (def.type === 'search' && values[def.key]) {
+      chips.push({ keys: [def.key], label: `${def.label}: “${values[def.key]}”` });
+    } else if (def.type === 'date-range') {
+      const from = values[`${def.key}_from`];
+      const to = values[`${def.key}_to`];
+      if (from || to) chips.push({ keys: [`${def.key}_from`, `${def.key}_to`], label: `${def.label}: ${from || '…'} – ${to || '…'}` });
+    }
+  }
+  return chips;
 }
 
 export function FilterBar({
   defs,
   filters,
   label = copy.ui.filters,
+  tools,
 }: {
   defs: FilterDef[];
   filters: ReturnType<typeof useFilters>;
   label?: string;
+  /** Saved views and export, shown at the end of the bar. */
+  tools?: ReactNode;
 }) {
   const { values, set, clear, activeCount } = filters;
+  const chips = activeChips(defs, values);
   return (
+    <div className="ui-filters-wrap">
     <div className="ui-filters" role="search" aria-label={label}>
       {defs.map((def) => {
         if (def.type === 'select') {
@@ -140,6 +189,25 @@ export function FilterBar({
           {copy.ui.clearFilters(activeCount)}
         </button>
       )}
+      {tools && <div className="ui-filters__tools">{tools}</div>}
+    </div>
+    {chips.length > 0 && (
+      <ul className="ui-chips" aria-label={copy.ui.filtersInUse}>
+        {chips.map((c) => (
+          <li key={c.keys.join()} className="ui-chip">
+            <span>{c.label}</span>
+            <button
+              type="button"
+              className="ui-chip__remove"
+              aria-label={copy.ui.removeFilter(c.label)}
+              onClick={() => c.keys.forEach((k) => set(k, ''))}
+            >
+              ×
+            </button>
+          </li>
+        ))}
+      </ul>
+    )}
     </div>
   );
 }

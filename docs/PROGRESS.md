@@ -395,6 +395,40 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 61 browser checks for this prompt: every widget's numbers against the hand count, every kind of click landing on the right filtered list with the right number of rows, the year selector and reload, print layout, and the team kept out.
     - The earlier browser checks still pass (Prompts 7 to 12, engagements, companies, sign-in, offline). 43 accessibility checks pass, and a page scan of the dashboard (both years), Tasks for everyone and the past-date CB list, at desktop and phone width, found no text under 12px and no banned colours.
     - Speed: with 3,000 sample engagements every dashboard view answers in under 2 seconds (slowest: deals needing action, 0.3 s, 1,000 rows).
+- **Prompt 14 (15 Dec 2026): search, saved views and export, no AI.**
+  - **Choices made with the user (15 Dec):**
+    - export goes through one management-only database function that also records every export; the buttons are hidden for the team;
+    - Claude drafts the 20 likely questions and the team confirms them (`docs/reference/search_questions.md`);
+    - management's search also covers investor conversations, candidates and compliance.
+  - **Search box in the header** on every page. Enter opens **Search** (`/search?q=…`).
+    - Searches companies, contacts, deals, the activity log and notes, and, for management only, investor conversations, candidates and compliance.
+    - Results are grouped by type with a line of context, and the matched words are highlighted. Management-only groups are labelled.
+    - Matching uses `ilike` first (exact, then starts-with, then contains) and pg_trgm word similarity for misspellings. Up to 25 results per type.
+    - The search runs with the user's own login (`search_all()`, security invoker), so each table's access rules decide what comes back. A team member searching an investor's name gets nothing.
+  - **Words become filters:** a person's name or "my", a stage, CB or SEM, and stale, ageing, fresh, overdue, today and this week. They show as removable chips with an "Open the list" button. Other words are still searched as text.
+  - **Filters in use now show as removable chips on every list** with a filter bar.
+  - **New Next step options on CB and SEM:** Today and This week, alongside Past its date.
+  - **Saved views:** "Save view" stores the current filters under a name, per person and per list (CB, SEM, Companies, Tasks, Investors, Candidates, Compliance). Pick a view to apply it; "Manage views" removes one (archived, not deleted). Only the owner sees their views.
+  - **Export (management only):** CSV and Excel buttons on CB, SEM, Companies, Tasks, Meetings, Investors, Candidates, Compliance and the EI log.
+    - They export the rows shown, in the order shown.
+    - `export_rows()` refuses anyone but management, returns the rows through the list's own view, and records the list, format, row count and filters in the history. Exports are listed in Admin, History.
+    - CSV has a byte-order mark so Excel reads ₹. Text that a spreadsheet could run as a formula gets a leading apostrophe. Excel files are built in the browser with exceljs and load only when used.
+  - **Migration `016_search_views_export.sql`:** trigram indexes, `search_all()`, `saved_views`, `export_rows()` and `log_export()`, and an "export" kind of history entry.
+  - **Checks:**
+    - 882 database access checks (74 new).
+      - Team and a second team member search 11 investor, candidate and filing words, including misspellings, and get nothing management-only. Management finds all of them.
+      - Short or wildcard searches return nothing, and archived records are never found.
+      - Saved views stay private to their owner.
+      - The team, a leaver and anonymous are refused export for every list. A CB export never includes an SEM row. Each export is recorded.
+    - Two deliberate breaks were both caught: search set to bypass access rules, and export with its management check removed.
+    - 227 unit tests (34 new): the word rules, including every question in the list; CSV layout and formula safety; file names; result links; filter chips.
+    - 60 browser checks for this prompt.
+      - Team: searches for investor, candidate and filing names, and the same through the database directly, find nothing; export buttons are hidden; calling export directly is refused.
+      - Words become chips and open the right filtered list.
+      - Saved views save, apply, refuse a repeated name and are removed.
+      - CSV and Excel downloads hold exactly the rows shown on all nine lists, and appear in Admin, History.
+    - The earlier browser checks still pass (three needed their locators narrowed because the header now has its own search box). 46 accessibility checks pass. On a phone the Search button is hidden and the keyboard's search key submits. A page scan of Search, a filtered CB list, Admin history and Meetings at desktop and phone width found no text under 12px and no banned colours.
+    - Speed with 3,000 sample rows: search answers in 0.1 s for a common word and 0.3 s for a misspelt one.
 
 ## Decisions
 
@@ -471,6 +505,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 - **Monday review:** one view per widget, management only, totals in the views. The current position (pipeline, deals, tasks, compliance) ignores the year; revenue, cash and EI follow it. A year's revenue and cash come from the newest live Financials sheet for that year.
 - **Pipeline value** counts every stage; the "open" tiles leave out Completed. A deal with no amount is counted but not valued, and the screen says how many.
+- **Search** runs with the reader's own access; there is no separate search permission to get wrong. Word similarity counts a match at 0.5 or more, so one misspelt word is found but two usually are not (kept strict to avoid noise).
+- **Export** is "management only" in the database as well as on screen. The team can still read, on screen, the rows they are allowed to see; export only stops them downloading a file of them.
 - **Next step past its date** means an open-stage deal whose next-step date is before today, snoozed or not (snoozing only quiets staleness).
 
 ## Open issues
@@ -574,6 +610,23 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 48. **Deals needing action** counts a deal whose next-step date has passed even when it is snoozed. Should snoozing hide it here too?
 49. **Pipeline value** includes Completed deals in the stage charts but not in the "open" tiles. Is that how the review reads it?
 50. **EI plan:** the plan is the Planned payments plus the one annual commitment setting, which applies to every year. Is a commitment per year needed?
+
+### Questions from Prompt 14 (for the team; the build works either way)
+
+51. **The 20 likely questions** in `docs/reference/search_questions.md`: cross out, add or change, and send back.
+52. **exceljs warnings:** `npm audit` reports advisories in packages that exceljs uses for *reading* zip files (unzipper, and older uuid and glob). The Workspace only *writes* Excel files in the browser, so these code paths are not used. Recheck when exceljs releases a new version.
+53. **Exports with real data:** every export is recorded, but the file itself leaves the Workspace. Should exports of investor conversations or candidates be switched off when real data arrives?
+
+## Check by hand (Prompt 14)
+
+On the test project, after applying migration 016. Sample data only. Section 8d of `docs/TEST_CHECKLIST.md` has the full list; the most important:
+1. As a team member, type an investor conversation's name (e.g. "Sample strategic investor") in the search box: nothing management-only appears. Try a candidate's name and "GST" too.
+2. As management, search the same words: they appear under "Management only" groups.
+3. Search "stale cb": chips show; remove one, open the list, and check the filters match.
+4. On the CB list, set two filters, Save view, clear the filters, then pick the view again.
+5. As management, download CSV and Excel from CB: open both, check the rows match the screen and ₹ reads correctly. Admin, History shows both exports.
+6. As a team member: no CSV or Excel buttons anywhere.
+7. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line says PASS.
 
 ## Check by hand (Prompt 13)
 

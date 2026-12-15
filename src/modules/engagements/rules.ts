@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { addDays, todayKey } from '../../lib/format';
+import { addDays, mondayOf, todayKey } from '../../lib/format';
 import { copy } from '../../copy/en';
 import { checkTimes, isMeetingType, optionalTime } from '../activities/rules';
 
@@ -150,10 +150,26 @@ export interface EngagementFilter {
   country: string;
   stage: string;
   freshness: string;
-  /** 'overdue': open deals whose next-step date is before today. */
+  /**
+   * Open deals by next-step date: 'overdue' (before today), 'today', or
+   * 'week' (Monday to Sunday of this week).
+   */
   next?: string;
   /** Today, 'YYYY-MM-DD', for the next-step filter. */
   today?: string;
+}
+
+function nextMatches(r: { next_action_date?: string | null; stage_is_terminal?: boolean }, next: string, today: string): boolean {
+  if (!next) return true;
+  const d = r.next_action_date;
+  if (r.stage_is_terminal || !d || !today) return false;
+  if (next === 'overdue') return d < today;
+  if (next === 'today') return d === today;
+  if (next === 'week') {
+    const monday = mondayOf(today);
+    return d >= monday && d <= addDays(monday, 6);
+  }
+  return true;
 }
 
 /** Search ignores case; other filters match exactly. */
@@ -182,8 +198,7 @@ export function filterEngagements<
       (!f.country || r.country === f.country) &&
       (!f.stage || r.stage_id === f.stage) &&
       (!f.freshness || r.freshness === f.freshness) &&
-      (f.next !== 'overdue' ||
-        (!r.stage_is_terminal && !!r.next_action_date && !!f.today && r.next_action_date < f.today)),
+      nextMatches(r, f.next ?? '', f.today ?? ''),
   );
 }
 

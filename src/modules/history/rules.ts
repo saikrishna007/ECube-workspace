@@ -8,7 +8,7 @@ export interface AuditRow {
   id: number;
   table_name: string;
   record_id: string;
-  action: 'insert' | 'update' | 'archive' | 'restore' | 'reassign';
+  action: 'insert' | 'update' | 'archive' | 'restore' | 'reassign' | 'export';
   changed_by: string | null;
   changed_by_name: string | null;
   changed_at: string;
@@ -83,6 +83,7 @@ const TONE: Record<HistoryEntry['action'], ChangeLogEntry['tone']> = {
   archive: 'warning',
   restore: 'info',
   reassign: 'info',
+  export: 'info',
 };
 
 /** History entries in the shape the ChangeLog component shows. */

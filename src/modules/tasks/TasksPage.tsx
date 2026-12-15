@@ -15,6 +15,7 @@ import {
   type Column,
   type FilterDef,
 } from '../../ui';
+import { ListTools } from '../search/ListTools';
 import { copy } from '../../copy/en';
 import { useArchiveTask, useTasks, type TaskRow, type TaskScope } from './api';
 import { DueText, PriorityTag, priorityLabel, StatusTag, statusLabel } from './display';
@@ -122,7 +123,11 @@ export function TasksPage() {
         </button>
       }
     >
-      <FilterBar defs={defs} filters={filters} />
+      <FilterBar
+        defs={defs}
+        filters={filters}
+        tools={<ListTools page="/tasks" filters={filters} exportOf={{ list: 'tasks', title: t.title, ids: rows?.map((r) => r.id) }} />}
+      />
       <div className="ui-toolbar">
         {isManagement && (
           <SegmentedControl

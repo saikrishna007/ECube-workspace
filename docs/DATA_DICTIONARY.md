@@ -443,3 +443,28 @@ No new tables. One view per dashboard widget, all **management only** (each chec
 | `dash_ei_plan` | yes | month, from last year (or the first payment) to this year (or the last payment) | `actual`, `planned` (rupees); per year `fy_actual`, `fy_planned`, `fy_percent_paid`, `fy_usd_count`, `fy_no_rate_count`; `commitment` and the rate used. |
 | `dash_compliance` | no | authority with something overdue or due soon | `overdue_count`, `due_soon_count`, `first_due_date`, `total_overdue`, `total_due_soon`, `soon_days`. |
 
+## Search, saved views and export (migration 016)
+
+### saved_views
+
+A person's named set of list filters. Each person sees and changes only their own. No delete: removing a view sets `deleted_at`.
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | |
+| `user_id` | uuid | The owner; set to the signed-in person. |
+| `page` | text | The list's address, e.g. `/cb`. |
+| `name` | text | 1 to 60 characters, unique per person and list (ignoring case). |
+| `query` | text | The filters as they appear in the address, e.g. `owner=…&freshness=stale`. Up to 1,000 characters. |
+| `created_at`, `updated_at`, `created_by`, `deleted_at` | | Standard. |
+
+### Functions
+
+| Function | Who | What it does |
+|---|---|---|
+| `search_all(q)` | signed-in members | Searches companies, contacts, deals, activities and notes, investor conversations, candidates and compliance, with the reader's own access. Returns `kind`, `id`, `title`, `detail`, `snippet`, `track`, `link_id`, `on_date` and `rank`, at most 25 per kind. Needs 2 to 100 characters. |
+| `export_rows(list, ids, file_format, filters)` | management only | Returns the given rows of a list's view (in the order given, at most 20,000) and records the export. Lists: companies, cb, sem, tasks, activities, investors, candidates, compliance, ei. |
+| `log_export(...)` | management only | Writes the history entry for an export (`audit_log`, table `export`, action `export`, with list, format, rows and filters). |
+
+Trigram indexes support the search on company, contact, deal, activity, investor, candidate and compliance names and text.
+

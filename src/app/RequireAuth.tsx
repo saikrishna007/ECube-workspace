@@ -7,6 +7,7 @@ import { getModule, type ModuleId } from '../modules/registry';
 import { AppShell, AuthLayout, ErrorMessage, Loading } from '../ui';
 import { copy } from '../copy/en';
 import { FeedbackButton } from '../modules/feedback/FeedbackButton';
+import { SearchBox } from '../modules/search/SearchBox';
 
 /** Lets only signed-in users on the allowed list through, inside the app shell. */
 export function RequireAuth() {
@@ -50,7 +51,12 @@ export function RequireAuth() {
           groups={navGroupsFor(state.user.role)}
           user={{ name: state.user.name, roleLabel: copy.roles[state.user.role] }}
           onSignOut={() => void signOut()}
-          topBar={<FeedbackButton />}
+          topBar={
+            <>
+              <SearchBox />
+              <FeedbackButton />
+            </>
+          }
         >
           <Outlet />
         </AppShell>

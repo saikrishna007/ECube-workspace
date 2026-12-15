@@ -10,7 +10,7 @@ const auditRow = z.object({
   id: z.number(),
   table_name: z.string(),
   record_id: z.string(),
-  action: z.enum(['insert', 'update', 'archive', 'restore', 'reassign']),
+  action: z.enum(['insert', 'update', 'archive', 'restore', 'reassign', 'export']),
   changed_by: z.string().nullable(),
   changed_by_name: z.string().nullable(),
   changed_at: z.string(),

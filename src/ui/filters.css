@@ -47,3 +47,71 @@
 .ui-filters__clear {
   margin-left: auto;
 }
+
+.ui-filters-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+.ui-filters__tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-left: auto;
+}
+
+/* The filters in use, one removable chip each. */
+.ui-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px 4px 2px var(--sp-3);
+  font-size: var(--fs-sm);
+  color: var(--c-primary-strong);
+  background: var(--c-primary-soft);
+  border: 1px solid var(--c-border);
+  border-radius: 999px;
+}
+.ui-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: var(--fs-md);
+  line-height: 1;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.ui-chip__remove:hover,
+.ui-chip__remove:focus-visible {
+  background: var(--c-surface);
+}
+
+/* Saved views, in the manage dialog. */
+.ui-saved-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ui-saved-list__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-2) 0;
+  border-bottom: 1px solid var(--c-border);
+  font-size: var(--fs-md);
+}

@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
-import { FilterBar, useFilters, type FilterDef } from './FilterBar';
+import { activeChips, FilterBar, useFilters, type FilterDef } from './FilterBar';
 import { copy } from '../copy/en';
 
 const defs: FilterDef[] = [
@@ -51,5 +51,21 @@ describe('FilterBar', () => {
     renderAt('/cb?stage=done&due_to=2026-12-31&archived=1');
     fireEvent.click(screen.getByRole('button', { name: copy.ui.clearFilters(2) }));
     expect(search()).toBe('?archived=1');
+  });
+});
+
+describe('activeChips', () => {
+  it('names each filter in use with its chosen label', () => {
+    const defs = [
+      { type: 'search' as const, key: 'q', label: 'Search' },
+      { type: 'select' as const, key: 'owner', label: 'Owner', options: [{ value: 'u1', label: 'Asha' }] },
+      { type: 'date-range' as const, key: 'due', label: 'Due' },
+    ];
+    expect(activeChips(defs, {})).toEqual([]);
+    expect(activeChips(defs, { q: 'solar', owner: 'u1', due_from: '2026-12-01' })).toEqual([
+      { keys: ['q'], label: 'Search: “solar”' },
+      { keys: ['owner'], label: 'Owner: Asha' },
+      { keys: ['due_from', 'due_to'], label: 'Due: 2026-12-01 – …' },
+    ]);
   });
 });

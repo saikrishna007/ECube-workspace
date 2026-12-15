@@ -163,6 +163,23 @@ Load the sample files on the test project first (`007_sample_engagements.sql` ag
 | 8c.12 | Print (Ctrl+P): no menu or buttons, a "printed" line at the top, no widget split across pages. | [ ] | — |
 | 8c.13 | On a phone the widgets stack in one column and nothing spills off the side. | [ ] | — |
 
+## 8d. Search, saved views and export
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8d.1 | The search box is in the header on every page; Enter opens Search. | [ ] | [ ] |
+| 8d.2 | "Sample strategic investor", "Candidate One", "GST", "TDS return": management sees them in labelled groups; the team sees nothing management-only. | [ ] | [ ] |
+| 8d.3 | "Sample Solar": the company and its deals; clicking a result opens it. | [ ] | [ ] |
+| 8d.4 | "Agritek" (misspelt) still finds Test Agritech. | [ ] | [ ] |
+| 8d.5 | "stale cb", "overdue sem", "Discussion this week": the words show as chips; removing one and opening the list gives the matching filters. | [ ] | [ ] |
+| 8d.6 | On a list, the filters in use show as chips; × removes one. | [ ] | [ ] |
+| 8d.7 | Save view, then apply it from Saved views; a repeated name is refused; Manage views removes it. Another person never sees your views. | [ ] | [ ] |
+| 8d.8 | CSV and Excel on CB, SEM, Companies, Tasks, Meetings, Investors, Candidates, Compliance and EI download the rows shown. | [ ] | — |
+| 8d.9 | Open the CSV in Excel: ₹ and names read correctly; the row count matches the screen. | [ ] | — |
+| 8d.10 | Admin, History lists each export with the list, row count and format. | [ ] | — |
+| 8d.11 | The team sees no CSV or Excel buttons anywhere. | — | [ ] |
+| 8d.12 | On a phone the search box fits in the header and nothing spills off the side. | [ ] | [ ] |
+
 ## 9. Keyboard and screen size
 
 | # | Check | Management | Team |

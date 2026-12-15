@@ -1138,7 +1138,7 @@ select pg_temp.check('every function that mentions the four tables has been revi
     select 1 from pg_proc p
     where p.pronamespace = 'public'::regnamespace
       and p.prosrc ~ '(investor_conversations|candidates|compliance_items|ei_disbursements)'
-      and p.proname not in ('reassign_counts', 'reassign_owner')));
+      and p.proname not in ('reassign_counts', 'reassign_owner', 'search_all', 'export_rows')));
 
 create function pg_temp.team_sees_nothing(who text) returns void language plpgsql as $$
 declare v text;
@@ -1533,6 +1533,146 @@ select pg_temp.check('anonymous: cannot read any dashboard view',
 reset role;
 
 
+-- ================= 016 Search, saved views and export =================
+
+-- Records only management may see, all with the same unusual word, plus one
+-- trail entry the team may see.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into public.investor_conversations (name, type, notes) values ('Searchleak Investor Sample', 'Strategic', 'Sample: searchleak term sheet');
+insert into public.candidates (name, role, notes) values ('Searchleak Candidate Sample', 'Analyst', null);
+insert into public.compliance_items (title, authority, notes) values ('Searchleak Filing Sample', 'Sample authority', null);
+insert into public.activities (engagement_id, type, date, title, note) values
+  (null, 'meeting', public.today_ist() - 1, 'Searchleak board call', 'Sample: unlinked, management only'),
+  ('00000000-0000-0000-0000-0000000e0001', 'investor', public.today_ist() - 1, 'Sample pitch', 'Sample: searchleak pitch notes'),
+  ('00000000-0000-0000-0000-0000000e0001', 'call', public.today_ist() - 1, 'Sample visible call', 'Sample: searchleak mentioned on a call');
+select pg_temp.check('management: search finds every kind it may see',
+  (select array_agg(kind || ':' || title order by kind, title) from public.search_all('searchleak'))
+  = array['activity:Sample pitch', 'activity:Sample visible call', 'activity:Searchleak board call',
+          'candidate:Searchleak Candidate Sample', 'compliance:Searchleak Filing Sample', 'investor:Searchleak Investor Sample']);
+select pg_temp.check('management: a near miss still finds the investor (word similarity)',
+  exists (select 1 from public.search_all('Serchleak Investor') where kind = 'investor'));
+select pg_temp.check('management: names rank above notes, and notes come with a snippet',
+  (select title from public.search_all('searchleak') where kind = 'activity' order by rank desc, title limit 1) = 'Searchleak board call'
+  and (select snippet from public.search_all('searchleak') where kind = 'activity' and title = 'Sample pitch') like '%searchleak pitch notes%');
+select pg_temp.check('search: fewer than 2 characters, or wildcards on their own, find nothing',
+  pg_temp.rows_of($q$select * from public.search_all('s')$q$) = 0
+  and pg_temp.rows_of($q$select * from public.search_all('%%')$q$) = 0
+  and pg_temp.rows_of($q$select * from public.search_all('__')$q$) = 0
+  and pg_temp.rows_of($q$select * from public.search_all(null)$q$) = 0
+  and pg_temp.rows_of($q$select * from public.search_all(repeat('x', 101))$q$) = 0);
+select pg_temp.check('search: archived records are left out',
+  pg_temp.affected($q$update public.candidates set deleted_at = now() where name = 'Searchleak Candidate Sample'$q$) = 1);
+select pg_temp.check('search: the archived candidate is gone',
+  not exists (select 1 from public.search_all('searchleak') where kind = 'candidate'));
+select pg_temp.check('search: companies, contacts and engagements are found by name',
+  exists (select 1 from public.search_all('sample solar') where kind = 'company')
+  and exists (select 1 from public.search_all('sample solar') where kind = 'engagement' and track is not null and link_id is not null));
+reset role;
+
+create function pg_temp.search_hides(who text) returns void language plpgsql as $$
+declare w text;
+begin
+  perform pg_temp.check(who || ': searching the investor, candidate and filing words finds only the trail entry they may see',
+    (select coalesce(array_agg(kind || ':' || title), '{}') from public.search_all('searchleak'))
+      = array['activity:Sample visible call']);
+  foreach w in array array['Searchleak Investor', 'Investor Sample', 'Strategic', 'term sheet', 'Candidate Sample', 'Analyst',
+                           'Filing Sample', 'Sample authority', 'board call', 'pitch', 'Serchleak Investr'] loop
+    perform pg_temp.check(format('%s: "%s" finds no management record', who, w),
+      not exists (select 1 from public.search_all(w) where kind in ('investor', 'candidate', 'compliance')
+                    or (kind = 'activity' and title in ('Searchleak board call', 'Sample pitch'))));
+  end loop;
+  perform pg_temp.check(who || ': still finds companies and engagements',
+    exists (select 1 from public.search_all('sample solar') where kind = 'company'));
+end $$;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.search_hides('team');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.search_hides('second team member');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: search finds nothing at all',
+  pg_temp.rows_of($q$select * from public.search_all('sample')$q$) = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('someone not on the list: search finds nothing at all',
+  pg_temp.rows_of($q$select * from public.search_all('sample')$q$) = 0);
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: cannot search',
+  pg_temp.refused($q$select * from public.search_all('sample')$q$));
+reset role;
+select pg_temp.check('search runs with the reader''s own access, never with more',
+  not exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace
+              and proname in ('search_all', 'export_rows', 'search_snippet', 'search_escape') and prosecdef));
+
+-- Saved views: private to each person.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: saves a view',
+  pg_temp.affected($q$insert into public.saved_views (page, name, query) values ('/cb', 'My stale deals', 'freshness=stale&view=list')$q$) = 1);
+select pg_temp.check('management: the same name twice on one page is refused, any case',
+  pg_temp.fails($q$insert into public.saved_views (page, name, query) values ('/cb', ' my STALE deals ', 'x=1')$q$));
+select pg_temp.check('management: a bad page, empty name or a query starting with ? is refused',
+  pg_temp.fails($q$insert into public.saved_views (page, name) values ('https://x', 'x')$q$)
+  and pg_temp.fails($q$insert into public.saved_views (page, name) values ('/cb', '  ')$q$)
+  and pg_temp.fails($q$insert into public.saved_views (page, name, query) values ('/cb', 'q', '?a=1')$q$));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: saves a view with the same name as someone else''s',
+  pg_temp.affected($q$insert into public.saved_views (page, name, query) values ('/cb', 'My stale deals', 'owner=me')$q$) = 1);
+select pg_temp.check('team: sees only their own saved views',
+  pg_temp.rows_of('select * from public.saved_views') = 1
+  and (select query from public.saved_views) = 'owner=me');
+select pg_temp.check('team: cannot save a view for someone else, or change or archive theirs',
+  pg_temp.refused($q$insert into public.saved_views (user_id, page, name) values ('00000000-0000-0000-0000-00000000000a', '/cb', 'Planted')$q$)
+  and pg_temp.affected($q$update public.saved_views set name = 'Taken' where user_id <> auth.uid()$q$) = 0);
+select pg_temp.check('team: archives their own view',
+  pg_temp.affected($q$update public.saved_views set deleted_at = now() where name = 'My stale deals'$q$) = 1);
+reset role;
+select pg_temp.check('saved views: management''s view is untouched',
+  (select count(*) from public.saved_views where user_id = '00000000-0000-0000-0000-00000000000a' and name = 'My stale deals' and deleted_at is null) = 1);
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: no saved views, cannot save one',
+  pg_temp.rows_of('select * from public.saved_views') = 0
+  and pg_temp.refused($q$insert into public.saved_views (page, name) values ('/cb', 'Leaver view')$q$));
+reset role;
+
+-- Export: management only, enforced by the database, and recorded.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: export is refused as not permitted, for every list',
+  (select bool_and(pg_temp.sqlstate_of(format($q$select public.export_rows(%L, array['00000000-0000-0000-0000-0000000c0001']::uuid[], 'csv')$q$, l)) = '42501')
+   from unnest(array['companies', 'cb', 'sem', 'tasks', 'activities', 'investors', 'candidates', 'compliance', 'ei', 'nonsense']) l)
+  and pg_temp.sqlstate_of($q$select public.log_export('companies', 'csv', 5, '')$q$) = '42501');
+select pg_temp.check('team: reads no export records',
+  pg_temp.rows_of($q$select * from public.audit_list where action = 'export'$q$) = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: export is refused',
+  pg_temp.sqlstate_of($q$select public.export_rows('companies', array['00000000-0000-0000-0000-0000000c0001']::uuid[], 'csv')$q$) = '42501');
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: export is refused',
+  pg_temp.refused($q$select public.export_rows('companies', array['00000000-0000-0000-0000-0000000c0001']::uuid[], 'csv')$q$));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: exports the rows asked for, in that order',
+  (select jsonb_array_length(public.export_rows('investors',
+     array(select id from public.investor_conversations where name like 'Searchleak%'), 'xlsx', 'q=searchleak'))) = 1
+  and (select (public.export_rows('cb', array['00000000-0000-0000-0000-0000000e0002', '00000000-0000-0000-0000-0000000e0001']::uuid[], 'csv')) -> 0 ->> 'id')
+      = '00000000-0000-0000-0000-0000000e0002');
+select pg_temp.check('management: a CB export never includes a SEM row',
+  jsonb_array_length(public.export_rows('cb', array['00000000-0000-0000-0000-0000000e0003']::uuid[], 'csv')) = 0);
+select pg_temp.check('management: each export is in the history with list, format and row count',
+  (select count(*) from public.audit_list where action = 'export' and changed_by = '00000000-0000-0000-0000-00000000000a') = 3
+  and exists (select 1 from public.audit_list where action = 'export' and new_values ->> 'list' = 'investors'
+              and new_values ->> 'format' = 'xlsx' and (new_values ->> 'rows')::int = 1 and new_values ->> 'filters' = 'q=searchleak'));
+select pg_temp.check('management: an unknown list or format, or too many rows, is refused',
+  pg_temp.fails($q$select public.export_rows('profiles', '{}'::uuid[], 'csv')$q$)
+  and pg_temp.fails($q$select public.export_rows('companies', '{}'::uuid[], 'pdf')$q$)
+  and pg_temp.fails($q$select public.export_rows('companies', array(select gen_random_uuid() from generate_series(1, 20001)), 'csv')$q$));
+reset role;
+
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -1647,7 +1787,11 @@ insert into matrix_sql values
   ('fx_rates', 'select', $q$select * from public.fx_rates$q$),
   ('fx_rates', 'insert', $q$insert into public.fx_rates (rate_date, rate) values (public.today_ist() - 400, 82)$q$),
   ('fx_rates', 'update', $q$update public.fx_rates set deleted_at = now()$q$),
-  ('fx_rates', 'delete', $q$delete from public.fx_rates$q$);
+  ('fx_rates', 'delete', $q$delete from public.fx_rates$q$),
+  ('saved_views', 'select', $q$select * from public.saved_views$q$),
+  ('saved_views', 'insert', $q$insert into public.saved_views (page, name, query) values ('/sem', 'Matrix view', 'view=list')$q$),
+  ('saved_views', 'update', $q$update public.saved_views set name = name || ' (2)'$q$),
+  ('saved_views', 'delete', $q$delete from public.saved_views$q$);
 update matrix_sql set q = replace(replace(q, '''E1''', '''00000000-0000-0000-0000-0000000e0001'''), '''C1''', '''00000000-0000-0000-0000-0000000c0001''');
 
 -- Runs one role's row of the matrix. expects: 'table:op=result,...'.
@@ -1681,7 +1825,8 @@ select pg_temp.run_matrix('management',
   'ei_disbursements:select=rows ei_disbursements:insert=rows ei_disbursements:update=rows ei_disbursements:delete=none '
   'investor_conversations:select=rows investor_conversations:insert=rows investor_conversations:update=rows investor_conversations:delete=none '
   'sheet_snapshots:select=rows sheet_snapshots:insert=rows sheet_snapshots:update=rows sheet_snapshots:delete=none '
-  'fx_rates:select=rows fx_rates:insert=rows fx_rates:update=rows fx_rates:delete=none');
+  'fx_rates:select=rows fx_rates:insert=rows fx_rates:update=rows fx_rates:delete=none '
+  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none');
 -- Management can read everyone's tasks but not change them.
 select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
 reset role;
@@ -1706,7 +1851,8 @@ select pg_temp.run_matrix('team',
   'ei_disbursements:select=none ei_disbursements:insert=refused ei_disbursements:update=none ei_disbursements:delete=none '
   'investor_conversations:select=none investor_conversations:insert=refused investor_conversations:update=none investor_conversations:delete=none '
   'sheet_snapshots:select=rows sheet_snapshots:insert=refused sheet_snapshots:update=none sheet_snapshots:delete=none '
-  'fx_rates:select=rows fx_rates:insert=refused fx_rates:update=none fx_rates:delete=none');
+  'fx_rates:select=rows fx_rates:insert=refused fx_rates:update=none fx_rates:delete=none '
+  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none');
 -- What the team cannot touch: other people's records.
 select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
 select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');

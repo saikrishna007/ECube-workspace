@@ -13,6 +13,7 @@ import {
   type BoardLane,
   type FilterDef,
 } from '../../ui';
+import { ListTools } from '../search/ListTools';
 import { copy } from '../../copy/en';
 import { useRecordList } from './api';
 import { distinctValues, matchesSearch } from './rules';
@@ -118,7 +119,11 @@ export function RecordListPage<R extends BaseRow>({ def }: { def: RecordDef<R> }
       }
     >
       {Summary && !archived && list.data && <Summary rows={list.data} />}
-      <FilterBar defs={defs} filters={filters} />
+      <FilterBar
+        defs={defs}
+        filters={filters}
+        tools={<ListTools page={`/${def.id}`} filters={filters} exportOf={{ list: def.id, title: t.title, ids: rows?.map((r) => r.id) }} />}
+      />
       <div className="ui-toolbar">
         <SegmentedControl
           label={r.views.label}

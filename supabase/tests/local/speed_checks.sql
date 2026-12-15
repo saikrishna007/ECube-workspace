@@ -50,7 +50,10 @@ insert into speed_queries values
   ('Monday review: revenue', $q$select * from public.dash_revenue_budget where fy_start = public.fy_start_year(current_date)$q$),
   ('Monday review: cash', $q$select * from public.dash_cash$q$),
   ('Monday review: EI', $q$select * from public.dash_ei_plan where fy_start = public.fy_start_year(current_date)$q$),
-  ('Monday review: compliance', $q$select * from public.dash_compliance$q$);
+  ('Monday review: compliance', $q$select * from public.dash_compliance$q$),
+  ('Search: a common word', $q$select * from public.search_all('sample')$q$),
+  ('Search: a misspelt name', $q$select * from public.search_all('Samplle Compny')$q$),
+  ('Saved views on a list', $q$select * from public.saved_views where page = '/cb' and deleted_at is null$q$);
 
 create function pg_temp.run_as(uid uuid, who text) returns void language plpgsql as $$
 declare r record;

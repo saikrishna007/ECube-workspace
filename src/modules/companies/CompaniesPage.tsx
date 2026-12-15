@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArchivedToggle, DataTable, FilterBar, Page, useArchivedView, useFilters, type Column, type FilterDef } from '../../ui';
 import { formatDate } from '../../lib/format';
+import { ListTools } from '../search/ListTools';
 import { copy } from '../../copy/en';
 import { useCompanies, usePeople, type CompanyRow } from './api';
 import { filterCompanies, sectorsOf, timestampToDateKey } from './rules';
@@ -86,7 +87,11 @@ export function CompaniesPage() {
         </>
       }
     >
-      <FilterBar defs={defs} filters={filters} />
+      <FilterBar
+        defs={defs}
+        filters={filters}
+        tools={<ListTools page="/companies" filters={filters} exportOf={{ list: 'companies', title: t.title, ids: rows?.map((r) => r.id) }} />}
+      />
       <ArchivedToggle />
       <DataTable
         caption={t.listCaption}

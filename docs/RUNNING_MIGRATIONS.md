@@ -50,6 +50,7 @@ npm run test:db
 | 013_management_modules.sql | not yet | not yet |
 | 014_finance.sql | not yet | not yet |
 | 015_monday_dashboard.sql | not yet | not yet |
+| 016_search_views_export.sql | not yet | not yet |
 
 ## Sample data (test project only)
 

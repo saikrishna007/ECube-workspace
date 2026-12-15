@@ -18,6 +18,7 @@ import {
 } from '../../ui';
 import { formatDate, formatINRCompact, todayKey } from '../../lib/format';
 import { RateNote } from '../rates/RateNote';
+import { ListTools } from '../search/ListTools';
 import { copy } from '../../copy/en';
 import { useEngagements, useStages, type EngagementRow } from './api';
 import { FreshnessTag, instrumentLabel, typeLabel, valueText } from './display';
@@ -83,7 +84,16 @@ export function PipelinePage({ track }: { track: Track }) {
         label: t.filters.freshness,
         options: (['stale', 'ageing', 'fresh', 'closed'] as const).map((f) => ({ value: f, label: t.freshness[f] })),
       },
-      { type: 'select', key: 'next', label: t.filters.next, options: [{ value: 'overdue', label: t.filters.nextOverdue }] },
+      {
+        type: 'select',
+        key: 'next',
+        label: t.filters.next,
+        options: [
+          { value: 'overdue', label: t.filters.nextOverdue },
+          { value: 'today', label: t.filters.nextToday },
+          { value: 'week', label: t.filters.nextWeek },
+        ],
+      },
     );
     return list;
   }, [track, owners, countries, stages.data]);
@@ -193,7 +203,11 @@ export function PipelinePage({ track }: { track: Track }) {
         </Link>
       }
     >
-      <FilterBar defs={defs} filters={filters} />
+      <FilterBar
+        defs={defs}
+        filters={filters}
+        tools={<ListTools page={`/${track}`} filters={filters} exportOf={{ list: track, title, ids: rows?.map((r) => r.id) }} />}
+      />
       <div className="ui-toolbar">
         <SegmentedControl
           label={t.views.label}

@@ -7,7 +7,7 @@ import { reassignParts } from './rules';
 
 const t = copy.admin.adminHistory;
 const h = copy.history;
-const TABLES = ['allowed_users', 'settings', 'reassign'];
+const TABLES = ['allowed_users', 'settings', 'reassign', 'export'];
 
 function settingLabel(key: unknown): string {
   return copy.admin.settings.items[String(key)]?.label ?? String(key);
@@ -47,6 +47,16 @@ export function AdminHistoryTab() {
           person(r.old_values?.owner_id),
           person(v.owner_id),
         ),
+        changes: [],
+      };
+    }
+    if (r.table_name === 'export') {
+      const v = r.new_values ?? {};
+      return {
+        ...base,
+        action: kind,
+        tone: 'info',
+        summary: t.exportText(t.exportLists[String(v.list)] ?? String(v.list ?? ''), String(v.format ?? ''), Number(v.rows ?? 0), String(v.filters ?? '')),
         changes: [],
       };
     }

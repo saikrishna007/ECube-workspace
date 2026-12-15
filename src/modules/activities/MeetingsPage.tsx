@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { todayKey } from '../../lib/format';
 import { DataTable, Page, SegmentedControl, type Column } from '../../ui';
+import { ExportOnly } from '../search/ListTools';
 import { copy } from '../../copy/en';
 import { useMeetings, type ActivityListRow } from './api';
 import { AfterNoteDialog, LogEntryDialog } from './dialogs';
@@ -101,9 +102,12 @@ export function MeetingsPage() {
       title={t.title}
       description={t.subtitle}
       actions={
-        <button type="button" className="ui-btn ui-btn--primary" onClick={() => setAdding(true)}>
-          {t.add}
-        </button>
+        <>
+          <ExportOnly list="activities" title={t.title} ids={rows?.map((m) => m.id)} filters={`show=${view}`} />
+          <button type="button" className="ui-btn ui-btn--primary" onClick={() => setAdding(true)}>
+            {t.add}
+          </button>
+        </>
       }
     >
       <div className="ui-toolbar">

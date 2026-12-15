@@ -23,6 +23,7 @@ import {
 } from '../../ui';
 import { BarChart } from '../../ui/BarChart';
 import { RateNote } from '../rates/RateNote';
+import { ExportOnly } from '../search/ListTools';
 import { copy } from '../../copy/en';
 import { useArchivePayment, useEiMonthly, useEiPayments, useEiSummary, useSavePayment, type PaymentRow } from './api';
 import { EI_KINDS, paymentInput, percentText, type EiKind, type PaymentForm } from './rules';
@@ -124,7 +125,15 @@ export function EiPage() {
         )}
       </Section>
 
-      <Section title={t.logTitle} actions={<ArchivedToggle />}>
+      <Section
+        title={t.logTitle}
+        actions={
+          <div className="ui-toolbar">
+            <ExportOnly list="ei" title={t.logTitle} ids={payments.data?.map((x) => x.id)} />
+            <ArchivedToggle />
+          </div>
+        }
+      >
         <DataTable
           caption={t.logCaption}
           columns={columns}

@@ -23,6 +23,7 @@ const EiPage = lazy(() => import('../modules/ei/EiPage').then((m) => ({ default:
 const FinancialsPage = lazy(() => import('../modules/finance/FinancialsPage').then((m) => ({ default: m.FinancialsPage })));
 const AccountsPage = lazy(() => import('../modules/finance/AccountsPage').then((m) => ({ default: m.AccountsPage })));
 const DashboardPage = lazy(() => import('../modules/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const SearchPage = lazy(() => import('../modules/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 const AdminPage = lazy(() => import('../modules/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -53,6 +54,14 @@ export function App() {
       <Route path="/sign-in" element={<SignInPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/" element={<TodayPage />} />
+        <Route
+          path="/search"
+          element={
+            <Lazy>
+              <SearchPage />
+            </Lazy>
+          }
+        />
         <Route
           path="/admin/*"
           element={
