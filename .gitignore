@@ -10,3 +10,6 @@ coverage
 
 # Supabase CLI cache
 supabase/.temp/
+
+# Cloudflare wrangler local state
+.wrangler/
