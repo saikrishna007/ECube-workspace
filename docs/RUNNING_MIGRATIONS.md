@@ -56,6 +56,7 @@ npm run test:db
 | 018_health_and_usage.sql | not yet | not yet |
 | 019_signed_out_access.sql | not yet | not yet |
 | 020_ai_foundation.sql | not yet | not yet |
+| 021_paste_to_update.sql | not yet | not yet |
 
 ## Sample data (test project only)
 

@@ -31,3 +31,31 @@ export async function sendAiTest(text: string, fetchFn: typeof fetch = fetch): P
     return { status: 'failed', message: copy.ai.status.failed };
   }
 }
+
+export interface AiExtractReply {
+  status: AiTestStatus;
+  message: string;
+  proposalId?: string;
+  existing?: boolean;
+  leftToday?: number;
+}
+
+/** Sends a note to /api/ai/extract; on success a pending suggestion exists with this id. */
+export async function sendExtract(text: string, source: 'paste' | 'quick_add', fetchFn: typeof fetch = fetch): Promise<AiExtractReply> {
+  const { data } = await requireSupabase().auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) return { status: 'signed_out', message: copy.ai.status.signed_out };
+  try {
+    const res = await fetchFn('/api/ai/extract', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: JSON.stringify({ text, source }),
+    });
+    const body = (await res.json()) as Partial<AiExtractReply>;
+    const status = (body.status ?? 'failed') as AiTestStatus;
+    const message = status === 'bad_request' ? copy.ai.paste.tooLong : (copy.ai.status[status] ?? copy.ai.status.failed);
+    return { ...body, status, message };
+  } catch {
+    return { status: 'failed', message: copy.ai.status.failed };
+  }
+}

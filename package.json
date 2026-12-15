@@ -15,7 +15,8 @@
     "design": "vite --open /preview.html",
     "import:check": "node --no-warnings scripts/import/dry-run.mjs",
     "check:security": "scripts/security-check.sh",
-    "test:speed": "scripts/db-speed.sh"
+    "test:speed": "scripts/db-speed.sh",
+    "eval:paste": "vitest run --config scripts/ai-eval/vitest.config.ts"
   },
   "repository": {
     "type": "git",

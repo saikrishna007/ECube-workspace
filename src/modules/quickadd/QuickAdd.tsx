@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { sendExtract } from '../../ai/client';
 import { useCurrentUser } from '../../app/auth';
 import { googleCalendarUrl } from '../../lib/calendar';
 import { formatDate, formatTimeRange, todayKey } from '../../lib/format';
@@ -12,6 +14,7 @@ import { useQuickAddLists, type Deal } from './api';
 import { readSentence, type ReadResult, type Warning } from './parse';
 import { formFrom, linkableDeals, planSave, type QuickForm, type Role } from './save';
 import { useVoice } from './voice';
+import { useAiSwitch } from '../suggestions/api';
 
 const t = copy.quickAdd;
 const c = t.check;
@@ -57,6 +60,7 @@ export function QuickAddDialog({ onClose }: { onClose: () => void }) {
         role={role}
         me={user.id}
         onBack={() => setStep('sentence')}
+        onClose={onClose}
         onSaved={(s) => {
           setSaved(s);
           setStep('done');
@@ -176,6 +180,7 @@ function CheckDialog({
   role,
   me,
   onBack,
+  onClose,
   onSaved,
 }: {
   sentence: string;
@@ -188,9 +193,30 @@ function CheckDialog({
   role: Role;
   me: string;
   onBack: () => void;
+  onClose: () => void;
   onSaved: (s: Saved) => void;
 }) {
   const addMeeting = useAddLogEntry();
+  const navigate = useNavigate();
+  const aiOn = useAiSwitch();
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiProblem, setAiProblem] = useState<string | null>(null);
+  // Do requests: when the rules could not read every part, AI may try. Its
+  // reading becomes a suggestion that is checked part by part before saving.
+  const rulesStruggled =
+    read.notUnderstood.length > 0 || read.warnings.some((w) => w.kind === 'noDate' || w.kind === 'noType' || w.kind === 'severalCompanies');
+
+  async function readWithAi() {
+    if (aiBusy) return;
+    setAiBusy(true);
+    setAiProblem(null);
+    const r = await sendExtract(sentence, 'quick_add');
+    setAiBusy(false);
+    if (r.status === 'ok' && r.proposalId) {
+      onClose();
+      navigate(`/suggestions/${r.proposalId}`, { state: { existing: r.existing === true } });
+    } else setAiProblem(r.message);
+  }
   const addTask = useSaveTask();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
@@ -259,6 +285,16 @@ function CheckDialog({
               );
             })}
           </ul>
+        </div>
+      )}
+      {rulesStruggled && aiOn.data === true && (
+        <div className="ui-message ui-message--info">
+          <p>{copy.ai.paste.quickAddHint}</p>
+          <button type="button" className="ui-btn ui-btn--small" disabled={aiBusy} aria-busy={aiBusy} onClick={() => void readWithAi()}>
+            {copy.ai.paste.quickAddTry}
+          </button>{' '}
+          {aiBusy && <span role="status">{copy.ai.paste.reading}</span>}
+          {aiProblem && <p role="alert">{aiProblem}</p>}
         </div>
       )}
       {read.dateText && <p className="ui-muted">{c.readFrom(read.dateText)}</p>}

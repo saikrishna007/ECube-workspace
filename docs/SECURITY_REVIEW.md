@@ -203,6 +203,14 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **A5. Browser.** The browser only calls `/api/ai/test` on the same site; the security policy did not need a new address. **Fixed.**
 
+**A6. Pasted text is data, not orders (Prompt 21).** The note goes to the model between markers, with rules that it is data; markers inside the note are neutralised. Whatever the model returns is checked with zod and only fills a pending suggestion: nothing reaches the real tables without a person's click on each part. 5 injection notes are tested (unit tests and `docs/AI_EVAL.md`); each made only a pending suggestion. One copied an order into a suggested field (PROGRESS issue 89). **Fixed** (by design; risk shown to the reviewer).
+
+**A7. Accepting runs as the person (Prompt 21).** `ai_apply_group` is security invoker: an accepted part is written with the person's own access rules (activities per row, contacts by company owner, stage moves with reasons). A part can be decided once; the database refuses a second click. **Fixed** (database checks "021: …").
+
+**A8. Pasted text kept (Prompt 21).** The note stays in `ai_proposals.source_text`, readable by the person who pasted it and management, and is left out of Admin history. How long to keep it is not yet decided. **Open** (PROGRESS issue 92).
+
+**A9. Browser (Prompt 21).** `/api/ai/extract` is on the same site; no new address in the security policy. **Fixed.**
+
 ## P. Before go-live
 
 **P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.

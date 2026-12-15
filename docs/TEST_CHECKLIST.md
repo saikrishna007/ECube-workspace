@@ -171,6 +171,22 @@ Across modules:
 | 8i.4 | A per-person limit of 0 or 5000 is refused with a plain message. | [ ] | — |
 | 8i.5 | Typed address `/admin/settings` as Team: sent back with a plain message. | — | [ ] |
 
+## 8j. Paste an update and Suggestions (needs AI on)
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8j.1 | My work shows Paste an update and Suggestions. | [ ] | [ ] |
+| 8j.2 | Paste a sample note, Read with AI: the review opens with the note beside each part; unclear fields say "Check this". | [ ] | [ ] |
+| 8j.3 | Accept the log entry with a double click: it appears once on the deal's history. | [ ] | [ ] |
+| 8j.4 | Edit the next action, "Accept my version": the deal shows your version; Admin history shows who accepted. | [ ] | [ ] |
+| 8j.5 | Reject the stage change: the board does not move. | [ ] | [ ] |
+| 8j.6 | Contacts: management can accept one; a team member on a company they do not own sees why they cannot. | [ ] | [ ] |
+| 8j.7 | Pasting the same note again opens the same review. | [ ] | [ ] |
+| 8j.8 | Injection note I1 from `docs/reference/paste_examples.md`: only a pending suggestion; Reject the rest closes it; nothing else changed. | [ ] | — |
+| 8j.9 | Suggestions list: management sees everyone's; team sees only their own; a typed address to someone else's says not found. | [ ] | [ ] |
+| 8j.10 | AI off: Paste an update says so and links to the normal forms; Quick add still saves. | [ ] | [ ] |
+| 8j.11 | Quick add with an unclear sentence: "Read with AI instead" opens a review (only when AI is on). | [ ] | [ ] |
+
 ## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
 
 Load `supabase/seed/013_sample_management.sql` on the test project first.

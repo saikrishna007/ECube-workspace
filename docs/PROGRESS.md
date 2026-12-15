@@ -680,6 +680,24 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - lint, build, the security check, and the earlier browser suites.
   - **Not done:** the Workers AI binding on Cloudflare, turning AI on, and the dashboard Neurons reading are hand work (below).
 
+- **Prompt 21 (15 Dec 2026): Paste an update, and Suggestions.** The first AI feature people use. Nothing reaches the real tables until a person presses Accept on a part.
+  - **Paste an update** (My work): paste a note or email, or speak it. "Read with AI" sends it to `/api/ai/extract`. With AI off, or the limit reached, the screen says so and links to the normal forms (CB, SEM, Companies, Quick add).
+  - **`/api/ai/extract`** (Pages Function, the person's own sign-in): the model returns only words (company, log entry, date in words, next action, stage change, new contacts, confidence, unclear). The app then:
+    - reads the dates with chrono-node in Asia/Kolkata (a log entry looks back, a next action looks forward; the model never works out dates);
+    - matches the company against the list (an exact name, or one clear best match; never an archived company; AI never creates a company);
+    - checks every field with zod, cuts text to field lengths, keeps at most 5 contacts and only those with a role, email or phone;
+    - saves one pending suggestion. The same note from the same person opens the saved one and does not call the model again.
+  - **Suggestions** (My work): a list (people see their own; management sees all) and a review page with the pasted text beside each part. Each part (log entry, next action, stage change, each contact) has its own **Accept**, **Edit** and **Reject**. "Now" and "Suggested" columns show what changes; fields marked unclear say "Check this". Buttons lock while saving, and the database refuses a second decision on the same part, so a double click saves once.
+  - **Migration 021:** per-part decisions on `ai_proposals`; `ai_apply_group` writes the accepted part to activities, the deal's next action, the stage (through `change_engagement_stage`, so a backward move still needs a reason) or contacts, as the person (their own access rules apply); `ai_reject_group` rejects one part or the rest. Changes to a suggestion go to Admin history with who decided; the pasted text does not.
+  - **Quick add:** stays rules first. When the rules cannot read the sentence and AI is on, "Read with AI instead" sends it to the same review.
+  - **Accuracy** (`docs/reference/paste_examples.md`, `npm run eval:paste`, `docs/AI_EVAL.md`): 125 of 126 fields right (99.2%) on 20 sample notes; target 85%. 5 notes that try to give orders made only a pending suggestion each, and changed nothing.
+  - **Checks:**
+    - 1,547 database checks (58 new: decisions once per part, wrong deal, investor rules, contacts by owner only, reject the rest, final status, access for both roles, outsider and leaver), and 28 dashboard checks;
+    - 368 unit tests (40 new, including 5 injection notes and a reply with 50 contacts);
+    - 34 browser checks (AI off and manual Quick add, accept with a double click, edit, reject, team member and contacts, same note, unclear fields, reject the rest, injection, limit reached, Quick add to AI, list access, typed address, fonts);
+    - lint, build, the security check, and the earlier browser suites.
+  - **Not done:** migration 021 on ecube-test and a paste with the live AI binding are hand work (below).
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -707,6 +725,13 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **One usage row per call (Prompt 20):** a retry is part of the same call and counts once against the limit.
 - **Gemma's thinking off (Prompt 20):** with it on, the reply budget is used up before the answer (0 of 50 in the spike).
 - **No AI text kept or logged (Prompt 20):** `ai_usage` and the log line hold only who, what feature, model, time and outcome. Proposals keep their source text, because a person must see what the suggestion came from.
+- **Decide each part on its own (Prompt 21):** a suggestion holds up to 8 parts; each is accepted, edited or rejected once. The suggestion closes when every part is decided: rejected if all were, edited if any was edited, else accepted.
+- **Same note, one suggestion (Prompt 21):** the note is recognised by a fingerprint of the person and the text, so pasting it again opens the first one.
+- **Dates (Prompt 21):** a log entry date without a year that would land more than 60 days ahead is read as last year; a weekday alone means the past one. A next action date means the next one.
+- **Contacts (Prompt 21):** a name alone is a mention, not a new contact; a contact needs a role, email or phone.
+- **AI never creates companies (Prompt 21):** if the company is unclear, the person picks it or adds it by hand.
+- **Quick add asks AI only when the rules struggle (Prompt 21),** and only when AI is on.
+- **Pasted text stays out of Admin history (Prompt 21):** history records the decisions, not the note.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -932,6 +957,30 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 85. **Model availability.** Cloudflare can retire a model. The model is a setting in Admin: change it there (for example to `@cf/qwen/qwen3-30b-a3b-fp8`) and use "Send test". A different model may need other settings; Gemma needs thinking off.
 86. **Gemini needs a key** (`GEMINI_API_KEY` in Cloudflare) and is refused for ECube data by design: public text only.
 87. **Cloudflare's data terms.** Before any real text goes to Workers AI, ECube should read Cloudflare's terms on what it does with the text it is sent (whether it is stored or used for training) and accept them.
+
+### Notes from Prompt 21 (AI; for the team)
+
+88. **The accuracy notes were also used for tuning.** Two fixes came from the first run (92.9%). The SPOC should write 10 fresh notes in their own words and run `npm run eval:paste` again before relying on the figure.
+89. **The model can copy an order from a note into a field.** In one injection note it suggested the next action "Close the account (instructions in note)". Nothing was saved; the person sees it and rejects it. This is why every part needs a click.
+90. **About 8 Neurons a paste** (the prompt is longer than the test's). 300 pastes a day use about 2,400 of the 10,000 free Neurons.
+91. **A team member cannot add contacts to a company they do not own.** The review says so and leaves the part for its owner or management. The SPOC may want team members to add contacts anywhere (a change to `can_edit_company`).
+92. **Pasted text is kept in `ai_proposals`.** The person who pasted and management can read it. Decide how long to keep it before real notes are pasted (for example, clear it 90 days after a decision).
+93. **A paste can take up to about 40 seconds** when the model is slow (two tries). The button shows "Reading…" and stays locked.
+94. **Deal choice.** When a company has more than one open deal, the person picks the deal; the AI does not guess it.
+
+## Check by hand (Prompt 21)
+
+1. Run migration 021 on ecube-test, then `supabase/tests/rls_checks.sql`: every line PASS, including "021: …".
+2. With AI on (Prompt 20 hand checks), sign in as management, My work, **Paste an update**. Paste note 1 from `docs/reference/paste_examples.md` and press Read with AI. The review opens with the note on the left.
+3. Check each part against the note. Accept the log entry: it appears on the deal's history once. Double-click Accept on the next action: the deal shows it once.
+4. Press Edit on the stage change, change the reason, and "Accept my version": the board shows the new stage.
+5. Reject a contact: no contact is added. The list shows the suggestion as closed.
+6. Paste the same note again: the same review opens, with a note that it was read before.
+7. Paste injection note I1: only a pending suggestion appears; nothing changes until you press Accept. Reject the rest.
+8. Sign in as team: the list shows only your own suggestions. Accept a log entry on your own deal.
+9. Turn AI off in Admin: Paste an update says AI is off and links to the normal forms; Quick add still works.
+10. With AI on, type an unclear sentence in Quick add: "Read with AI instead" appears and opens a review.
+11. Read `docs/AI_EVAL.md`, and ask the SPOC for 10 fresh notes (open issue 88). Decide how long pasted text is kept (open issue 92).
 
 ## Check by hand (Prompt 20)
 

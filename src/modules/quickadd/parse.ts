@@ -325,6 +325,29 @@ const TYPE_TITLES: Record<LogType, string> = {
   note: 'Note',
 };
 
+/**
+ * Turns date words a model copied from a note ("yesterday", "next Friday",
+ * "on 4/5") into a date, the same way Quick add does. The model never works
+ * out dates itself. 'back' is for things that happened (a call "on Monday"
+ * is the Monday just gone); 'forward' is for what comes next.
+ */
+export function readDateWords(text: string, today: string, direction: 'forward' | 'back' = 'forward'): { date: string | null; warnings: Warning[] } {
+  const words = prepare(text);
+  if (!words) return { date: null, warnings: [{ kind: 'noDate' }] };
+  const d = readDate(words, today);
+  let date = d.date;
+  let warnings = d.warnings;
+  if (direction === 'back') {
+    const weekdayOnly = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/i.test(words) && !/\d/.test(words) && !/\bnext\b/i.test(words);
+    if (date && date > today && weekdayOnly) date = addDays(date, -7);
+    // "on 10 Dec" for something that happened: this year's, not next year's.
+    const yearGiven = /\b(19|20)\d{2}\b/.test(words) || /\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/.test(words);
+    if (date && !yearGiven && date > addDays(today, 60)) date = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`;
+    warnings = warnings.filter((w) => w.kind !== 'past' && w.kind !== 'sameWeekday');
+  }
+  return { date, warnings };
+}
+
 /** Reads one sentence. Never throws; an empty sentence gives an empty result. */
 export function readSentence(input: string, ctx: ReadContext): ReadResult {
   const sentence = prepare(input);

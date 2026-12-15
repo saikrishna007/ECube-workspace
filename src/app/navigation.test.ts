@@ -14,4 +14,10 @@ describe('menu', () => {
     expect(links('team')).not.toContain('/weekly');
     expect(links('team')).not.toContain('/meetings');
   });
+  it('offers Paste an update and Suggestions to both roles', () => {
+    for (const role of ['team', 'management'] as const) {
+      expect(links(role)).toContain('/paste');
+      expect(links(role)).toContain('/suggestions');
+    }
+  });
 });

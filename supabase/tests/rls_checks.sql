@@ -1978,6 +1978,145 @@ select pg_temp.check('020 left the company: reads and adds no proposal',
   and pg_temp.refused($q$insert into public.ai_proposals (type, payload, source_text, source_hash, model) values ('x', '{}', 'Sample', repeat('f', 64), 'fake')$q$));
 reset role;
 
+-- ================= 021 paste to update =================
+-- Proposals of type paste_update hold groups; each is applied or rejected
+-- once, with the person's own rights, through ai_apply_group / ai_reject_group.
+create temp table p21 (name text, id uuid);
+grant select, insert on p21 to public;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.ai_proposals (type, payload, source_text, source_hash, model) values
+  ('paste_update', '{"groups": {"activity": {}, "next_action": {}, "stage_change": {}, "contact_1": {}, "contact_2": {}}}',
+   'Sample pasted note one', repeat('1', 64), 'fake'),
+  ('paste_update', '{"groups": {"activity": {}, "next_action": {}}}', 'Sample pasted note two', repeat('2', 64), 'fake'),
+  ('paste_update', '{"groups": {}}', 'Sample pasted note with nothing in it', repeat('3', 64), 'fake');
+insert into p21 select 'team1', id from public.ai_proposals where source_hash = repeat('1', 64);
+insert into p21 select 'team2', id from public.ai_proposals where source_hash = repeat('2', 64);
+insert into p21 select 'team3', id from public.ai_proposals where source_hash = repeat('3', 64);
+
+select pg_temp.check('021 team: a new proposal cannot arrive with decisions',
+  pg_temp.message_of($q$insert into public.ai_proposals (type, payload, source_text, source_hash, model, decisions)
+    values ('paste_update', '{"groups": {"activity": {}}}', 'Sample', repeat('4', 64), 'fake', '{"activity": {"outcome": "accepted"}}')$q$) = 'ECUBE_AI_PROPOSAL_NEW');
+select pg_temp.check('021 team: accepts the log entry on their own deal',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'activity',
+    '{"type": "call", "date": "2026-12-14", "title": "Sample call from a pasted note", "note": "Asked for the deck", "people": ["Sample Person"]}',
+    false, '00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000c0001')$q$, (select id from p21 where name = 'team1'))) = 'ok');
+select pg_temp.check('021 team: the entry is saved once, on the deal, tagged with its track',
+  (select count(*) = 1 and bool_and(engagement_id = '00000000-0000-0000-0000-0000000e0001' and module_tag = 'cb'
+     and date = '2026-12-14' and people = array['Sample Person'])
+   from public.activities where title = 'Sample call from a pasted note'));
+select pg_temp.check('021 team: a second Accept of the same group (double click) is refused and saves nothing',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'activity',
+    '{"type": "call", "date": "2026-12-14", "title": "Sample call from a pasted note"}',
+    false, '00000000-0000-0000-0000-0000000e0001')$q$, (select id from p21 where name = 'team1'))) = 'ECUBE_AI_GROUP_DONE'
+  and (select count(*) from public.activities where title = 'Sample call from a pasted note') = 1);
+select pg_temp.check('021 team: the decision records who and what was saved; the proposal stays open',
+  (select status = 'pending' and decisions -> 'activity' ->> 'outcome' = 'accepted'
+     and (decisions -> 'activity' ->> 'by')::uuid = auth.uid()
+     and (decisions -> 'activity' ->> 'record')::uuid = (select id from public.activities where title = 'Sample call from a pasted note')
+   from public.ai_proposals where id = (select id from p21 where name = 'team1')));
+select pg_temp.check('021 team: decisions cannot be written directly',
+  pg_temp.message_of(format($q$update public.ai_proposals set decisions = decisions || '{"next_action": {"outcome": "accepted"}}' where id = %L$q$,
+    (select id from p21 where name = 'team1'))) = 'ECUBE_AI_PROPOSAL_FIXED');
+select pg_temp.check('021 team: cannot change someone else''s deal through a proposal',
+  pg_temp.refused(format($q$select public.ai_apply_group(%L, 'next_action', '{"text": "Sample takeover", "date": "2026-12-20"}',
+    false, '00000000-0000-0000-0000-0000000e0002')$q$, (select id from p21 where name = 'team1')))
+  and (select not decisions ? 'next_action' from public.ai_proposals where id = (select id from p21 where name = 'team1')));
+select pg_temp.check('021 team: a deal that belongs to another company is refused',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'next_action', '{"text": "Sample", "date": "2026-12-20"}',
+    false, '00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000c0002')$q$, (select id from p21 where name = 'team1'))) = 'ECUBE_AI_WRONG_DEAL');
+select pg_temp.check('021 team: a next action needs a deal',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'next_action', '{"text": "Sample", "date": "2026-12-20"}')$q$,
+    (select id from p21 where name = 'team1'))) = 'ECUBE_AI_DEAL_NEEDED');
+select pg_temp.check('021 team: accepts the next action',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'next_action', '{"text": "Send the revised sample proposal", "date": "2026-12-22"}',
+    true, '00000000-0000-0000-0000-0000000e0001')$q$, (select id from p21 where name = 'team1'))) = 'ok');
+select pg_temp.check('021 team: ... the deal shows it, and the decision says edited',
+  (select next_action = 'Send the revised sample proposal' and next_action_date = '2026-12-22'
+   from public.engagements where id = '00000000-0000-0000-0000-0000000e0001')
+  and (select decisions -> 'next_action' ->> 'outcome' = 'edited' from public.ai_proposals where id = (select id from p21 where name = 'team1')));
+select pg_temp.check('021 team: accepts the stage change, with a reason',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'stage_change', jsonb_build_object('stage_id',
+    (select id from stage_ids where track = 'cb' and name = 'Proposal'), 'reason', 'Sample reason'),
+    false, '00000000-0000-0000-0000-0000000e0001')$q$, (select id from p21 where name = 'team1'))) = 'ok');
+select pg_temp.check('021 team: ... the deal moved stage',
+  (select stage_id = (select id from stage_ids where track = 'cb' and name = 'Proposal')
+   from public.engagements where id = '00000000-0000-0000-0000-0000000e0001'));
+select pg_temp.check('021 team: a contact needs a company',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'contact_1', '{"name": "Sample Contact"}')$q$,
+    (select id from p21 where name = 'team1'))) = 'ECUBE_AI_COMPANY_NEEDED');
+select pg_temp.check('021 team: adds a new contact to their own company',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'contact_1',
+    '{"name": "Sample Pasted Contact", "role": "CFO", "email": "Sample.Contact@Example.com", "phone": ""}',
+    false, null, '00000000-0000-0000-0000-0000000c0001')$q$, (select id from p21 where name = 'team1'))) = 'ok');
+select pg_temp.check('021 team: ... saved with the email in small letters and no blank phone',
+  (select email = 'sample.contact@example.com' and phone is null from public.contacts where name = 'Sample Pasted Contact'));
+select pg_temp.check('021 team: an unknown group is refused',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'delete_everything', '{}')$q$,
+    (select id from p21 where name = 'team1'))) = 'ECUBE_AI_GROUP');
+select pg_temp.check('021 team: rejects the last group',
+  pg_temp.message_of(format($q$select public.ai_reject_group(%L, 'contact_2')$q$, (select id from p21 where name = 'team1'))) = 'ok');
+select pg_temp.check('021 team: ... closed as edited, with who and when',
+  (select status = 'edited' and reviewed_by = auth.uid() and reviewed_at is not null
+         and decisions -> 'contact_2' ->> 'outcome' = 'rejected'
+       from public.ai_proposals where id = (select id from p21 where name = 'team1')));
+select pg_temp.check('021 team: nothing more can be done to a closed proposal',
+  pg_temp.message_of(format($q$select public.ai_reject_group(%L)$q$, (select id from p21 where name = 'team1'))) = 'ECUBE_AI_GROUP_DONE');
+select pg_temp.check('021 team: cannot save an investor entry through a proposal',
+  pg_temp.refused(format($q$select public.ai_apply_group(%L, 'activity', '{"type": "investor", "date": "2026-12-14", "title": "Sample investor note"}')$q$,
+    (select id from p21 where name = 'team2')))
+  and (select decisions = '{}' from public.ai_proposals where id = (select id from p21 where name = 'team2')));
+select pg_temp.check('021 team: a log entry other than investor needs a deal',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'activity', '{"type": "call", "date": "2026-12-14", "title": "Sample"}')$q$,
+    (select id from p21 where name = 'team2'))) = 'ECUBE_AI_DEAL_NEEDED');
+select pg_temp.check('021 team: Reject all closes every group as rejected',
+  pg_temp.message_of(format($q$select public.ai_reject_group(%L)$q$, (select id from p21 where name = 'team2'))) = 'ok');
+select pg_temp.check('021 team: ... every group of it is marked rejected',
+  (select status = 'rejected' and decisions ? 'activity' and decisions ? 'next_action'
+       from public.ai_proposals where id = (select id from p21 where name = 'team2')));
+select pg_temp.check('021 team: a proposal with nothing in it can be closed',
+  pg_temp.message_of(format($q$select public.ai_reject_group(%L)$q$, (select id from p21 where name = 'team3'))) = 'ok');
+select pg_temp.check('021 team: ... and it shows as rejected',
+  (select status = 'rejected' from public.ai_proposals where id = (select id from p21 where name = 'team3')));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into public.ai_proposals (type, payload, source_text, source_hash, model) values
+  ('paste_update', '{"groups": {"activity": {}, "contact_1": {}}}', 'Sample management note', repeat('5', 64), 'fake');
+insert into p21 select 'mgmt1', id from public.ai_proposals where source_hash = repeat('5', 64);
+select pg_temp.check('021 management: saves an investor entry with no deal',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'activity', '{"type": "investor", "date": "2026-12-14", "title": "Sample investor call from a note"}')$q$,
+    (select id from p21 where name = 'mgmt1'))) = 'ok');
+select pg_temp.check('021 management: ... with no deal, under Investors',
+  (select engagement_id is null and module_tag = 'investors' from public.activities where title = 'Sample investor call from a note'));
+select pg_temp.check('021 management: an investor entry cannot be put on a deal',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'activity', '{"type": "investor", "date": "2026-12-14", "title": "Sample"}',
+    false, '00000000-0000-0000-0000-0000000e0002')$q$, (select id from p21 where name = 'mgmt1'))) = 'ECUBE_AI_GROUP_DONE');
+select pg_temp.check('021 management: history shows who decided each group, without the pasted text',
+  (select count(*) >= 5 and bool_and(changed_by = '00000000-0000-0000-0000-00000000000b')
+   from public.audit_log where table_name = 'ai_proposals' and record_id = (select id from p21 where name = 'team1'))
+  and not exists (select 1 from public.audit_log where table_name = 'ai_proposals' and new_values ? 'source_text'));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('021 team: cannot apply or reject management''s proposal',
+  pg_temp.message_of(format($q$select public.ai_apply_group(%L, 'contact_1', '{"name": "Sample"}', false, null, '00000000-0000-0000-0000-0000000c0001')$q$,
+    (select id from p21 where name = 'mgmt1'))) = 'ECUBE_AI_PROPOSAL_NOT_FOUND'
+  and pg_temp.message_of(format($q$select public.ai_reject_group(%L)$q$, (select id from p21 where name = 'mgmt1'))) = 'ECUBE_AI_PROPOSAL_NOT_FOUND');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('021 outsider: cannot apply or reject',
+  pg_temp.refused(format($q$select public.ai_apply_group(%L, 'contact_1', '{"name": "Sample"}', false, null, '00000000-0000-0000-0000-0000000c0001')$q$,
+    (select id from p21 where name = 'mgmt1')))
+  and pg_temp.refused(format($q$select public.ai_reject_group(%L)$q$, (select id from p21 where name = 'mgmt1'))));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('021 left the company: cannot apply or reject',
+  pg_temp.refused(format($q$select public.ai_apply_group(%L, 'contact_1', '{"name": "Sample"}', false, null, '00000000-0000-0000-0000-0000000c0001')$q$,
+    (select id from p21 where name = 'mgmt1')))
+  and pg_temp.refused(format($q$select public.ai_reject_group(%L)$q$, (select id from p21 where name = 'mgmt1'))));
+reset role;
+
 -- Back to the shipped limits, AI left on so the access matrix can start calls.
 update public.settings set value = '30' where key = 'ai_daily_limit_per_user';
 update public.settings set value = '300' where key = 'ai_daily_limit_total';
@@ -2316,7 +2455,12 @@ insert into vf_sql (kind, name, q) values
   ('function', 'undo_import', $q$select * from public.undo_import(gen_random_uuid(), 1)$q$),
   ('function', 'ai_day_start', $q$select x from public.ai_day_start() x where x is not null$q$),
   ('function', 'ai_start', $q$select * from public.ai_start('matrix_check')$q$),
-  ('function', 'ai_finish', $q$select * from public.ai_finish(gen_random_uuid(), 1, 'ok', 1)$q$);
+  ('function', 'ai_finish', $q$select * from public.ai_finish(gen_random_uuid(), 1, 'ok', 1)$q$),
+  ('function', 'ai_decided', $q$select x from public.ai_decided('{}', 'activity', 'accepted', null) x where x is not null$q$),
+  ('function', 'ai_final_status', $q$select x from public.ai_final_status('{"groups": {}}', '{}') x where x is not null$q$),
+  ('function', 'ai_lock_proposal', $q$select * from public.ai_lock_proposal(gen_random_uuid())$q$),
+  ('function', 'ai_apply_group', $q$select * from public.ai_apply_group(gen_random_uuid(), 'activity', '{}')$q$),
+  ('function', 'ai_reject_group', $q$select * from public.ai_reject_group(gen_random_uuid())$q$);
 -- Trigger functions can only run as triggers: nobody can call one directly.
 insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
 select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
@@ -2343,7 +2487,7 @@ update vf_sql set tm = 'allowed' where kind = 'view' and name in ('today_meeting
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied' where kind = 'function' and name in (
   'activity_ends_at', 'activity_starts_at', 'company_name_key', 'company_name_plain', 'compliance_due_state',
   'figures_disagree', 'freshness_of', 'fy_start_year', 'import_issue', 'import_touch_time', 'search_escape',
-  'search_snippet', 'snapshot_rows_problem', 'today_ist', 'ai_day_start');
+  'search_snippet', 'snapshot_rows_problem', 'today_ist', 'ai_day_start', 'ai_decided', 'ai_final_status');
 -- Management only (the function refuses everyone else).
 update vf_sql set mg = 'rows', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied' where kind = 'function' and name in (
   'backup_rows', 'backup_tables', 'export_rows', 'import_check', 'import_rows', 'log_export', 'monthly_check',
@@ -2355,6 +2499,9 @@ update vf_sql set mg = 'rows', tm = 'rows', lv = 'denied', os = 'denied', an = '
 -- AI calls: members start one (AI is on); finishing an unknown call is refused as not found.
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'denied', os = 'denied', an = 'denied' where name = 'ai_start';
 update vf_sql set mg = 'error', tm = 'error', lv = 'denied', os = 'denied', an = 'denied' where name = 'ai_finish';
+-- Paste to update: members are told an unknown proposal is not found; others are refused.
+update vf_sql set mg = 'error', tm = 'error', lv = 'denied', os = 'denied', an = 'denied'
+  where name in ('ai_lock_proposal', 'ai_apply_group', 'ai_reject_group');
 -- Answers about the caller, or reads through row level security: members get
 -- an answer, others get nothing.
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'none', os = 'none', an = 'denied' where name in

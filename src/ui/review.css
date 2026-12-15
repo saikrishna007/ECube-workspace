@@ -1,0 +1,104 @@
+/* Reviewing an AI suggestion: the source beside the proposed parts. */
+.ui-review {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--sp-4);
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .ui-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.ui-review__source {
+  position: sticky;
+  top: var(--sp-4);
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+  padding: var(--sp-4);
+}
+.ui-review__source h2 {
+  font-size: var(--fs-md);
+  margin: 0 0 var(--sp-2);
+}
+.ui-review__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-md);
+  color: var(--c-text);
+  margin: 0;
+  max-height: 60vh;
+  overflow: auto;
+}
+.ui-review__parts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.ui-review-group {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-left: 4px solid var(--c-accent);
+  border-radius: var(--radius);
+  padding: var(--sp-3) var(--sp-4);
+}
+.ui-review-group--accepted {
+  border-left-color: var(--c-success);
+}
+.ui-review-group--rejected {
+  border-left-color: var(--c-border-strong);
+  background: var(--c-surface-2);
+}
+.ui-review-group__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--sp-2);
+}
+.ui-review-group__head h3 {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+.ui-review-group__actions {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin-top: var(--sp-3);
+}
+.ui-oldnew {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-md);
+}
+.ui-oldnew th,
+.ui-oldnew td {
+  text-align: left;
+  vertical-align: top;
+  padding: var(--sp-1) var(--sp-2);
+  border-bottom: 1px solid var(--c-border);
+}
+.ui-oldnew th {
+  color: var(--c-text-2);
+  font-weight: var(--fw-medium);
+  font-size: var(--fs-sm);
+}
+.ui-oldnew td.ui-oldnew__old {
+  color: var(--c-text-3);
+}
+.ui-oldnew td.ui-oldnew__new {
+  color: var(--c-text);
+  font-weight: var(--fw-medium);
+}
+.ui-unclear {
+  background: var(--c-warning-soft);
+  box-shadow: inset 3px 0 0 var(--c-warning);
+}
+.ui-unclear__note {
+  display: block;
+  color: var(--c-warning);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}

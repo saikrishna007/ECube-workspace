@@ -24,6 +24,8 @@ const FinancialsPage = lazy(() => import('../modules/finance/FinancialsPage').th
 const AccountsPage = lazy(() => import('../modules/finance/AccountsPage').then((m) => ({ default: m.AccountsPage })));
 const DashboardPage = lazy(() => import('../modules/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })));
 const SearchPage = lazy(() => import('../modules/search/SearchPage').then((m) => ({ default: m.SearchPage })));
+const PastePage = lazy(() => import('../modules/suggestions/PastePage').then((m) => ({ default: m.PastePage })));
+const SuggestionsPage = lazy(() => import('../modules/suggestions/SuggestionsPage').then((m) => ({ default: m.SuggestionsPage })));
 const AdminPage = lazy(() => import('../modules/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -59,6 +61,22 @@ export function App() {
           element={
             <Lazy>
               <SearchPage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="/paste"
+          element={
+            <Lazy>
+              <PastePage />
+            </Lazy>
+          }
+        />
+        <Route
+          path="/suggestions/*"
+          element={
+            <Lazy>
+              <SuggestionsPage />
             </Lazy>
           }
         />

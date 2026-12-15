@@ -24,3 +24,4 @@ export { ChangeLog, type ChangeLogEntry } from './ChangeLog';
 export { StatementTable, type StatementColumn, type StatementRow } from './StatementTable';
 export { PrintOnly, Widget, WidgetGrid } from './Widget';
 export { UpdateNotice } from './UpdateNotice';
+export { OldNewTable, ReviewGroup, ReviewLayout, type OldNewRow, type ReviewState } from './Review';

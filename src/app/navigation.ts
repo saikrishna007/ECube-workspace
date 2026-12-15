@@ -12,7 +12,13 @@ export function navGroupsFor(role: Role): NavGroup[] {
     {
       label: copy.nav.personal,
       audience: copy.nav.audienceOwn,
-      items: [{ to: '/', label: copy.nav.home }, ...pick('personal')],
+      items: [
+        { to: '/', label: copy.nav.home },
+        ...pick('personal'),
+        // Paste to update (Prompt 21): each person's own suggestions; management sees all on the Suggestions page.
+        { to: '/paste', label: copy.nav.paste },
+        { to: '/suggestions', label: copy.nav.suggestions },
+      ],
     },
     { label: copy.nav.workspace, audience: copy.nav.audienceAll, items: pick('workspace') },
   ];
