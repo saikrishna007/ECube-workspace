@@ -8,6 +8,7 @@ import { copy } from '../../copy/en';
 import { useArchiveEngagement, useEngagement, useSnooze, useTrail, type EngagementRow } from './api';
 import { canEditEngagement } from './access';
 import { EngagementHistory } from './EngagementHistory';
+import { DealAssistant } from '../assistant/AskPanel';
 import { ActivityDialog, SnoozeDialog, StageDialog } from './dialogs';
 import { FreshnessTag, activityTypeLabel, instrumentLabel, paymentLabel, typeLabel, valueText, valueWithRupees } from './display';
 import type { Track } from './rules';
@@ -160,6 +161,10 @@ function EngagementView({
             {overdue && <span className="ui-tag ui-tag--warning">{d.overdue}</span>}
           </p>
         </Card>
+      </Section>
+
+      <Section title={copy.ai.ask.panelTitle}>
+        <DealAssistant engagementId={e.id} />
       </Section>
 
       <Section title={d.fields}>

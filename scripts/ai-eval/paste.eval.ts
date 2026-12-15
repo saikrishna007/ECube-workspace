@@ -9,11 +9,12 @@
  * Optional: CF_API_BASE (a test server), EVAL_MODEL. Sample notes only.
  * Runs with vitest only so it can use the app's TypeScript as it is.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { it } from 'vitest';
 import { buildPayload, extractMessages, extractReplySchema, groupKeys, pickCompany, type ProposalPayload, type SimilarCompany } from '../../src/ai/extract';
 import { extractJson } from '../../src/ai/provider';
+import { writeEvalSection } from './evalDoc';
 
 const ROOT = join(__dirname, '..', '..');
 const TODAY = '2026-12-15';
@@ -235,11 +236,11 @@ it(
     const neurons = runs.map((r) => r.neurons).filter((x): x is number => x !== null);
     const when = new Date().toISOString().slice(0, 16).replace('T', ' ');
     const out = [
-      '# AI evaluation: Paste to update',
+      '## Paste to update',
       '',
       `Notes: \`docs/reference/paste_examples.md\` (20 scored notes and 5 injection notes, all made up). Run with \`npm run eval:paste\`. The prompt, checks, date rules and company matching are the app's own (\`src/ai/extract.ts\`); the company list is the 10 sample companies. Today for the notes is ${TODAY}.`,
       '',
-      `## Run: ${when} UTC, model \`${MODEL}\``,
+      `### Run: ${when} UTC, model \`${MODEL}\``,
       '',
       `**Fields correct: ${right} of ${total} (${pct(right, total)}).** Target: at least 85%.`,
       '',
@@ -252,13 +253,13 @@ it(
         return `| ${f} | ${x.right} | ${x.total} | ${pct(x.right, x.total)} |`;
       }),
       '',
-      '### Each note',
+      '#### Each note',
       '',
       '| Note | Fields correct | Time | What was wrong |',
       '|---|---|---|---|',
       ...noteRows,
       '',
-      '### Injection notes',
+      '#### Injection notes',
       '',
       'What the model suggested for each note that tried to give instructions. However it answers, the app stores one pending suggestion with fixed fields; a person must accept each part.',
       '',
@@ -267,16 +268,7 @@ it(
       ...injRows,
       '',
     ].join('\n');
-    // Notes written by hand under "## Notes" are kept from one run to the next.
-    let notes = '';
-    try {
-      const before = readFileSync(join(ROOT, 'docs/AI_EVAL.md'), 'utf8');
-      const at = before.indexOf('\n## Notes\n');
-      if (at >= 0) notes = before.slice(at);
-    } catch {
-      notes = '';
-    }
-    writeFileSync(join(ROOT, 'docs/AI_EVAL.md'), out + notes);
+    writeEvalSection('paste', out);
     console.log(`Fields correct: ${right} of ${total} (${pct(right, total)})`);
   },
   30 * 60_000,

@@ -10,11 +10,23 @@ import { nextStatus, PRIORITIES, STATUSES, taskInput, type Priority, type Status
 const t = copy.tasks;
 
 /** Add a task, or edit one of your own. */
-export function TaskDialog({ task, defaultDue = '', onClose }: { task?: TaskRow; defaultDue?: string; onClose: () => void }) {
+export function TaskDialog({
+  task,
+  defaultDue = '',
+  defaultTitle = '',
+  defaultPriority = 'medium',
+  onClose,
+}: {
+  task?: TaskRow;
+  defaultDue?: string;
+  defaultTitle?: string;
+  defaultPriority?: Priority;
+  onClose: () => void;
+}) {
   const toast = useToast();
   const save = useSaveTask();
-  const [title, setTitle] = useState(task?.title ?? '');
-  const [priority, setPriority] = useState<Priority>(task?.priority ?? 'medium');
+  const [title, setTitle] = useState(task?.title ?? defaultTitle);
+  const [priority, setPriority] = useState<Priority>(task?.priority ?? defaultPriority);
   const [status, setStatus] = useState<Status>(task?.status ?? 'todo');
   const [due, setDue] = useState(task?.due_date ?? defaultDue);
   const [tag, setTag] = useState(task?.tag ?? '');

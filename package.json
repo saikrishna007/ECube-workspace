@@ -16,7 +16,8 @@
     "import:check": "node --no-warnings scripts/import/dry-run.mjs",
     "check:security": "scripts/security-check.sh",
     "test:speed": "scripts/db-speed.sh",
-    "eval:paste": "vitest run --config scripts/ai-eval/vitest.config.ts"
+    "eval:paste": "vitest run --config scripts/ai-eval/vitest.config.ts scripts/ai-eval/paste.eval.ts",
+    "eval:search": "vitest run --config scripts/ai-eval/vitest.config.ts scripts/ai-eval/search.eval.ts"
   },
   "repository": {
     "type": "git",

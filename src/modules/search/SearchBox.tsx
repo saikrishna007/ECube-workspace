@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { copy } from '../../copy/en';
+import { useVoice } from '../quickadd/voice';
 
 const t = copy.search;
 
@@ -11,6 +12,8 @@ export function SearchBox() {
   const [params] = useSearchParams();
   const onSearchPage = location.pathname === '/search';
   const [text, setText] = useState(onSearchPage ? params.get('q') ?? '' : '');
+  // Speaking fills the same box; the person can edit before pressing Search.
+  const voice = useVoice((spoken) => setText(spoken.slice(0, 300)));
 
   // Show the words searched for while on the results page.
   useEffect(() => {
@@ -36,10 +39,22 @@ export function SearchBox() {
         className="ui-input"
         placeholder={t.boxPlaceholder}
         value={text}
-        maxLength={100}
+        maxLength={300}
         autoComplete="off"
         onChange={(e) => setText(e.target.value)}
       />
+      {voice.supported && (
+        <button
+          type="button"
+          className={`ui-btn ui-btn--small${voice.listening ? ' ui-btn--primary' : ''}`}
+          aria-label={voice.listening ? t.micStop : t.micLabel}
+          aria-pressed={voice.listening}
+          title={voice.problem ? copy.quickAdd.voiceProblems[voice.problem] : undefined}
+          onClick={() => (voice.listening ? voice.stop() : voice.start())}
+        >
+          {voice.listening ? t.micStop : t.mic}
+        </button>
+      )}
       <button type="submit" className="ui-btn ui-btn--small ui-searchbox__go">
         {t.go}
       </button>

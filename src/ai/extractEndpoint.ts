@@ -37,7 +37,8 @@ async function stageNames(caller: Caller): Promise<string[]> {
   return r.ok && Array.isArray(r.json) ? (r.json as { name?: unknown }[]).map((s) => String(s.name ?? '')).filter(Boolean) : [];
 }
 
-async function similarCompanies(caller: Caller, name: string | null): Promise<SimilarCompany[]> {
+/** Close company names for the words, with the person's own login. */
+export async function similarCompanies(caller: Caller, name: string | null): Promise<SimilarCompany[]> {
   if (!name || name.trim().length < 3) return [];
   const r = await caller.rest('rpc/similar_companies', { method: 'POST', body: { search: name } });
   if (!r.ok || !Array.isArray(r.json)) return [];

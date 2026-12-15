@@ -31,7 +31,7 @@ export interface AiOptions {
   log?: (line: AiLogLine) => void;
 }
 
-export type EndpointStatus = 'ok' | AiFailure | 'signed_out' | 'bad_request' | 'not_configured';
+export type EndpointStatus = 'ok' | AiFailure | 'signed_out' | 'bad_request' | 'not_configured' | 'not_found';
 
 export const STATUS_CODE: Record<EndpointStatus, number> = {
   ok: 200,
@@ -41,6 +41,7 @@ export const STATUS_CODE: Record<EndpointStatus, number> = {
   not_allowed: 403,
   signed_out: 401,
   bad_request: 400,
+  not_found: 404,
   blocked_provider: 503,
   not_configured: 503,
   invalid_reply: 502,
@@ -56,6 +57,16 @@ export function jsonReply(status: EndpointStatus, body: Record<string, unknown>)
 }
 
 export const methodNotAllowed = () => new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } });
+
+/** Reads the JSON body; an unreadable body reads as {}. */
+export async function readBody(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const b = (await request.json()) as unknown;
+    return b && typeof b === 'object' && !Array.isArray(b) ? (b as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
 
 /** The REST calls a function makes, all with the person's own token. */
 export interface Caller {

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCurrentUser } from '../../app/auth';
 import { formatDate } from '../../lib/format';
@@ -7,6 +7,7 @@ import { copy } from '../../copy/en';
 import { useSearch, useWordContext, type SearchHit } from './api';
 import { hitLink, KIND_ORDER, MANAGEMENT_KINDS } from './links';
 import { hasFilters, listLink, understand, type Chip } from './words';
+import { AiSearch } from '../assistant/AiSearch';
 
 const t = copy.search;
 
@@ -29,6 +30,9 @@ export function SearchPage() {
   const asList = understood && hasFilters(understood) ? understood : null;
   const textQuery = asList ? asList.rest : q;
   const search = useSearch(textQuery);
+  const [aiAnswered, setAiAnswered] = useState<{ q: string; yes: boolean }>({ q: '', yes: false });
+  const onAnswered = useCallback((yes: boolean) => setAiAnswered({ q, yes }), [q]);
+  const hideEmpty = aiAnswered.q === q && aiAnswered.yes;
 
   return (
     <Page title={t.title} description={t.description}>
@@ -66,18 +70,19 @@ export function SearchPage() {
               </p>
             </Section>
           )}
-          {textQuery.length >= 2 && <Results q={textQuery} query={search} />}
+          {words.data && <AiSearch q={q} rulesUnderstood={asList !== null} plainHits={search.isSuccess ? search.data.length : undefined} onAnswered={onAnswered} />}
+          {textQuery.length >= 2 && <Results q={textQuery} query={search} hideEmpty={hideEmpty} />}
         </>
       )}
     </Page>
   );
 }
 
-function Results({ q, query }: { q: string; query: ReturnType<typeof useSearch> }) {
+function Results({ q, query, hideEmpty = false }: { q: string; query: ReturnType<typeof useSearch>; hideEmpty?: boolean }) {
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorMessage message={t.loadError} onRetry={() => void query.refetch()} />;
   const hits = query.data;
-  if (hits.length === 0) return <EmptyState title={t.noneTitle} body={t.noneBody} />;
+  if (hits.length === 0) return hideEmpty ? null : <EmptyState title={t.noneTitle} body={t.noneBody} />;
   return (
     <>
       <p className="ui-muted" role="status">

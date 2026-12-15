@@ -698,6 +698,22 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - lint, build, the security check, and the earlier browser suites.
   - **Not done:** migration 021 on ecube-test and a paste with the live AI binding are hand work (below).
 
+- **Prompt 22 (15 Dec 2026): AI search, Ask and Draft on a fixed menu.** No new tables or migration.
+  - **Search box: rules first.** The Prompt 14 reading runs first, as before. AI is asked only when the rules set no filters and either the plain search found nothing or the words sound like a request ("draft…", "latest on…", "which…", "my tasks…"). Other sentences of three or more words get a "Read with AI" button. With AI off, nothing changes. Speaking fills the same box (English, India); the box now takes 300 characters.
+  - **`/api/ai/search`** (Pages Function, the person's own login): the model picks ONE item from a fixed menu (search deals, tasks, log entries or companies; summarise a deal; draft a message; log an entry; add a task; unknown) and fills it with words. A strict zod check refuses any other item or field, so nothing the model writes becomes a query. The app matches names, stages and companies against its own lists, reads dates (chrono-node, India time, financial year from April) and amounts ("5 lakh"), and returns a plan.
+  - **Role rules:** management-only lists (investors, candidates, salaries, compliance, EI, finance) are on nobody's menu; a team member's question about them is blocked before any AI call. Team members also cannot search investor entries or other people's tasks; the browser checks this again, and the database rules apply to every search.
+  - **Results on the search page,** with the filter as chips that can be removed, links to each record, and "Open in the CB/SEM list" for deals. One AI call per sentence: going back does not call again.
+  - **Ask** (`/api/ai/ask`): reads one deal and its last five log entries with the person's login and sends only those; the summary shows the entries used beside it. **Draft:** an editable message (purpose, tone, a few words to mention) from the same trail, with a Copy button; the app never sends it. Names, dates and amounts in the draft that are not in the deal are listed and marked, and checked again after every edit. Both are on the search page and on each deal page ("Ask AI about this deal").
+  - **Do requests:** "log a call…" opens Quick add's check screen filled in; "remind me to…" opens the task form filled in. Nothing is saved until the person presses Save.
+  - **Reading aloud** is off by default, kept per device, and only reads when the person presses "Read aloud".
+  - **Limits:** the same daily limits (features `ai_search`, `ai_ask`, `ai_draft` in the usage records). When reached, the page says so and the plain search results stay.
+  - **Accuracy** (`docs/reference/question_examples.md`, `npm run eval:search`, `docs/AI_EVAL.md`): **28 of 30** questions gave the right filter (target 27); **all 10** access questions a team member must not answer were blocked. About 6 Neurons a search.
+  - **Checks:**
+    - 407 unit tests (39 new: the menu check, refused items and fields, names, dates, amounts, role blocks, injection sentences, the draft check, both endpoints and the chips);
+    - 40 browser checks (AI off, rules first, one call per sentence, each kind of search, chips, unknown, unmatched names, Ask, Draft with marked facts and Copy, the deal page, both Do requests, the limit, team blocks, fonts);
+    - lint, build, the security check, and the earlier browser suites.
+  - **Not done:** a search, an Ask and a Draft with the live AI binding are hand work (below).
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -732,6 +748,12 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **AI never creates companies (Prompt 21):** if the company is unclear, the person picks it or adds it by hand.
 - **Quick add asks AI only when the rules struggle (Prompt 21),** and only when AI is on.
 - **Pasted text stays out of Admin history (Prompt 21):** history records the decisions, not the note.
+- **AI search is rules first (Prompt 22):** AI is asked only when the rules set no filters and the plain search found nothing, or the words sound like a request; otherwise a "Read with AI" button.
+- **A fixed menu, checked twice (Prompt 22):** the server refuses any reply that is not a menu item with its own fields; the browser checks the plan against the role again before running it, with the person's login.
+- **Management-only lists are blocked by words for team members (Prompt 22):** before any AI call, so no Neurons are spent and no model is asked.
+- **Ask and Draft send one deal only (Prompt 22):** the deal, its last five log entries and, for a draft, up to five contact names and roles. No emails, phones or ids.
+- **Drafts are never sent (Prompt 22):** Copy only; names, dates and amounts not in the deal are marked.
+- **Reading aloud off by default (Prompt 22),** switched on per device.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -967,6 +989,28 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 92. **Pasted text is kept in `ai_proposals`.** The person who pasted and management can read it. Decide how long to keep it before real notes are pasted (for example, clear it 90 days after a decision).
 93. **A paste can take up to about 40 seconds** when the model is slow (two tries). The button shows "Reading…" and stays locked.
 94. **Deal choice.** When a company has more than one open deal, the person picks the deal; the AI does not guess it.
+
+### Notes from Prompt 22 (AI; for the team)
+
+95. **Sharing one allowance.** Search, Ask, Draft and Paste an update share the same 30 calls a person and 300 in all each day, and Cloudflare's free 10,000 Neurons. A search uses about 6 Neurons; a summary or draft more (measure in the pilot). If the team uses Ask and Draft heavily, lower the per-person limit or give search its own limit later.
+96. **The word block for team members is broad.** A sentence with "investor", "funder", "LP", "candidate", "compliance", "financials" and similar is blocked for team members even if they meant a deal ("investor-ready deck"). They can still use the plain search and the lists. Adjust the word list in `src/ai/menu.ts` if it gets in the way.
+97. **The draft check is a guide, not a proof.** It marks capitalised words, dates and amounts not found in the deal; it can miss a wrong fact written in words ("next month") and can mark a correct name that is not in the deal (for example a new person at the client). The person must still read the draft.
+98. **Ask and Draft see only the last five entries.** Older history is not used; the summary can miss it.
+99. **Speech is processed by the browser's maker** (Google, in Chrome) for the Speak button, as in Quick add. Reading aloud uses the device's own voice.
+100. **Questions written by the builder.** The SPOC should add 10 questions in ECube's own words and run `npm run eval:search` again before the pilot.
+
+## Check by hand (Prompt 22)
+
+1. With AI on, sign in as management. Type "stale cb" in the search box: the rules read it as before; no "AI reading" section.
+2. Type "which deals are still at the very start": an "AI reading" section shows chips (for example "Stage: Prospect") and the matching deals. Remove a chip: the list widens.
+3. Type "what's the latest on Mock Mobility": a short summary with "Entries used" beside it. Check it against the deal's trail.
+4. Type "draft a follow-up to Sample Solar Co": choose the CB deal; edit the draft; any name, date or amount not in the deal is listed under "Check these before sending". Press Copy and paste it somewhere: the app sent nothing.
+5. On a deal page, "Ask AI about this deal": Summarise with AI, then Draft message.
+6. Type "log a call with Asha at Sample Solar Co yesterday": Check and save opens Quick add filled in; nothing is saved until Save.
+7. Sign in as team: "show investor conversations last month" says it is for management only; "show Himani's tasks" says you can search only your own.
+8. Set your per-person limit to the calls you have made today: a new AI search says the limit is reached and the plain results stay. Put it back to 30.
+9. Turn AI off: the search box works as before; deal pages say Ask and Draft are not available.
+10. Read `docs/AI_EVAL.md` (AI search) and ask the SPOC for 10 questions in their own words (open issue 100).
 
 ## Check by hand (Prompt 21)
 

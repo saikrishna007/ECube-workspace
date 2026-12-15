@@ -149,6 +149,8 @@ To turn AI off at once, set the switch to **Off**: every AI call then answers "A
 
 Cloudflare's free plan allows 10,000 Neurons a day; a test call uses about 3.5 (`docs/AI_SPIKE.md`). Usage shows on the Workers AI page of the dashboard.
 
+The same binding serves every AI feature: `/api/ai/test`, `/api/ai/extract` (Paste an update), `/api/ai/search` (AI search) and `/api/ai/ask` (Ask and Draft). Nothing else needs to be set. Rough Neurons per call: test 3.5, search 6, paste 8; a summary or draft more (see `docs/AI_EVAL.md`).
+
 **On a developer's computer:** run Ollama, build the app, then
 
 ```bash

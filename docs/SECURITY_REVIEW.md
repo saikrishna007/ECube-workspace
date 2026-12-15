@@ -211,6 +211,14 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **A9. Browser (Prompt 21).** `/api/ai/extract` is on the same site; no new address in the security policy. **Fixed.**
 
+**A10. The model never writes a query (Prompt 22).** `/api/ai/search` accepts only one item from a fixed menu with its own fields (a strict zod check; anything else is refused as an unreadable answer). The browser runs a fixed query for each kind, filling only the plan's filters, with the person's own login, so the database rules apply. Unit tests cover refused items and fields and injection sentences. **Fixed.**
+
+**A11. Role menus (Prompt 22).** Management-only lists are on nobody's menu. A team member's question about them is blocked by words before any AI call; investor entries and other people's tasks are blocked after AI reads the request, on the server and again in the browser. 10 of 10 access questions blocked (`docs/AI_EVAL.md`). **Fixed.**
+
+**A12. What Ask and Draft send (Prompt 22).** One deal the person can open (read with their token), its last five log entries and, for a draft, up to five contact names and roles: no emails, phones or ids. Nothing is saved; drafts are never sent by the app. Cloudflare's data terms (A4) apply here too. **Open** with A4.
+
+**A13. Browser (Prompt 22).** `/api/ai/search` and `/api/ai/ask` are on the same site; no new address in the security policy. Reading aloud uses the device's own voice. **Fixed.**
+
 ## P. Before go-live
 
 **P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.

@@ -1,0 +1,94 @@
+/* AI answers: a summary or draft, the entries it used, and flagged words. */
+.ui-answer {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-left: 4px solid var(--c-accent);
+  border-radius: var(--radius);
+  padding: var(--sp-3) var(--sp-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.ui-answer__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+}
+.ui-answer__head h3 {
+  font-size: var(--fs-lg);
+  margin: 0;
+}
+.ui-answer__text {
+  font-size: var(--fs-md);
+  color: var(--c-text);
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ui-answer__note {
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+  margin: 0;
+}
+.ui-answer__row {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  align-items: center;
+}
+.ui-sources {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--c-border);
+}
+.ui-sources li {
+  display: flex;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--c-border);
+  font-size: var(--fs-sm);
+}
+.ui-sources__date {
+  color: var(--c-text-3);
+  min-width: 7.5em;
+}
+.ui-sources__kind {
+  color: var(--c-text-2);
+  min-width: 6em;
+}
+.ui-flagged {
+  background: var(--c-surface-2);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+  padding: var(--sp-3);
+  font-size: var(--fs-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+.ui-flag {
+  background: var(--c-warning-soft);
+  color: var(--c-text);
+  box-shadow: inset 0 -2px 0 var(--c-warning);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+.ui-flag-list {
+  margin: 0;
+  padding-left: var(--sp-4);
+  font-size: var(--fs-sm);
+  color: var(--c-text);
+}
+.ui-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+.ui-answer h4 {
+  font-size: var(--fs-md);
+  margin: 0;
+}

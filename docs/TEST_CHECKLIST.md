@@ -187,6 +187,23 @@ Across modules:
 | 8j.10 | AI off: Paste an update says so and links to the normal forms; Quick add still saves. | [ ] | [ ] |
 | 8j.11 | Quick add with an unclear sentence: "Read with AI instead" opens a review (only when AI is on). | [ ] | [ ] |
 
+## 8k. AI search, Ask and Draft (needs AI on)
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8k.1 | "stale cb" in the search box: read by the rules as before; no "AI reading" section. | [ ] | [ ] |
+| 8k.2 | "which deals are still at the very start": chips and matching deals; removing a chip widens the list; "Open in the CB list" keeps the filters. | [ ] | [ ] |
+| 8k.3 | Going back to the same search does not use another AI call (Admin, Settings, AI: calls today unchanged). | [ ] | — |
+| 8k.4 | "what's the latest on Mock Mobility": a summary with the entries used. | [ ] | [ ] |
+| 8k.5 | "draft a follow-up to Sample Solar Co": choose a deal; an editable draft; names, dates and amounts not in the deal are listed and marked; Copy works; nothing is sent. | [ ] | [ ] |
+| 8k.6 | Deal page, "Ask AI about this deal": Summarise and Draft work; "Read answers aloud" is off until ticked. | [ ] | [ ] |
+| 8k.7 | "log a call with … yesterday" opens Quick add filled in; "remind me to … on Friday" opens the task form filled in; nothing saves until Save. | [ ] | [ ] |
+| 8k.8 | "show investor conversations last month": management sees the entries; team sees "for management only". | [ ] | [ ] |
+| 8k.9 | Team: "show Himani's tasks" says you can search only your own tasks. | — | [ ] |
+| 8k.10 | Limit reached: the page says so and the plain results stay. | [ ] | [ ] |
+| 8k.11 | AI off: the search box works as before; deal pages say Ask and Draft are not available. | [ ] | [ ] |
+| 8k.12 | Speak button: speaking fills the box; the words can be edited before Search. | [ ] | [ ] |
+
 ## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
 
 Load `supabase/seed/013_sample_management.sql` on the test project first.

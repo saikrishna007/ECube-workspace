@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { sendExtract } from '../../ai/client';
 import { useCurrentUser } from '../../app/auth';
@@ -9,6 +9,7 @@ import { ConfirmDialog, DateField, ErrorMessage, FormField, Loading, PeoplePicke
 import { copy } from '../../copy/en';
 import { useAddLogEntry } from '../activities/api';
 import { activityTypeLabel } from '../activities/display';
+import type { LogType } from '../activities/rules';
 import { useSaveTask } from '../tasks/api';
 import { useQuickAddLists, type Deal } from './api';
 import { readSentence, type ReadResult, type Warning } from './parse';
@@ -19,15 +20,25 @@ import { useAiSwitch } from '../suggestions/api';
 const t = copy.quickAdd;
 const c = t.check;
 const MEETING_KINDS = ['meeting', 'call', 'bd_call', 'review', 'planning', 'internal', 'investor'] as const;
+const DATE_WARNINGS = new Set<Warning['kind']>(['dateOrder', 'nextWeekday', 'sameWeekday', 'assumedToday', 'past', 'noDate']);
 const day = (key: string) => formatDate(key, { weekday: true });
 
 type Saved = { kind: 'meeting' | 'task'; title: string; date: string; start: string | null; end: string | null; details: string };
 
-export function QuickAddDialog({ onClose }: { onClose: () => void }) {
+/** What AI search read from a sentence; the check screen opens filled in with it. */
+export interface QuickAddPrefill {
+  sentence: string;
+  type: LogType | null;
+  title: string | null;
+  date: string | null;
+  companyId: string | null;
+}
+
+export function QuickAddDialog({ onClose, prefill }: { onClose: () => void; prefill?: QuickAddPrefill }) {
   const user = useCurrentUser();
   const role: Role = user.role === 'management' ? 'management' : 'team';
   const lists = useQuickAddLists(true);
-  const [sentence, setSentence] = useState('');
+  const [sentence, setSentence] = useState(prefill?.sentence ?? '');
   const [step, setStep] = useState<'sentence' | 'check' | 'done'>('sentence');
   const [read, setRead] = useState<ReadResult | null>(null);
   const [form, setForm] = useState<QuickForm | null>(null);
@@ -45,6 +56,33 @@ export function QuickAddDialog({ onClose }: { onClose: () => void }) {
     setForm(formFrom(r, lists.data.deals, role, user.id));
     setStep('check');
   }
+
+  // From AI search: read the sentence by the rules, then use what AI read where it read more.
+  const prefilled = useRef(false);
+  useEffect(() => {
+    if (!prefill || prefilled.current || !lists.data) return;
+    prefilled.current = true;
+    const r = readSentence(prefill.sentence, { today: todayKey(), people: lists.data.people, companies: lists.data.companies });
+    const company = lists.data.companies.find((x) => x.id === prefill.companyId) ?? r.company;
+    const merged: ReadResult = {
+      ...r,
+      type: prefill.type ?? r.type,
+      title: prefill.title ?? r.title,
+      date: prefill.date ?? r.date,
+      company,
+      companyChoices: company ? [] : r.companyChoices,
+      // Warnings about what AI read differently no longer apply.
+      warnings: r.warnings.filter(
+        (w) =>
+          !(prefill.date && prefill.date !== r.date && DATE_WARNINGS.has(w.kind)) &&
+          !(prefill.type && w.kind === 'noType') &&
+          !(company && w.kind === 'severalCompanies'),
+      ),
+    };
+    setRead(merged);
+    setForm(formFrom(merged, lists.data.deals, role, user.id));
+    setStep('check');
+  }, [prefill, lists.data, role, user.id]);
 
   if (step === 'done' && saved) return <DoneDialog saved={saved} onClose={onClose} onAnother={() => { setSentence(''); setSaved(null); setStep('sentence'); }} />;
   if (step === 'check' && read && form && lists.data) {
