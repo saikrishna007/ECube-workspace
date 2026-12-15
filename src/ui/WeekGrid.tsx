@@ -60,6 +60,8 @@ export interface StatTile {
   label: string;
   value: number | string;
   tone?: 'neutral' | 'warning' | 'danger' | 'success';
+  /** Optional progress, 0 to 100, drawn as a thin bar under the label. */
+  meter?: number;
   to?: string;
   href?: string;
 }
@@ -72,6 +74,11 @@ export function StatTiles({ items, label }: { items: StatTile[]; label: string }
           <>
             <span className="ui-tile__value">{t.value}</span>
             <span className="ui-tile__label">{t.label}</span>
+            {t.meter !== undefined && (
+              <span className="ui-meter" aria-hidden="true">
+                <span className="ui-meter__fill" style={{ width: `${Math.max(0, Math.min(100, t.meter))}%` }} />
+              </span>
+            )}
           </>
         );
         return (

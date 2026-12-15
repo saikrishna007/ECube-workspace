@@ -300,3 +300,67 @@ Every link column (`created_by` on each table, and the others already present) h
 ## Access rules and engagement_list (migration 012)
 
 The access rules are unchanged in meaning; they are rewritten so each check runs once per query. `engagement_list` works out freshness directly instead of joining `engagement_freshness`, keeps the same columns in the same order, and adds `import_id` at the end.
+
+## Management modules (migration 013)
+
+All four tables are **management only**: the team can read, add, change and archive none of them, and every view below also checks for management, so no view can show the team what its table hides. No delete; archive with `deleted_at`. Every change is in the history (`audit_log`).
+
+### investor_conversations
+
+| Column | Type | Notes |
+|---|---|---|
+| `name` | text | Required, up to 200 characters. |
+| `type` | text | Free text, e.g. Strategic, Impact fund. Up to 100. |
+| `status` | text | `in_progress`, `onboard`, `stalled` or `closed`. |
+| `notes` | text | Up to 5,000. |
+| `owner_id` | uuid | A person (profiles). Defaults to whoever adds it. |
+| `last_contacted_at` | timestamptz | Set from the form or with Contacted today (midday India time on that day). |
+
+### candidates
+
+| Column | Type | Notes |
+|---|---|---|
+| `name` | text | Required, up to 200. |
+| `role`, `source` | text | Free text, up to 200 each. |
+| `stage` | text | `review`, `assessment`, `interview`, `offer`, `joined` or `rejected`. |
+| `notes`, `owner_id` | | As above. |
+
+### compliance_items
+
+| Column | Type | Notes |
+|---|---|---|
+| `title` | text | Required, up to 200. |
+| `authority`, `period` | text | Free text, up to 200 and 100. |
+| `due_date` | date | Optional. |
+| `status` | text | `pending`, `in_progress` or `filed`. |
+| `source_url` | text | Must start with http:// or https://, up to 500. |
+| `notes`, `owner_id` | | As above. |
+| `last_checked_at` | timestamptz | When the source was last looked at. Set with Mark as verified; an automatic checker (roadmap) would set only this. |
+| `last_verified_by`, `last_verified_at` | uuid, timestamptz | Who confirmed the details against the source, and when. Stamped by the database (`compliance_verify_stamp`): any change to `last_verified_at` records the signed-in person and the current time; nobody can write another name or time. |
+
+### ei_disbursements
+
+| Column | Type | Notes |
+|---|---|---|
+| `investee` | text | Required, up to 200. |
+| `month` | date | Always the first of the month. |
+| `amount` | numeric(14,2) | Above zero. |
+| `currency` | text | `INR` (default) or `USD`. |
+| `kind` | text | `actual` or `planned`. |
+| `notes` | text | Up to 2,000. |
+
+### Views and functions
+
+| Name | What it gives |
+|---|---|
+| `investor_list`, `candidate_list` | The table plus `owner_name`. |
+| `compliance_list` | The table plus `owner_name`, `verified_by_name`, `days_left` (due date minus today, India time) and `due_state`. |
+| `compliance_due_state(due, status, today, soon_days)` | `filed` for filed items; `no_date`; `overdue` when the due date has passed; `due_soon` from today up to `soon_days` ahead (setting `due_soon_days`, 14); otherwise `later`. |
+| `ei_list` | Payments plus `fy_start` (first year of the April–March year) and `amount_inr` (dollars at the `usd_inr` setting; empty when no rate is set). |
+| `ei_summary` | One row for this financial year: `commitment` (setting `ei_annual_commitment`), `disbursed` (sum of Actual), `planned`, `percent_disbursed`, `missing_rate` (dollar payments left out for lack of a rate), `actual_count`. Archived payments do not count. |
+| `ei_monthly` | Twelve rows, April to March of this financial year, with `actual` and `planned` totals in rupees. |
+| `fy_start_year(date)` | 2026 for any day from 1 Apr 2026 to 31 Mar 2027. |
+
+`archived_records` now also lists the four new kinds. `reassign_counts` returns `investors`, `candidates` and `compliance` as well, and `reassign_owner` moves those records too.
+
+The setting `ei_annual_commitment` is now readable by management only.

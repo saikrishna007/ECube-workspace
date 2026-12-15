@@ -122,7 +122,7 @@ export function useSettings() {
 }
 
 export function useSaveSetting() {
-  const invalidate = useInvalidate(['admin'], ['engagements'], ['today'], ['settings'], ['companies']);
+  const invalidate = useInvalidate(['admin'], ['engagements'], ['today'], ['settings'], ['companies'], ['ei']);
   return useMutation({
     mutationFn: async ({ key, value }: { key: SettingKey; value: number | null }) => {
       const { data, error } = await requireSupabase().from('settings').update({ value }).eq('key', key).select('key');
@@ -161,7 +161,7 @@ export function useArchivedRecords() {
 }
 
 export function useRestoreRecord() {
-  const invalidate = useInvalidate(['admin'], ['companies'], ['engagements'], ['activities'], ['today']);
+  const invalidate = useInvalidate(['admin'], ['companies'], ['engagements'], ['activities'], ['today'], ['investors'], ['candidates'], ['compliance'], ['ei']);
   return useMutation({
     mutationFn: async ({ table, id }: { table: string; id: string }) => restoreRecord(table, id),
     onSuccess: invalidate,
@@ -177,14 +177,24 @@ export function useReassignCounts(person: string) {
     queryFn: async () => {
       const { data, error } = await requireSupabase().rpc('reassign_counts', { person });
       if (error) throw error;
-      const row = z.array(z.object({ companies: z.coerce.number(), engagements: z.coerce.number() })).parse(data)[0];
-      return row ?? { companies: 0, engagements: 0 };
+      const row = z
+        .array(
+          z.object({
+            companies: z.coerce.number(),
+            engagements: z.coerce.number(),
+            investors: z.coerce.number(),
+            candidates: z.coerce.number(),
+            compliance: z.coerce.number(),
+          }),
+        )
+        .parse(data)[0];
+      return row ?? { companies: 0, engagements: 0, investors: 0, candidates: 0, compliance: 0 };
     },
   });
 }
 
 export function useReassign() {
-  const invalidate = useInvalidate(['admin'], ['companies'], ['engagements'], ['today']);
+  const invalidate = useInvalidate(['admin'], ['companies'], ['engagements'], ['today'], ['investors'], ['candidates'], ['compliance']);
   return useMutation({
     mutationFn: async (args: { from: string; to: string; total: number }) => {
       const { data, error } = await requireSupabase().rpc('reassign_owner', {

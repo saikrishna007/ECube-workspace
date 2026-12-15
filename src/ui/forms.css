@@ -177,3 +177,12 @@ form > .ui-message {
   color: var(--c-text);
   cursor: pointer;
 }
+
+/* A date field's calendar button sits inside the field, and Chromium does not
+   mark the field as focused while that button is, so the ring is kept for any
+   focus inside the field. */
+.ui-date .ui-input:focus,
+.ui-date:focus-within .ui-input {
+  outline: none;
+  box-shadow: var(--focus);
+}

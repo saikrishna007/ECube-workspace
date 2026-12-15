@@ -1,33 +1,14 @@
-import { formatDate, formatDateTime, formatNumberIN } from '../../lib/format';
-import { ChangeLog, EmptyState, ErrorMessage, Loading, type ChangeLogEntry } from '../../ui';
+import { formatDate, formatNumberIN } from '../../lib/format';
+import { ChangeLog, EmptyState, ErrorMessage, Loading } from '../../ui';
 import { copy } from '../../copy/en';
 import { useNameLookups, useRecordHistory } from '../history/api';
-import { historyEntries, type HistoryEntry, type ValueFormatter } from '../history/rules';
+import { historyEntries, toChangeLog, type ValueFormatter } from '../history/rules';
 import { instrumentLabel, paymentLabel, typeLabel } from './display';
 
 const h = copy.history;
 const DATE_FIELDS = ['next_action_date', 'delivery_date', 'snoozed_until'];
 /** Bookkeeping that changes with every touch; not useful in the history. */
 const HIDDEN = ['last_touched_at'];
-
-const TONE: Record<HistoryEntry['action'], ChangeLogEntry['tone']> = {
-  insert: 'success',
-  update: 'neutral',
-  archive: 'warning',
-  restore: 'info',
-  reassign: 'info',
-};
-
-export function toChangeLog(entries: HistoryEntry[]): ChangeLogEntry[] {
-  return entries.map((e) => ({
-    id: e.id,
-    action: h.actions[e.action],
-    tone: TONE[e.action],
-    when: formatDateTime(e.at),
-    who: h.by(e.who),
-    changes: e.changes,
-  }));
-}
 
 /** Management only: every recorded change to one engagement, with old and new values. */
 export function EngagementHistory({ id }: { id: string }) {

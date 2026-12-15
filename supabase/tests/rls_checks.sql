@@ -111,7 +111,8 @@ reset role;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select pg_temp.check('team: my_role is team', public.my_role() = 'team');
 select pg_temp.check('team: is not management', public.is_management() = false);
-select pg_temp.check('team: reads settings', pg_temp.rows_of('select * from public.settings') = (select n from settings_total));
+-- Every setting except the EI commitment, which is management only (migration 013).
+select pg_temp.check('team: reads settings', pg_temp.rows_of('select * from public.settings') = (select n from settings_total) - 1);
 select pg_temp.check('team: cannot edit a setting',
   pg_temp.affected($q$update public.settings set value = '99' where key = 'stale_days'$q$) = 0);
 select pg_temp.check('team: cannot add a setting',
@@ -1013,6 +1014,185 @@ select pg_temp.act_as_anon();
 select pg_temp.check('anonymous: cannot import', pg_temp.refused($q$select public.import_rows('companies', 'x.csv', '[{"row": 2, "name": "Anon Import Sample"}]'::jsonb)$q$));
 reset role;
 
+-- ================= 013 management modules =================
+-- Investor conversations, candidates, compliance and EI: management only.
+-- The team must read none of it, from the tables, any view or any function.
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: adds an investor conversation, a candidate, a compliance item and an EI payment',
+  pg_temp.affected($q$insert into public.investor_conversations (name, type, status) values ('Matrix Investor Sample', 'Impact fund', 'in_progress')$q$) = 1
+  and pg_temp.affected($q$insert into public.candidates (name, role, stage) values ('Matrix Candidate Sample', 'Analyst', 'review')$q$) = 1
+  and pg_temp.affected($q$insert into public.compliance_items (title, authority, due_date) values ('Matrix Compliance Sample', 'Sample authority', public.today_ist() + 3)$q$) = 1
+  and pg_temp.affected($q$insert into public.ei_disbursements (investee, month, amount, kind)
+    values ('Matrix Investee Sample', date_trunc('month', public.today_ist())::date, 250000, 'actual'),
+           ('Matrix Investee Sample', date_trunc('month', public.today_ist())::date, 100000, 'planned')$q$) = 2);
+select pg_temp.check('management: new records belong to whoever added them',
+  (select owner_id from public.investor_conversations where name = 'Matrix Investor Sample') = '00000000-0000-0000-0000-00000000000a'
+  and (select owner_id from public.compliance_items where title = 'Matrix Compliance Sample') = '00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: reads all four through their views',
+  pg_temp.rows_of($q$select * from public.investor_list where name = 'Matrix Investor Sample' and owner_name = 'Mgmt Sample'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.candidate_list where name = 'Matrix Candidate Sample'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.compliance_list where title = 'Matrix Compliance Sample' and due_state = 'due_soon' and days_left = 3$q$) = 1
+  and pg_temp.rows_of($q$select * from public.ei_list where investee = 'Matrix Investee Sample' and amount_inr is not null$q$) = 2);
+select pg_temp.check('management: lists are checked (status, stage, month, amount, link)',
+  pg_temp.refused($q$insert into public.investor_conversations (name, status) values ('x', 'won')$q$)
+  and pg_temp.refused($q$insert into public.candidates (name, stage) values ('x', 'hired')$q$)
+  and pg_temp.refused($q$insert into public.compliance_items (title, status) values ('x', 'done')$q$)
+  and pg_temp.refused($q$insert into public.compliance_items (title, source_url) values ('x', 'not a link')$q$)
+  and pg_temp.refused($q$insert into public.ei_disbursements (investee, month, amount) values ('x', date '2026-05-15', 10)$q$)
+  and pg_temp.refused($q$insert into public.ei_disbursements (investee, month, amount) values ('x', date '2026-05-01', 0)$q$)
+  and pg_temp.refused($q$insert into public.ei_disbursements (investee, month, amount, kind) values ('x', date '2026-05-01', 10, 'promised')$q$));
+
+-- Verifying: the database records who and when; nobody can write another name or time.
+-- (A statement cannot see its own changes, so each change runs before its check.)
+select pg_temp.check('compliance: management marks an item as verified',
+  pg_temp.affected($q$update public.compliance_items set last_verified_at = '2000-01-01' where title = 'Matrix Compliance Sample'$q$) = 1);
+select pg_temp.check('compliance: marking as verified records the person and the time',
+  (select last_verified_by from public.compliance_items where title = 'Matrix Compliance Sample') = '00000000-0000-0000-0000-00000000000a'
+  and (select last_verified_at > now() - interval '1 minute' and last_checked_at > now() - interval '1 minute'
+       from public.compliance_items where title = 'Matrix Compliance Sample'));
+update public.compliance_items set last_verified_by = '00000000-0000-0000-0000-00000000000b' where title = 'Matrix Compliance Sample';
+select pg_temp.check('compliance: the verifier cannot be changed by hand',
+  (select last_verified_by from public.compliance_items where title = 'Matrix Compliance Sample') = '00000000-0000-0000-0000-00000000000a');
+
+-- Due soon and Overdue on fixed dates (today 14 Sep 2026, due soon within 14 days).
+select pg_temp.check('compliance: overdue the day after the due date',
+  public.compliance_due_state(date '2026-09-13', 'pending', date '2026-09-14', 14) = 'overdue'
+  and public.compliance_due_state(date '2026-08-01', 'in_progress', date '2026-09-14', 14) = 'overdue');
+select pg_temp.check('compliance: due soon on the due date and up to 14 days before',
+  public.compliance_due_state(date '2026-09-14', 'pending', date '2026-09-14', 14) = 'due_soon'
+  and public.compliance_due_state(date '2026-09-28', 'pending', date '2026-09-14', 14) = 'due_soon');
+select pg_temp.check('compliance: 15 days away is not yet due soon',
+  public.compliance_due_state(date '2026-09-29', 'pending', date '2026-09-14', 14) = 'later');
+select pg_temp.check('compliance: filed items are never late, and an item with no date is shown as such',
+  public.compliance_due_state(date '2026-01-01', 'filed', date '2026-09-14', 14) = 'filed'
+  and public.compliance_due_state(null, 'pending', date '2026-09-14', 14) = 'no_date');
+select pg_temp.check('compliance: the window follows the setting',
+  public.compliance_due_state(date '2026-09-21', 'pending', date '2026-09-14', 5) = 'later'
+  and public.compliance_due_state(date '2026-09-21', 'pending', date '2026-09-14', 7) = 'due_soon');
+select pg_temp.check('compliance: across the year end (31 Mar and 1 Apr)',
+  public.compliance_due_state(date '2027-03-31', 'pending', date '2027-04-01', 14) = 'overdue'
+  and public.compliance_due_state(date '2027-04-01', 'pending', date '2027-03-31', 14) = 'due_soon');
+
+-- EI: commitment from settings, disbursed = Actual only, this financial year only.
+select pg_temp.check('EI: financial year starts in April',
+  public.fy_start_year(date '2027-03-31') = 2026 and public.fy_start_year(date '2026-04-01') = 2026 and public.fy_start_year(date '2026-03-31') = 2025);
+update public.settings set value = '1000000' where key = 'ei_annual_commitment';
+insert into public.ei_disbursements (investee, month, amount, kind)
+  values ('Matrix Investee Sample', make_date(public.fy_start_year(public.today_ist()) - 1, 4, 1), 999999, 'actual');
+select pg_temp.check('EI: summary counts Actual payments of this year against the commitment',
+  pg_temp.rows_of($q$select * from public.ei_summary
+    where commitment = 1000000 and disbursed = 250000 and planned = 100000 and percent_disbursed = 25.0 and missing_rate = 0$q$) = 1);
+select pg_temp.check('EI: twelve months from April, each with Actual and Planned',
+  pg_temp.rows_of('select * from public.ei_monthly') = 12
+  and (select min(month) from public.ei_monthly) = make_date(public.fy_start_year(public.today_ist()), 4, 1)
+  and (select sum(actual) from public.ei_monthly) = 250000
+  and (select sum(planned) from public.ei_monthly) = 100000);
+update public.ei_disbursements set deleted_at = now() where investee = 'Matrix Investee Sample' and kind = 'planned';
+select pg_temp.check('EI: an archived payment no longer counts',
+  (select planned from public.ei_summary) = 0);
+update public.ei_disbursements set deleted_at = null where investee = 'Matrix Investee Sample' and kind = 'planned';
+update public.settings set value = 'null' where key = 'usd_inr';
+insert into public.ei_disbursements (investee, month, amount, currency) values ('Matrix Investee Sample', date_trunc('month', public.today_ist())::date, 100, 'USD');
+select pg_temp.check('EI: a dollar payment with no rate set is flagged, not counted as zero',
+  (select missing_rate from public.ei_summary) = 1
+  and (select disbursed from public.ei_summary) = 250000);
+update public.ei_disbursements set deleted_at = now() where currency = 'USD' and investee = 'Matrix Investee Sample';
+
+-- Archive and restore, and the history.
+select pg_temp.check('management: archives a candidate',
+  pg_temp.affected($q$update public.candidates set deleted_at = now() where name = 'Matrix Candidate Sample'$q$) = 1);
+select pg_temp.check('management: the archived candidate appears in Archived records, with who archived it',
+  pg_temp.rows_of($q$select * from public.archived_records where table_name = 'candidates' and label = 'Matrix Candidate Sample' and archived_by_name = 'Mgmt Sample'$q$) = 1);
+select pg_temp.check('management: restores the candidate',
+  pg_temp.affected($q$update public.candidates set deleted_at = null where name = 'Matrix Candidate Sample'$q$) = 1);
+select pg_temp.check('history: investor conversations and compliance items are recorded',
+  pg_temp.rows_of($q$select * from public.audit_list l join public.investor_conversations i on i.id = l.record_id
+    where l.table_name = 'investor_conversations' and l.action = 'insert'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.audit_list l join public.compliance_items c on c.id = l.record_id
+    where l.table_name = 'compliance_items' and c.title = 'Matrix Compliance Sample'$q$) = 2);
+select pg_temp.check('reassign: counts investor conversations, candidates and compliance items',
+  pg_temp.rows_of($q$select * from public.reassign_counts('00000000-0000-0000-0000-00000000000a')
+    where investors >= 1 and candidates >= 1 and compliance >= 1$q$) = 1);
+reset role;
+
+-- The team: nothing, from any table or view.
+create temp table mgmt_views (name text);
+grant select on mgmt_views to public;
+insert into mgmt_views values ('investor_list'), ('candidate_list'), ('compliance_list'), ('ei_list'), ('ei_summary'), ('ei_monthly');
+
+select pg_temp.check('every view built on the four tables has been reviewed for the team',
+  not exists (
+    select distinct v.relname
+    from pg_depend d
+    join pg_rewrite r on r.oid = d.objid
+    join pg_class v on v.oid = r.ev_class
+    join pg_class t on t.oid = d.refobjid
+    where t.relname in ('investor_conversations', 'candidates', 'compliance_items', 'ei_disbursements', 'ei_list')
+      and v.relnamespace = 'public'::regnamespace and v.relkind = 'v'
+      and v.relname not in (select name from mgmt_views)
+      and v.relname not in ('archived_records', 'ei_summary', 'ei_monthly')));
+select pg_temp.check('every function that mentions the four tables has been reviewed for the team',
+  not exists (
+    select 1 from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.prosrc ~ '(investor_conversations|candidates|compliance_items|ei_disbursements)'
+      and p.proname not in ('reassign_counts', 'reassign_owner')));
+
+create function pg_temp.team_sees_nothing(who text) returns void language plpgsql as $$
+declare v text;
+begin
+  perform pg_temp.check(who || ': reads no investor conversations, candidates, compliance items or EI payments',
+    pg_temp.rows_of('select * from public.investor_conversations') = 0
+    and pg_temp.rows_of('select * from public.candidates') = 0
+    and pg_temp.rows_of('select * from public.compliance_items') = 0
+    and pg_temp.rows_of('select * from public.ei_disbursements') = 0);
+  for v in select name from mgmt_views loop
+    perform pg_temp.check(format('%s: reads nothing from %s', who, v), pg_temp.rows_of(format('select * from public.%I', v)) = 0);
+  end loop;
+  perform pg_temp.check(who || ': archived records show none of them',
+    pg_temp.rows_of($q$select * from public.archived_records
+      where table_name in ('investor_conversations', 'candidates', 'compliance_items', 'ei_disbursements')$q$) = 0);
+  perform pg_temp.check(who || ': history shows none of them',
+    pg_temp.rows_of($q$select * from public.audit_list
+      where table_name in ('investor_conversations', 'candidates', 'compliance_items', 'ei_disbursements')$q$) = 0);
+  perform pg_temp.check(who || ': cannot read the EI commitment',
+    pg_temp.rows_of($q$select * from public.settings where key = 'ei_annual_commitment'$q$) = 0);
+  perform pg_temp.check(who || ': cannot count them through reassign',
+    pg_temp.refused($q$select * from public.reassign_counts('00000000-0000-0000-0000-00000000000a')$q$));
+  perform pg_temp.check(who || ': cannot add any of them',
+    pg_temp.refused($q$insert into public.investor_conversations (name) values ('Team Investor Sample')$q$)
+    and pg_temp.refused($q$insert into public.candidates (name) values ('Team Candidate Sample')$q$)
+    and pg_temp.refused($q$insert into public.compliance_items (title) values ('Team Compliance Sample')$q$)
+    and pg_temp.refused($q$insert into public.ei_disbursements (investee, month, amount) values ('Team Investee', date '2026-05-01', 1)$q$));
+  perform pg_temp.check(who || ': cannot change or archive any of them',
+    pg_temp.affected($q$update public.investor_conversations set notes = 'x'$q$) = 0
+    and pg_temp.affected($q$update public.candidates set deleted_at = now()$q$) = 0
+    and pg_temp.affected($q$update public.compliance_items set status = 'filed'$q$) = 0
+    and pg_temp.affected($q$update public.ei_disbursements set amount = 1$q$) = 0);
+end $$;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.team_sees_nothing('team');
+select pg_temp.check('team: still reads the other settings', pg_temp.rows_of($q$select * from public.settings where key = 'stale_days'$q$) = 1);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.team_sees_nothing('second team member');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: reads nothing from the management modules',
+  pg_temp.rows_of('select * from public.investor_list') = 0 and pg_temp.rows_of('select * from public.compliance_list') = 0
+  and pg_temp.rows_of('select * from public.ei_summary') = 0);
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: reads nothing from the management modules',
+  pg_temp.refused('select * from public.investor_list') or pg_temp.rows_of('select * from public.investor_list') = 0);
+reset role;
+select pg_temp.check('team checks changed nothing',
+  not exists (select 1 from public.investor_conversations where name like 'Team %')
+  and (select status from public.compliance_items where title = 'Matrix Compliance Sample') = 'pending');
+
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -1066,6 +1246,22 @@ insert into matrix_sql values
   ('audit_log', 'insert', $q$insert into public.audit_log (table_name, record_id, action) values ('companies', gen_random_uuid(), 'insert')$q$),
   ('audit_log', 'update', $q$update public.audit_log set action = action$q$),
   ('audit_log', 'delete', $q$delete from public.audit_log$q$),
+  ('candidates', 'select', $q$select * from public.candidates$q$),
+  ('candidates', 'insert', $q$insert into public.candidates (name) values ('Matrix row sample')$q$),
+  ('candidates', 'update', $q$update public.candidates set notes = 'Matrix'$q$),
+  ('candidates', 'delete', $q$delete from public.candidates$q$),
+  ('compliance_items', 'select', $q$select * from public.compliance_items$q$),
+  ('compliance_items', 'insert', $q$insert into public.compliance_items (title) values ('Matrix row sample')$q$),
+  ('compliance_items', 'update', $q$update public.compliance_items set notes = 'Matrix'$q$),
+  ('compliance_items', 'delete', $q$delete from public.compliance_items$q$),
+  ('ei_disbursements', 'select', $q$select * from public.ei_disbursements$q$),
+  ('ei_disbursements', 'insert', $q$insert into public.ei_disbursements (investee, month, amount) values ('Matrix row sample', date '2026-05-01', 1)$q$),
+  ('ei_disbursements', 'update', $q$update public.ei_disbursements set notes = 'Matrix'$q$),
+  ('ei_disbursements', 'delete', $q$delete from public.ei_disbursements$q$),
+  ('investor_conversations', 'select', $q$select * from public.investor_conversations$q$),
+  ('investor_conversations', 'insert', $q$insert into public.investor_conversations (name) values ('Matrix row sample')$q$),
+  ('investor_conversations', 'update', $q$update public.investor_conversations set notes = 'Matrix'$q$),
+  ('investor_conversations', 'delete', $q$delete from public.investor_conversations$q$),
   ('companies', 'select', $q$select * from public.companies$q$),
   ('companies', 'insert', $q$insert into public.companies (name) values ('Matrix Sample Co')$q$),
   ('companies', 'update', $q$update public.companies set notes = 'Matrix' where id = 'C1'$q$),
@@ -1130,7 +1326,11 @@ select pg_temp.run_matrix('management',
   'profiles:select=rows profiles:insert=refused profiles:update=rows profiles:delete=none '
   'settings:select=rows settings:insert=rows settings:update=rows settings:delete=none '
   'stages:select=rows stages:insert=rows stages:update=rows stages:delete=none '
-  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=none');
+  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=none '
+  'candidates:select=rows candidates:insert=rows candidates:update=rows candidates:delete=none '
+  'compliance_items:select=rows compliance_items:insert=rows compliance_items:update=rows compliance_items:delete=none '
+  'ei_disbursements:select=rows ei_disbursements:insert=rows ei_disbursements:update=rows ei_disbursements:delete=none '
+  'investor_conversations:select=rows investor_conversations:insert=rows investor_conversations:update=rows investor_conversations:delete=none');
 -- Management can read everyone's tasks but not change them.
 select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
 reset role;
@@ -1149,7 +1349,11 @@ select pg_temp.run_matrix('team',
   'profiles:select=rows profiles:insert=refused profiles:update=rows profiles:delete=none '
   'settings:select=rows settings:insert=refused settings:update=none settings:delete=none '
   'stages:select=rows stages:insert=refused stages:update=none stages:delete=none '
-  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=none');
+  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=none '
+  'candidates:select=none candidates:insert=refused candidates:update=none candidates:delete=none '
+  'compliance_items:select=none compliance_items:insert=refused compliance_items:update=none compliance_items:delete=none '
+  'ei_disbursements:select=none ei_disbursements:insert=refused ei_disbursements:update=none ei_disbursements:delete=none '
+  'investor_conversations:select=none investor_conversations:insert=refused investor_conversations:update=none investor_conversations:delete=none');
 -- What the team cannot touch: other people's records.
 select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
 select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');

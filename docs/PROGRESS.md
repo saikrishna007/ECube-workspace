@@ -276,6 +276,39 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - **Security review:** no `.env` file, service role key or other secret is in the files or the git history. Every table has row level security and policies, and the checks fail if one does not. `npm run check:security` now scans the tracked files for secrets and prints only file names; a planted fake key was caught.
   - **Checks:** 532 database checks, 128 unit tests, the browser checks for Prompts 7, 8 and 9, engagements, companies and sign-in, 27 accessibility checks, 20 speed checks, and the offline notice. All pass.
 
+- **Prompt 11 (15 Dec 2026): Management modules.** Investor conversations, Candidates, Compliance and the EI tracker, for management only.
+  - **Database (migration 013):**
+    - four tables, `investor_conversations`, `candidates`, `compliance_items` and `ei_disbursements`, with management-only rules on every one;
+    - views that also check for management;
+    - change history on all four. The prompt asked for investors and compliance; candidates and EI were added at no cost.
+    - The EI commitment setting is now hidden from the team.
+    - Archived records and Reassign owner cover the new records.
+    - The prompt named this migration 009; that number was taken, so it is 013.
+  - **Screens:**
+    - **Investor conversations:** a board with a column per status (In progress, Onboard, Stalled, Closed) and lanes by Owner or Type, plus a list view, filters, add, edit, archive and restore. The detail page has notes, change history and "Contacted today".
+    - **Candidates:** a board with a column per stage (Review to Rejected) and lanes by Owner or Role, plus a list view and the same actions.
+    - **Compliance:** opens on a list with the most urgent first: Overdue (with days late), Due soon (with days left, within the 14-day setting), Later, No due date, then Filed. Tiles count Overdue and Due soon, and each opens the filtered list. There is also a board by status. "Mark as verified" records who checked the item and when; the database fills in the name and time.
+    - **EI tracker:** tiles for this year's commitment, Actual paid, share paid (with a bar) and still planned; a monthly chart of Actual against Planned; and the payment log, with add, edit, archive and restore in a pop-up form.
+    - The three record modules share one set of screens (`src/modules/records/`), so they behave the same way.
+  - **Chart:** the first chart in the app, `src/ui/BarChart.tsx`. It has a legend, a hover box with exact amounts, its source and as-of date, and a "Show as table" view of the same numbers. Its colours (cyan for Actual, violet for Planned) passed a colour-blindness check. The teal used elsewhere was too grey for bars.
+  - **Checks:**
+    - 667 database checks, 135 of them new:
+      - every table read, added, changed and deleted by every role;
+      - management can use all four;
+      - the team reads nothing from the tables, any view, Archived records, the history or the EI setting, and cannot count records through Reassign;
+      - Due soon and Overdue on fixed dates, including the 14-day edge, filed items, items with no date and the year end;
+      - the verifier stamp;
+      - EI totals (Actual only, this year only, archived payments left out, dollar payments with no rate flagged);
+      - two checks that fail if a new view or function touching these tables is added without review.
+    - Three deliberate breaks were each caught: a loosened access rule, a leaky view and a function reading a table.
+    - 147 unit tests, 20 of them new.
+    - 58 browser checks for this prompt, as a team user and as management. The browser checks for Prompts 7, 8 and 9, engagements, companies, sign-in, offline and speed still pass.
+    - 37 accessibility checks pass, and a page scan of the new screens at desktop and phone width found no text under 12px and no banned colours.
+  - **Fixed along the way:**
+    - date fields showed no focus ring when reached with the keyboard (every date field in the app);
+    - row buttons in tables were cut off on phones; they now stack.
+  - **App size:** libraries now load as separate files that browsers keep between releases. The main script is 43 kB. The chart code (about 120 kB compressed) loads only on the EI tracker.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -335,6 +368,12 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Every link column gets an index.** The database checks fail if one is missing.
 - **Modules load when first opened** (split by route). Today loads with the app.
 
+- **Management records** (investors, candidates, compliance, EI) are management only with no exceptions, including the views, the history, Archived records and Reassign. Only management people are offered as owners.
+- **Compliance urgency** is worked out from the due date, never stored: Overdue after the due date, Due soon from the due date back 14 days (the setting), Filed items never late.
+- **Verification** is recorded by the database: whoever presses Mark as verified, at that time. "Source last checked" is set at the same time; an automatic checker (roadmap) would set only that.
+- **EI:** the commitment is one setting for the current financial year; totals count Actual payments of this April–March year only. Dollar payments use the US dollar rate setting and are flagged when it is missing.
+- **EI months:** a payment is entered by any day in its month and counted for the whole month.
+
 ## Open issues
 
 ### Decisions needed from the SPOC
@@ -362,7 +401,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     |---|---|
     | 14 to 20 Dec | 0 to 6 (done 14 Dec) |
     | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 and 8 done 14 Dec, 9 and 10 done 15 Dec) |
-    | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 |
+    | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 (11 done 15 Dec) |
     | 4 to 10 Jan | 14, 17, 18, 19, 23, 25 |
 
 ### Environment notes
@@ -412,6 +451,23 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 33. **After a large import, refresh the database statistics.** Migration 012 removes the worst slowdown, but after loading thousands of rows it is still good practice to run `analyze;` once in the SQL editor. `docs/DATA_LOADING.md` says so.
 34. **Not checked here:** screen-reader use with real readers (NVDA, VoiceOver) and real phones. The scan covers labels, names and focus, not how a reader announces each screen. Worth a short session with one person during the pilot.
 35. **Ending sessions** after removing someone's access is still a manual step in the Supabase dashboard (unchanged from Prompt 8).
+
+### Questions from Prompt 11 (for the SPOC; the build works either way)
+
+36. **EI commitment by year:** only this year's commitment is kept, so earlier years cannot show a share paid. Should commitments be kept per financial year?
+37. **Investor type and candidate source** are free text with suggestions. Should they be fixed lists?
+38. **Compliance on Today:** overdue and due-soon items are not on the Today page yet. They could be added with the dashboard (Prompt 13).
+39. **EI numbers in the demo disagree** (item 5 of "Numbers that disagree" in `docs/DEMO_NOTES.md`): the demo shows ₹22.5 L disbursed but its log adds up to ₹19.6 L. The tracker always shows the log's total.
+
+## Check by hand (Prompt 11)
+
+On the test project, after applying migration 013 and `supabase/seed/013_sample_management.sql`. Use sample data only. Section 8a of `docs/TEST_CHECKLIST.md` has the full list; the most important:
+1. Sign in as a real team member. Investor conversations, Compliance, Candidates and EI tracker are not in the menu, and typing `/investors`, `/compliance`, `/candidates` or `/ei` sends you back to Today.
+2. Sign in as management. Investor conversations opens on a status board; switch lanes to Type and the view to List.
+3. Compliance: the overdue sample is first, then the two due soon. Change one item's due date to yesterday, then to 14 and 15 days from today, and check Overdue, Due soon and Later. Press Mark as verified: your name and the time appear.
+4. EI tracker: the share paid equals Actual divided by the commitment. Add a payment and see the totals and the chart change; archive it and they go back. Try Show as table.
+5. Admin, Archived records shows the archived payment, and Restore brings it back.
+6. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line should say PASS.
 
 ## Check by hand (Prompt 10)
 

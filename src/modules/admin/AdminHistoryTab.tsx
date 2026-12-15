@@ -3,6 +3,7 @@ import { ChangeLog, EmptyState, ErrorMessage, Loading, type ChangeLogEntry } fro
 import { copy } from '../../copy/en';
 import { useNameLookups, useTableHistory } from '../history/api';
 import { fieldLabel, plainValue, whoText, type AuditRow } from '../history/rules';
+import { reassignParts } from './rules';
 
 const t = copy.admin.adminHistory;
 const h = copy.history;
@@ -35,7 +36,17 @@ export function AdminHistoryTab() {
         ...base,
         action: h.actions.reassign,
         tone: 'info',
-        summary: t.reassignText(Number(v.companies ?? 0), Number(v.engagements ?? 0), person(r.old_values?.owner_id), person(v.owner_id)),
+        summary: t.reassignText(
+          reassignParts({
+            companies: Number(v.companies ?? 0),
+            engagements: Number(v.engagements ?? 0),
+            investors: Number(v.investors ?? 0),
+            candidates: Number(v.candidates ?? 0),
+            compliance: Number(v.compliance ?? 0),
+          }),
+          person(r.old_values?.owner_id),
+          person(v.owner_id),
+        ),
         changes: [],
       };
     }

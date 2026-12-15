@@ -1,4 +1,6 @@
 import { copy } from '../../copy/en';
+import { formatDateTime } from '../../lib/format';
+import type { ChangeLogEntry } from '../../ui/ChangeLog';
 
 /** Turns history rows into readable changes. Pure, no React. */
 
@@ -74,3 +76,24 @@ export function historyEntries(rows: AuditRow[], format: ValueFormatter, hidden:
   }
   return out;
 }
+
+const TONE: Record<HistoryEntry['action'], ChangeLogEntry['tone']> = {
+  insert: 'success',
+  update: 'neutral',
+  archive: 'warning',
+  restore: 'info',
+  reassign: 'info',
+};
+
+/** History entries in the shape the ChangeLog component shows. */
+export function toChangeLog(entries: HistoryEntry[]): ChangeLogEntry[] {
+  return entries.map((e) => ({
+    id: e.id,
+    action: h.actions[e.action],
+    tone: TONE[e.action],
+    when: formatDateTime(e.at),
+    who: h.by(e.who),
+    changes: e.changes,
+  }));
+}
+

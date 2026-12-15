@@ -16,6 +16,10 @@ const EngagementsModule = lazy(() => import('../modules/engagements/EngagementsM
 const MeetingsPage = lazy(() => import('../modules/activities/MeetingsPage').then((m) => ({ default: m.MeetingsPage })));
 const WeeklyLogPage = lazy(() => import('../modules/activities/WeeklyLogPage').then((m) => ({ default: m.WeeklyLogPage })));
 const TasksPage = lazy(() => import('../modules/tasks/TasksPage').then((m) => ({ default: m.TasksPage })));
+const InvestorsModule = lazy(() => import('../modules/investors/InvestorsModule').then((m) => ({ default: m.InvestorsModule })));
+const CandidatesModule = lazy(() => import('../modules/candidates/CandidatesModule').then((m) => ({ default: m.CandidatesModule })));
+const ComplianceModule = lazy(() => import('../modules/compliance/ComplianceModule').then((m) => ({ default: m.ComplianceModule })));
+const EiPage = lazy(() => import('../modules/ei/EiPage').then((m) => ({ default: m.EiPage })));
 const AdminPage = lazy(() => import('../modules/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -30,6 +34,10 @@ const BUILT: Partial<Record<ModuleId, ReactNode>> = {
   weekly: <WeeklyLogPage />,
   meetings: <MeetingsPage />,
   tasks: <TasksPage />,
+  investors: <InvestorsModule />,
+  candidates: <CandidatesModule />,
+  compliance: <ComplianceModule />,
+  ei: <EiPage />,
 };
 
 export function App() {

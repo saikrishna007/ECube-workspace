@@ -13,6 +13,10 @@ type Kind = 'all' | (typeof RESTORABLE)[number];
 function pathOf(r: ArchivedRow): string | null {
   if (r.table_name === 'companies') return `/companies/${r.id}`;
   if (r.table_name === 'engagements') return `/${(r.detail ?? '').toLowerCase() === 'sem' ? 'sem' : 'cb'}/${r.id}`;
+  if (r.table_name === 'investor_conversations') return `/investors/${r.id}`;
+  if (r.table_name === 'candidates') return `/candidates/${r.id}`;
+  if (r.table_name === 'compliance_items') return `/compliance/${r.id}`;
+  if (r.table_name === 'ei_disbursements') return '/ei?archived=1';
   return null;
 }
 

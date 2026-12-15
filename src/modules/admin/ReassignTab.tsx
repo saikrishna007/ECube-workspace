@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Card, ConfirmDialog, ErrorMessage, FormField, Loading, Select, TextInput, useToast } from '../../ui';
 import { copy } from '../../copy/en';
 import { useProfiles, useReassign, useReassignCounts } from './api';
-import { adminErrorMessage, typedCountMatches } from './rules';
+import { adminErrorMessage, reassignParts, reassignTotal, typedCountMatches } from './rules';
 
 const t = copy.admin.reassign;
 
@@ -27,7 +27,7 @@ export function ReassignTab() {
 
   const people = profiles.data;
   const nameOf = (id: string) => people.find((p) => p.id === id)?.name ?? '';
-  const total = counts.data ? counts.data.companies + counts.data.engagements : 0;
+  const total = counts.data ? reassignTotal(counts.data) : 0;
 
   function open() {
     setError(null);
@@ -88,7 +88,7 @@ export function ReassignTab() {
           <ErrorMessage message={t.loadError} onRetry={() => void counts.refetch()} />
         ) : (
           <p className="ui-lead" aria-live="polite">
-            {total === 0 ? t.nothing : t.counts(counts.data.companies, counts.data.engagements)}
+            {total === 0 ? t.nothing : t.counts(reassignParts(counts.data))}
           </p>
         ))}
       {error && <ErrorMessage message={error} />}

@@ -204,3 +204,19 @@
     align-items: stretch;
   }
 }
+
+/* Progress meter inside a stat tile, e.g. share of a commitment paid. */
+.ui-meter {
+  display: block;
+  height: 6px;
+  margin-top: var(--sp-1);
+  background: var(--c-neutral-soft);
+  border-radius: var(--radius-pill);
+  overflow: hidden;
+}
+.ui-meter__fill {
+  display: block;
+  height: 100%;
+  background: var(--c-series-6);
+  border-radius: var(--radius-pill);
+}

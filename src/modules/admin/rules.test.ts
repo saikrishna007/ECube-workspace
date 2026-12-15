@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { copy } from '../../copy/en';
-import { adminErrorMessage, isRestorable, parseSetting, typedCountMatches, userInput } from './rules';
+import { adminErrorMessage, isRestorable, parseSetting, reassignParts, reassignTotal, typedCountMatches, userInput } from './rules';
 
 describe('people', () => {
   it('tidies the name and lower-cases the email', () => {
@@ -57,5 +57,16 @@ describe('reassign confirmation', () => {
   it('restores only known tables', () => {
     expect(isRestorable('companies')).toBe(true);
     expect(isRestorable('allowed_users')).toBe(false);
+  });
+});
+
+describe('reassignParts', () => {
+  it('names only the kinds a person owns', () => {
+    expect(reassignParts({ companies: 2, engagements: 1, investors: 0, candidates: 3, compliance: 0 })).toBe('2 companies, 1 engagement and 3 candidates');
+    expect(reassignParts({ compliance: 1 })).toBe('1 compliance item');
+    expect(reassignParts({ investors: 2, compliance: 2 })).toBe('2 investor conversations and 2 compliance items');
+  });
+  it('adds up every kind', () => {
+    expect(reassignTotal({ companies: 1, engagements: 2, investors: 3, candidates: 4, compliance: 5 })).toBe(15);
   });
 });

@@ -89,7 +89,34 @@ export function typedCountMatches(typed: string, total: number): boolean {
 }
 
 /** Tables whose archived rows can be restored from the Archived records tab. */
-export const RESTORABLE = ['companies', 'contacts', 'engagements', 'activities'] as const;
+export const RESTORABLE = [
+  'companies',
+  'contacts',
+  'engagements',
+  'activities',
+  'investor_conversations',
+  'candidates',
+  'compliance_items',
+  'ei_disbursements',
+] as const;
 export function isRestorable(table: string): table is (typeof RESTORABLE)[number] {
   return (RESTORABLE as readonly string[]).includes(table);
+}
+
+export const REASSIGN_KINDS = ['companies', 'engagements', 'investors', 'candidates', 'compliance'] as const;
+export type ReassignCounts = Record<(typeof REASSIGN_KINDS)[number], number>;
+
+export function reassignTotal(c: ReassignCounts): number {
+  return REASSIGN_KINDS.reduce((sum, k) => sum + (c[k] ?? 0), 0);
+}
+
+/** "2 companies, 1 engagement and 3 candidates": kinds with none are left out. */
+export function reassignParts(c: Partial<ReassignCounts>): string {
+  const names = copy.admin.adminHistory.reassignKinds;
+  const parts = REASSIGN_KINDS.filter((k) => (c[k] ?? 0) > 0).map((k) => {
+    const n = c[k] ?? 0;
+    return `${n} ${names[k][n === 1 ? 0 : 1]}`;
+  });
+  if (parts.length === 0) return `0 ${names.companies[1]}`;
+  return parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }

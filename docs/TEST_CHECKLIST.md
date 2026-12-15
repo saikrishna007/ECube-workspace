@@ -107,6 +107,24 @@ The **Typed address** rows mean: type the address straight into the browser's ad
 | 8.8 | Feedback: the team user's message shows with its page; Mark done. | [ ] | — |
 | 8.9 | Admin history lists people, settings, imports and reassignments. | [ ] | — |
 
+## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
+
+Load `supabase/seed/013_sample_management.sql` on the test project first.
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8a.1 | The Management menu shows Investor conversations, Compliance, Candidates and EI tracker for management, and none of them for the team. | [ ] | [ ] |
+| 8a.2 | Typed addresses `/investors`, `/candidates/new`, `/compliance` and `/ei` as Team: sent back to Today with a plain message. | — | [ ] |
+| 8a.3 | Investor conversations open on a board with In progress, Onboard, Stalled and Closed columns; lanes switch between Owner and Type; List shows the same records. | [ ] | — |
+| 8a.4 | Add a conversation, edit it, press Contacted today, archive it, find it with Show archived, restore it. Its Change history lists each step. | [ ] | — |
+| 8a.5 | Candidates open on a board with the six stages; lanes switch between Owner and Role. Add, edit, archive and restore a candidate. | [ ] | — |
+| 8a.6 | Compliance opens on the list, most urgent first: Overdue (with days late), Due soon (with days left), Later, No due date, then Filed. The tiles count Overdue and Due soon, and each tile opens the filtered list. | [ ] | — |
+| 8a.7 | Change a compliance item's due date to yesterday: it shows Overdue. Change it to 14 days from today: Due soon. 15 days: Later. Mark it Filed: Filed, never late. | [ ] | — |
+| 8a.8 | Mark as verified on a compliance item: Last verified shows your name and the time. A source link without https:// is refused with a plain message. | [ ] | — |
+| 8a.9 | EI tracker: the tiles show the commitment from Admin, Settings, the Actual total, the share paid with its bar, and what is still planned. Add a payment and the totals change; archive it and they go back. | [ ] | — |
+| 8a.10 | EI chart: twelve months from April, Actual and Planned with a legend, a hover box with exact amounts, the source and as-of date, and Show as table with the same numbers. | [ ] | — |
+| 8a.11 | Admin, Archived records lists archived investor conversations, candidates, compliance items and EI payments, and Restore works. Reassign owner counts investor conversations, candidates and compliance items too. | [ ] | — |
+
 ## 9. Keyboard and screen size
 
 | # | Check | Management | Team |
