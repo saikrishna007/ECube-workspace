@@ -1833,6 +1833,155 @@ select pg_temp.check('019: a function made later is open to signed-in people (it
 drop function public.zz_made_later_fn();
 drop table public.zz_made_later;
 
+-- ================= 020 AI foundation =================
+-- AI is off until management turns it on. ai_start() refuses when it is off,
+-- for people not on the list, and past either daily limit. Usage rows are
+-- written only through ai_start() and ai_finish(). Proposals: own or
+-- management; content fixed; reviewed once; the same one cannot be stored twice.
+
+create function pg_temp.message_of(q text) returns text language plpgsql as $$
+begin
+  execute q;
+  return 'ok';
+exception when others then
+  return sqlerrm;
+end $$;
+
+select pg_temp.check('020: AI starts switched off, on Cloudflare with the Gemma model and limits of 30 and 300',
+  (select value from public.settings where key = 'ai_enabled') = 'false'::jsonb
+  and (select value #>> '{}' from public.settings where key = 'ai_provider') = 'cloudflare'
+  and (select value #>> '{}' from public.settings where key = 'ai_model') = '@cf/google/gemma-4-26b-a4b-it'
+  and (select value from public.settings where key = 'ai_daily_limit_per_user') = '30'::jsonb
+  and (select value from public.settings where key = 'ai_daily_limit_total') = '300'::jsonb);
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('020 team: AI off gives a clear Off answer and records nothing',
+  pg_temp.message_of($q$select public.ai_start('test')$q$) = 'ECUBE_AI_OFF'
+  and pg_temp.rows_of('select * from public.ai_usage') = 0);
+select pg_temp.check('020 team: cannot turn AI on',
+  (pg_temp.refused($q$update public.settings set value = 'true' where key = 'ai_enabled'$q$) or true)
+  and (select value from public.settings where key = 'ai_enabled') = 'false'::jsonb);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('020 management: settings refuse an unknown provider, an odd model name, a zero limit and a non-web address',
+  pg_temp.refused($q$update public.settings set value = '"openai"' where key = 'ai_provider'$q$)
+  and pg_temp.refused($q$update public.settings set value = '"gemma 4"' where key = 'ai_model'$q$)
+  and pg_temp.refused($q$update public.settings set value = '0' where key = 'ai_daily_limit_per_user'$q$)
+  and pg_temp.refused($q$update public.settings set value = '10001' where key = 'ai_daily_limit_total'$q$)
+  and pg_temp.refused($q$update public.settings set value = '"ftp://box:11434"' where key = 'ai_ollama_url'$q$)
+  and pg_temp.refused($q$update public.settings set value = '"yes"' where key = 'ai_enabled'$q$));
+select pg_temp.check('020 management: turns AI on and sets small limits for the test',
+  pg_temp.affected($q$update public.settings set value = 'true' where key = 'ai_enabled'$q$) = 1
+  and pg_temp.affected($q$update public.settings set value = '2' where key = 'ai_daily_limit_per_user'$q$) = 1
+  and pg_temp.affected($q$update public.settings set value = '3' where key = 'ai_daily_limit_total'$q$) = 1);
+reset role;
+
+-- A call from yesterday (UTC) does not count against today.
+insert into public.ai_usage (user_id, feature, model, started_at, outcome)
+values ('00000000-0000-0000-0000-00000000000b', 'test', 'fake', public.ai_day_start() - interval '1 minute', 'ok');
+
+create temp table ai_ids (who text, id uuid, info jsonb);
+grant all on ai_ids to public;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into ai_ids select 'team1', (x ->> 'id')::uuid, x from public.ai_start('test') x;
+insert into ai_ids select 'team2', (x ->> 'id')::uuid, x from public.ai_start('test') x;
+select pg_temp.check('020 team: a start returns the provider and model from settings, and how many calls are left',
+  (select info ->> 'provider' from ai_ids where who = 'team1') = 'cloudflare'
+  and (select info ->> 'model' from ai_ids where who = 'team1') = '@cf/google/gemma-4-26b-a4b-it'
+  and (select (info ->> 'left_today')::int from ai_ids where who = 'team1') = 1
+  and (select (info ->> 'left_today')::int from ai_ids where who = 'team2') = 0);
+select pg_temp.check('020 team: the third call today is refused (own limit 2; yesterday''s call not counted)',
+  pg_temp.message_of($q$select public.ai_start('test')$q$) = 'ECUBE_AI_LIMIT_USER');
+select pg_temp.check('020 team: a badly named feature is refused',
+  pg_temp.message_of($q$select public.ai_start('Bad Name')$q$) = 'ECUBE_AI_FEATURE');
+select pg_temp.check('020 team: cannot add, change or remove usage rows directly',
+  pg_temp.refused($q$insert into public.ai_usage (user_id, feature, model) values (auth.uid(), 'test', 'fake')$q$)
+  and pg_temp.refused($q$update public.ai_usage set outcome = 'ok'$q$)
+  and pg_temp.refused($q$delete from public.ai_usage$q$));
+select pg_temp.check('020 team: finishes their own call',
+  pg_temp.message_of(format($q$select public.ai_finish(%L, 1234, 'ok', 2)$q$, (select id from ai_ids where who = 'team1'))) = 'ok');
+select pg_temp.check('020 team: the call shows its outcome, time and attempts',
+  (select outcome = 'ok' and duration_ms = 1234 and attempts = 2 from public.ai_usage where id = (select id from ai_ids where who = 'team1')));
+select pg_temp.check('020 team: a call is finished only once, and only with a real outcome',
+  pg_temp.message_of(format($q$select public.ai_finish(%L, 1, 'ok', 1)$q$, (select id from ai_ids where who = 'team1'))) = 'ECUBE_AI_USAGE_NOT_FOUND'
+  and pg_temp.message_of(format($q$select public.ai_finish(%L, 1, 'started', 1)$q$, (select id from ai_ids where who = 'team2'))) = 'ECUBE_AI_OUTCOME');
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into ai_ids select 'mgmt1', (x ->> 'id')::uuid, x from public.ai_start('test') x;
+select pg_temp.check('020 management: the fourth call today is refused for everyone (total limit 3)',
+  pg_temp.message_of($q$select public.ai_start('test')$q$) = 'ECUBE_AI_LIMIT_TOTAL');
+select pg_temp.check('020 management: cannot finish someone else''s call',
+  pg_temp.message_of(format($q$select public.ai_finish(%L, 1, 'failed', 1)$q$, (select id from ai_ids where who = 'team2'))) = 'ECUBE_AI_USAGE_NOT_FOUND');
+select pg_temp.check('020 management: reads every call (4)', pg_temp.rows_of('select * from public.ai_usage') = 4);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('020 team: reads only their own calls (3), and no text is stored',
+  pg_temp.rows_of('select * from public.ai_usage') = 3
+  and not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'ai_usage'
+                  and column_name in ('input', 'output', 'text', 'prompt', 'reply')));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('020 left the company: cannot start a call', pg_temp.refused($q$select public.ai_start('test')$q$));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('020 outsider: cannot start a call', pg_temp.refused($q$select public.ai_start('test')$q$));
+reset role;
+
+-- Proposals
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('020 team: adds a pending proposal',
+  pg_temp.affected($q$insert into public.ai_proposals (type, target_record, payload, source_text, source_hash, model)
+    values ('engagement_update', '00000000-0000-0000-0000-0000000e0001', '{"next_action": "Call back"}', 'Sample note', repeat('b', 64), 'fake')$q$) = 1);
+select pg_temp.check('020 team: the same proposal cannot be stored twice',
+  pg_temp.sqlstate_of($q$insert into public.ai_proposals (type, target_record, payload, source_text, source_hash, model)
+    values ('engagement_update', '00000000-0000-0000-0000-0000000e0001', '{"next_action": "Other"}', 'Sample note', repeat('b', 64), 'fake')$q$) = '23505');
+select pg_temp.check('020 team: cannot add a proposal that is already accepted',
+  pg_temp.refused($q$insert into public.ai_proposals (type, payload, source_text, source_hash, model, status)
+    values ('engagement_update', '{}', 'Sample', repeat('c', 64), 'fake', 'accepted')$q$));
+select pg_temp.check('020 team: a proposal put in someone else''s name is saved as their own',
+  pg_temp.affected($q$insert into public.ai_proposals (type, payload, source_text, source_hash, model, created_by)
+    values ('contact_update', '{}', 'Sample', repeat('d', 64), 'fake', '00000000-0000-0000-0000-00000000000a')$q$) = 1);
+select pg_temp.check('020 team: ... and it shows as theirs',
+  (select created_by = auth.uid() from public.ai_proposals where type = 'contact_update'));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('020 management: adds its own proposal and reads all three',
+  pg_temp.affected($q$insert into public.ai_proposals (type, payload, source_text, source_hash, model)
+    values ('company_update', '{"sector": "Energy"}', 'Sample management note', repeat('e', 64), 'fake')$q$) = 1);
+select pg_temp.check('020 management: reads every proposal', pg_temp.rows_of('select * from public.ai_proposals') = 3);
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('020 team: sees only their own two proposals',
+  pg_temp.rows_of('select * from public.ai_proposals') = 2
+  and pg_temp.affected($q$update public.ai_proposals set status = 'rejected' where type = 'company_update'$q$) = 0);
+select pg_temp.check('020 team: the content of a proposal never changes',
+  pg_temp.refused($q$update public.ai_proposals set payload = '{"next_action": "Changed"}' where type = 'engagement_update'$q$));
+select pg_temp.check('020 team: accepts their proposal',
+  pg_temp.affected($q$update public.ai_proposals set status = 'accepted' where type = 'engagement_update'$q$) = 1);
+select pg_temp.check('020 team: accepting records who and when',
+  (select reviewed_by = auth.uid() and reviewed_at is not null from public.ai_proposals where type = 'engagement_update'));
+select pg_temp.check('020 team: a reviewed proposal cannot be reviewed again, or removed',
+  pg_temp.refused($q$update public.ai_proposals set status = 'rejected' where type = 'engagement_update'$q$)
+  and pg_temp.refused($q$delete from public.ai_proposals$q$));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('020 left the company: reads and adds no proposal',
+  pg_temp.rows_of('select * from public.ai_proposals') = 0
+  and pg_temp.refused($q$insert into public.ai_proposals (type, payload, source_text, source_hash, model) values ('x', '{}', 'Sample', repeat('f', 64), 'fake')$q$));
+reset role;
+
+-- Back to the shipped limits, AI left on so the access matrix can start calls.
+update public.settings set value = '30' where key = 'ai_daily_limit_per_user';
+update public.settings set value = '300' where key = 'ai_daily_limit_total';
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -1955,7 +2104,15 @@ insert into matrix_sql values
   ('module_visits', 'select', $q$select * from public.module_visits$q$),
   ('module_visits', 'insert', $q$insert into public.module_visits (module) values ('search')$q$),
   ('module_visits', 'update', $q$update public.module_visits set module = 'sem'$q$),
-  ('module_visits', 'delete', $q$delete from public.module_visits$q$);
+  ('module_visits', 'delete', $q$delete from public.module_visits$q$),
+  ('ai_proposals', 'select', $q$select * from public.ai_proposals$q$),
+  ('ai_proposals', 'insert', $q$insert into public.ai_proposals (type, payload, source_text, source_hash, model) values ('matrix_check', '{}', 'Matrix sample', repeat('9', 64), 'fake')$q$),
+  ('ai_proposals', 'update', $q$update public.ai_proposals set status = 'rejected' where status = 'pending'$q$),
+  ('ai_proposals', 'delete', $q$delete from public.ai_proposals$q$),
+  ('ai_usage', 'select', $q$select * from public.ai_usage$q$),
+  ('ai_usage', 'insert', $q$insert into public.ai_usage (user_id, feature, model) values (auth.uid(), 'matrix', 'fake')$q$),
+  ('ai_usage', 'update', $q$update public.ai_usage set outcome = 'ok'$q$),
+  ('ai_usage', 'delete', $q$delete from public.ai_usage$q$);
 update matrix_sql set q = replace(replace(q, '''E1''', '''00000000-0000-0000-0000-0000000e0001'''), '''C1''', '''00000000-0000-0000-0000-0000000c0001''');
 
 -- Runs one role's row of the matrix. expects: 'table:op=result,...'.
@@ -1991,7 +2148,9 @@ select pg_temp.run_matrix('management',
   'sheet_snapshots:select=rows sheet_snapshots:insert=rows sheet_snapshots:update=rows sheet_snapshots:delete=none '
   'fx_rates:select=rows fx_rates:insert=rows fx_rates:update=rows fx_rates:delete=none '
   'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none '
-  'module_visits:select=rows module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked');
+  'module_visits:select=rows module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked '
+  'ai_proposals:select=rows ai_proposals:insert=rows ai_proposals:update=rows ai_proposals:delete=refused '
+  'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused');
 -- Management can read everyone's tasks but not change them.
 select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
 reset role;
@@ -2018,7 +2177,9 @@ select pg_temp.run_matrix('team',
   'sheet_snapshots:select=rows sheet_snapshots:insert=refused sheet_snapshots:update=none sheet_snapshots:delete=none '
   'fx_rates:select=rows fx_rates:insert=refused fx_rates:update=none fx_rates:delete=none '
   'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none '
-  'module_visits:select=none module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked');
+  'module_visits:select=none module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked '
+  'ai_proposals:select=rows ai_proposals:insert=rows ai_proposals:update=rows ai_proposals:delete=refused '
+  'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused');
 -- What the team cannot touch: other people's records.
 select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
 select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');
@@ -2152,7 +2313,10 @@ insert into vf_sql (kind, name, q) values
   ('function', 'similar_companies', $q$select * from public.similar_companies('Sample', null)$q$),
   ('function', 'snapshot_rows_problem', $q$select * from public.snapshot_rows_problem('financials', '[]', 2026, current_date)$q$),
   ('function', 'today_ist', $q$select x from public.today_ist() x where x is not null$q$),
-  ('function', 'undo_import', $q$select * from public.undo_import(gen_random_uuid(), 1)$q$);
+  ('function', 'undo_import', $q$select * from public.undo_import(gen_random_uuid(), 1)$q$),
+  ('function', 'ai_day_start', $q$select x from public.ai_day_start() x where x is not null$q$),
+  ('function', 'ai_start', $q$select * from public.ai_start('matrix_check')$q$),
+  ('function', 'ai_finish', $q$select * from public.ai_finish(gen_random_uuid(), 1, 'ok', 1)$q$);
 -- Trigger functions can only run as triggers: nobody can call one directly.
 insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
 select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
@@ -2179,7 +2343,7 @@ update vf_sql set tm = 'allowed' where kind = 'view' and name in ('today_meeting
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied' where kind = 'function' and name in (
   'activity_ends_at', 'activity_starts_at', 'company_name_key', 'company_name_plain', 'compliance_due_state',
   'figures_disagree', 'freshness_of', 'fy_start_year', 'import_issue', 'import_touch_time', 'search_escape',
-  'search_snippet', 'snapshot_rows_problem', 'today_ist');
+  'search_snippet', 'snapshot_rows_problem', 'today_ist', 'ai_day_start');
 -- Management only (the function refuses everyone else).
 update vf_sql set mg = 'rows', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied' where kind = 'function' and name in (
   'backup_rows', 'backup_tables', 'export_rows', 'import_check', 'import_rows', 'log_export', 'monthly_check',
@@ -2188,6 +2352,9 @@ update vf_sql set mg = 'rows', tm = 'denied', lv = 'denied', os = 'denied', an =
 update vf_sql set mg = 'error', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied' where name = 'undo_import';
 -- Members only: the team member owns the sample engagement.
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'denied', os = 'denied', an = 'denied' where name in ('change_engagement_stage', 'note_visit');
+-- AI calls: members start one (AI is on); finishing an unknown call is refused as not found.
+update vf_sql set mg = 'rows', tm = 'rows', lv = 'denied', os = 'denied', an = 'denied' where name = 'ai_start';
+update vf_sql set mg = 'error', tm = 'error', lv = 'denied', os = 'denied', an = 'denied' where name = 'ai_finish';
 -- Answers about the caller, or reads through row level security: members get
 -- an answer, others get nothing.
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'none', os = 'none', an = 'denied' where name in

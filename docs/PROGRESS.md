@@ -661,6 +661,25 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - All earlier browser suites pass (p7 to p18, engagements, companies, sign-in, offline, 48 accessibility checks), and the font and colour scan is clean.
   - **Not done:** the second-person test and the checklist ticks are hand work (below). Nothing is deployed yet.
 
+- **Prompt 20 (15 Dec 2026): AI foundation (optional).** The plumbing only: no feature for end users yet. AI is **off** until management turns it on.
+  - **Migration 020:**
+    - settings `ai_provider` (cloudflare), `ai_model` (`@cf/google/gemma-4-26b-a4b-it`), `ai_daily_limit_per_user` (30), `ai_daily_limit_total` (300) and `ai_ollama_url`; `ai_enabled` stays false. The settings guard refuses unknown providers, odd model names, odd addresses and limits outside 1 to 1,000 (per person) or 10,000 (in all);
+    - `ai_proposals`: what the AI suggests, waiting for a person (pending, accepted, edited, rejected). The suggestion and its source are fixed once saved; a review records who and when, once. The same text for the same record is proposed only once. People see their own; management sees all. No deletes;
+    - `ai_usage`: one row per call (who, feature, model, time taken, tries, outcome). No text is stored. People see their own; management sees all. Nobody writes to it directly;
+    - `ai_start(feature)` checks the switch and both daily limits (the day starts at midnight UTC, when Cloudflare's free allowance resets) and records the call; `ai_finish(...)` records how it ended, only for the caller's own open call.
+  - **`src/ai/provider.ts`:** `callModel(feature, messages, schema)`. Provider and model come from settings. Each call: start (switch and limits), up to 2 tries with a 20-second limit each, a zod check of the reply, finish, and a log line with no text. Gemini (if ever given a key) is refused for anything but public text; Ollama only on a developer's computer.
+  - **`src/ai/runners.ts`:** Cloudflare (the `AI` binding, with Gemma's thinking switched off), Ollama, Gemini, and the usage calls made with the person's own sign-in token. No service role key anywhere.
+  - **`/api/ai/test`** (Pages Function): signed-in people only (token checked with Supabase); returns a plain message and status for off (503), limit reached (429), not allowed (403), broken reply (502) and timeout (504).
+  - **Admin, Settings, "AI":** the switch, provider, model, both limits, the Ollama address, calls made today, and a "Send test" box.
+  - **Spike** (`scripts/ai-spike.mjs`, 20 fake notes and 30 fake questions, `docs/AI_SPIKE.md`): with thinking off, 46 of 50 replies valid (92%), median 2.3 s, about 3.5 Neurons a call, so 300 calls a day use about 1,050 of the 10,000 free Neurons. The 4 failures were 30-second timeouts; every reply that arrived was valid. With thinking on (the model's default) every reply was cut off: 0 of 50.
+  - **Checks:**
+    - 1,489 database checks (91 new: defaults, switch, limits, yesterday not counted, finish rules, proposal rules, and the access matrix for both new tables and three functions), and 28 dashboard checks;
+    - 328 unit tests (24 new, including the five fake-model cases: good reply, broken JSON, timeout, limit reached, AI off);
+    - 16 checks of the real Pages Function under `wrangler pages dev` with a fake model and the local database (switch, sign-in, outsider, good, broken, both limits, Gemini refused, timeout, no text in the log);
+    - 14 browser checks of the Admin AI section;
+    - lint, build, the security check, and the earlier browser suites.
+  - **Not done:** the Workers AI binding on Cloudflare, turning AI on, and the dashboard Neurons reading are hand work (below).
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -683,6 +702,11 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Signed-out access (Prompt 19):** a signed-out visitor holds no database grant except `health_check()`. New tables, views and functions start closed to them. Every new view and function must be added to the access matrix, or the tests fail.
 - **Security headers (Prompt 19):** `public/_headers` sets a strict content security policy. A new outside address the app calls must be added to `connect-src` there.
 - **Offline lists and access changes (Prompt 19):** kept lists are wiped when a person is taken off the list or changes role, as well as on sign-out.
+- **AI limits (Prompt 20):** 30 calls a person and 300 in all each day, changeable in Admin. A day starts at midnight UTC (5:30 am IST), when Cloudflare's free Neurons reset.
+- **AI off until turned on (Prompt 20):** `ai_enabled` stays false on a new database; every AI call then answers "AI is switched off".
+- **One usage row per call (Prompt 20):** a retry is part of the same call and counts once against the limit.
+- **Gemma's thinking off (Prompt 20):** with it on, the reply budget is used up before the answer (0 of 50 in the spike).
+- **No AI text kept or logged (Prompt 20):** `ai_usage` and the log line hold only who, what feature, model, time and outcome. Proposals keep their source text, because a person must see what the suggestion came from.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -898,6 +922,27 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 78. **Boards draw every card.** With 3,000 deals the CB board draws 2,409 cards in 0.9 s. At about ten times that it would slow down; then add paging per lane.
 79. **exceljs advisories** (`npm audit`: 2 high, 6 moderate, all inside exceljs). Not reachable in the app, which only writes Excel files in the browser. npm's only fix breaks exports. Check again at each release.
 80. **Offline lists after removal:** a person taken off the list whose device stays offline can still read lists they had opened, for up to 24 hours. Accepted: they saw them while on the list.
+
+### Notes from Prompt 20 (AI; for the team)
+
+81. **The live AI binding is untested.** The spike used Cloudflare's REST address; the app uses the `AI` binding on Pages. The same settings are passed, but "Send test" after adding the binding is the proof (hand check 2).
+82. **Neurons per call from the dashboard.** The spike uses the figure Cloudflare returns with each reply (about 3.5). Compare with the Workers AI dashboard before and after a run, and fill the line in `docs/AI_SPIKE.md`.
+83. **A retry costs twice.** It counts once against the limit, but uses Neurons twice. At about 3.5 Neurons a try, even 300 calls that all retry stay under 2,100 of the 10,000.
+84. **Worst-case wait is about 40 seconds** (two 20-second tries). 4 of 50 spike calls got no reply within 30 seconds. Features built later should show a "still working" state.
+85. **Model availability.** Cloudflare can retire a model. The model is a setting in Admin: change it there (for example to `@cf/qwen/qwen3-30b-a3b-fp8`) and use "Send test". A different model may need other settings; Gemma needs thinking off.
+86. **Gemini needs a key** (`GEMINI_API_KEY` in Cloudflare) and is refused for ECube data by design: public text only.
+87. **Cloudflare's data terms.** Before any real text goes to Workers AI, ECube should read Cloudflare's terms on what it does with the text it is sent (whether it is stored or used for training) and accept them.
+
+## Check by hand (Prompt 20)
+
+1. Run migration 020 on ecube-test, then `supabase/tests/rls_checks.sql`: every line PASS, including "020: …".
+2. In Cloudflare: Pages project, Settings, Bindings, add **Workers AI** named `AI`; redeploy (see `docs/DEPLOYMENT.md`, section 9).
+3. Sign in as management, Admin, Settings, AI: it shows **Off**. Type a sentence into "Send test": the reply says AI is switched off.
+4. Turn AI **On**, save, and Send test again: a short summary comes back within a few seconds; "Calls today" goes up by one.
+5. Sign in as team: "Send test" is not there (Admin is management only); Admin history shows the switch change.
+6. Set the per-person limit to 1, Send test twice: the second says the daily limit is reached. Put it back to 30.
+7. Workers AI dashboard: note the Neurons used today before and after a spike run, and fill in the line in `docs/AI_SPIKE.md`.
+8. Read Cloudflare's Workers AI data terms and decide if they are acceptable for ECube text (open issue 87). Until then leave AI off on ecube-live.
 
 ## Check by hand (Prompt 19)
 

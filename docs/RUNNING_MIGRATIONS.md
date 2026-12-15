@@ -55,6 +55,7 @@ npm run test:db
 | 017_export_all.sql | not yet | not yet |
 | 018_health_and_usage.sql | not yet | not yet |
 | 019_signed_out_access.sql | not yet | not yet |
+| 020_ai_foundation.sql | not yet | not yet |
 
 ## Sample data (test project only)
 

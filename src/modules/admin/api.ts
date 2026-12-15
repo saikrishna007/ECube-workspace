@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { restoreRecord } from '../../lib/records';
 import { requireSupabase } from '../../lib/supabase';
 import type { SettingKey, UserInput } from './rules';
+import { AI_SETTING_KEYS, aiDayStart, readAiSettings, type AiSettingKey } from '../../ai/settings';
 
 /** Data access for the admin area. The database allows all of this to management only. */
 
@@ -130,6 +131,52 @@ export function useSaveSetting() {
       assertChanged(data);
     },
     onSuccess: invalidate,
+  });
+}
+
+// ---------- AI settings ----------
+
+export function useAiSettings() {
+  return useQuery({
+    queryKey: ['admin', 'ai-settings'],
+    queryFn: async () => {
+      const { data, error } = await requireSupabase().from('settings').select('key, value, description').in('key', [...AI_SETTING_KEYS]).is('deleted_at', null);
+      if (error) throw error;
+      const out: Record<string, unknown> = {};
+      for (const row of z.array(settingRow).parse(data)) out[row.key] = row.value;
+      return readAiSettings(out);
+    },
+  });
+}
+
+/** Saves each changed AI setting; the database checks each value again. */
+export function useSaveAiSettings() {
+  const invalidate = useInvalidate(['admin']);
+  return useMutation({
+    mutationFn: async (values: Partial<Record<AiSettingKey, boolean | string | number>>) => {
+      for (const [key, value] of Object.entries(values)) {
+        const { data, error } = await requireSupabase().from('settings').update({ value }).eq('key', key).select('key');
+        if (error) throw error;
+        assertChanged(data);
+      }
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** AI calls everyone made today (management reads all calls). */
+export function useAiCallsToday() {
+  return useQuery({
+    queryKey: ['admin', 'ai-today'],
+    queryFn: async () => {
+      const { count, error } = await requireSupabase()
+        .from('ai_usage')
+        .select('id', { count: 'exact', head: true })
+        .gte('started_at', aiDayStart().toISOString())
+        .is('deleted_at', null);
+      if (error) throw error;
+      return count ?? 0;
+    },
   });
 }
 

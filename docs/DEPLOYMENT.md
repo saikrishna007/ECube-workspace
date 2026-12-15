@@ -137,6 +137,26 @@ Each check also asks the database a one-line question. Supabase doesn't say whet
 
 Add the `SUPABASE_DB_URL` secret for **ecube-live** and run the backup once, as in `docs/BACKUP_RESTORE.md`, "Setting up the weekly backup". Until then, the Sunday run fails.
 
+## 9. AI (optional)
+
+AI is off until management turns it on. To make it work on Cloudflare:
+
+1. Cloudflare dashboard, **Workers & Pages**, the ECube project, **Settings**, **Bindings**, **Add**, **Workers AI**. Name it `AI` (exactly). Save, then redeploy.
+2. Sign in as management, **Admin**, **Settings**, **AI**. Check the model (default `@cf/google/gemma-4-26b-a4b-it`) and the limits (30 a person, 300 in all per day). Turn it **On** and save.
+3. Type a sentence into **Send test**. A short summary should come back within a few seconds.
+
+To turn AI off at once, set the switch to **Off**: every AI call then answers "AI is switched off".
+
+Cloudflare's free plan allows 10,000 Neurons a day; a test call uses about 3.5 (`docs/AI_SPIKE.md`). Usage shows on the Workers AI page of the dashboard.
+
+**On a developer's computer:** run Ollama, build the app, then
+
+```bash
+npx wrangler pages dev dist --binding AI_LOCAL_DEV=1
+```
+
+and set the provider to `ollama` in Admin (local only: the live site refuses it). Without `AI_LOCAL_DEV`, Ollama is refused.
+
 ## Done when
 
 - [ ] The live address opens, and both roles sign in (section 6).
@@ -144,3 +164,4 @@ Add the `SUPABASE_DB_URL` secret for **ecube-live** and run the backup once, as 
 - [ ] `/api/health` answers 200, and the uptime monitor shows Up.
 - [ ] The weekly backup has run once and is green.
 - [ ] ECube has signed off before any real data is loaded.
+- [ ] (If AI is used) the `AI` binding is added and Send test answers.

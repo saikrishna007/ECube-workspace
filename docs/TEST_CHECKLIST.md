@@ -161,6 +161,16 @@ Across modules:
 | 8.8 | Feedback: the team user's message shows with its page; Mark done. | [ ] | — |
 | 8.9 | Admin history lists people, settings, imports and reassignments. | [ ] | — |
 
+## 8i. AI switch and test (management only, optional)
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8i.1 | Admin, Settings, AI shows Off on a new database. Send test answers "AI is switched off". | [ ] | — |
+| 8i.2 | Turn it On: Send test returns a short summary; Calls today goes up by one. | [ ] | — |
+| 8i.3 | Per-person limit 1: the second Send test says the daily limit is reached. Put it back to 30. | [ ] | — |
+| 8i.4 | A per-person limit of 0 or 5000 is refused with a plain message. | [ ] | — |
+| 8i.5 | Typed address `/admin/settings` as Team: sent back with a plain message. | — | [ ] |
+
 ## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
 
 Load `supabase/seed/013_sample_management.sql` on the test project first.

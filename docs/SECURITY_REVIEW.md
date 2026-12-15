@@ -191,6 +191,18 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **S2. Voice.** In Chrome the browser maker (Google) turns speech into text. The app says so next to the Speak button, and typing always works. **Accepted** in Prompt 15. Do not dictate sensitive figures.
 
+## A. AI (Prompt 20)
+
+**A1. Whose rights.** The AI function checks the caller's own sign-in token with Supabase and records usage with that same token through `ai_start` and `ai_finish`. There is no service role key in the AI code; `npm run check:security` still finds none. **Fixed** (by design; checks in `rls_checks.sql` "020: …").
+
+**A2. Limits and switch.** The switch and both daily limits are checked in the database, under a lock, before any model is called, so a person cannot skip them from the browser. **Fixed** (database checks and the Pages Function run).
+
+**A3. What is kept.** Usage rows and log lines hold no text. Proposals keep their source text so a person can check the suggestion; they follow the same access rules (own, or management). **Accepted.**
+
+**A4. Where text goes.** Cloudflare Workers AI by default. Gemini is refused for ECube data in code (public text only), and Ollama works only on a developer's computer. Cloudflare's data terms must be read and accepted by ECube before real text is sent: until then AI stays **off** on live. **Open** (PROGRESS issue 87).
+
+**A5. Browser.** The browser only calls `/api/ai/test` on the same site; the security policy did not need a new address. **Fixed.**
+
 ## P. Before go-live
 
 **P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.
