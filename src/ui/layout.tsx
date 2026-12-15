@@ -137,9 +137,9 @@ export function Page({
 }
 
 /** A titled block on a page. */
-export function Section({ title, actions, children }: { title?: string; actions?: ReactNode; children: ReactNode }) {
+export function Section({ title, actions, id, children }: { title?: string; actions?: ReactNode; id?: string; children: ReactNode }) {
   return (
-    <section className="ui-section">
+    <section className="ui-section" id={id}>
       {(title || actions) && (
         <div className="ui-section__head">
           {title && <h2>{title}</h2>}

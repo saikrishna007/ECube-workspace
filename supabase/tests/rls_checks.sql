@@ -1193,6 +1193,272 @@ select pg_temp.check('team checks changed nothing',
   and (select status from public.compliance_items where title = 'Matrix Compliance Sample') = 'pending');
 
 
+-- ================= 014 finance =================
+-- Financials snapshots: every member reads. Statement of accounts: management
+-- only, from the table, every view and every function. Uploads are never
+-- edited, only archived. Totals are worked out by the views.
+-- Made-up figures (FY27, snapshot of 28 Aug 2026), chosen so the sums are easy to check.
+
+create function pg_temp.line(grp text, name text, type text, months numeric[], val numeric default null) returns jsonb language sql as $$
+  select jsonb_build_object('group', grp, 'name', name, 'type', type, 'value', val,
+    'months', (select jsonb_agg(months[g] order by g) from generate_series(1, 12) g));
+$$;
+-- True when the statement fails for any reason.
+create function pg_temp.fails(q text) returns boolean language plpgsql as $$
+begin
+  execute q;
+  return false;
+exception when others then
+  return true;
+end $$;
+
+create temp table fin_rows (name text, data jsonb);
+grant select on fin_rows to public;
+insert into fin_rows values
+  ('soa', jsonb_build_array(
+    pg_temp.line('revenue', 'CB revenue', 'actual', array[300000, 100000, 500000, 100000, 400000]),
+    pg_temp.line('revenue', 'CB revenue', 'budget', array_fill(300000::numeric, array[12])),
+    pg_temp.line('revenue', 'Advisory', 'actual', array[0, 50000, 100000, 20000, 200000]),
+    pg_temp.line('revenue', 'Advisory', 'budget', array_fill(100000::numeric, array[12])),
+    pg_temp.line('cost_of_delivery', 'Direct costs', 'actual', array[100000, 50000, 150000, 50000, 120000]),
+    pg_temp.line('cost_of_delivery', 'Direct costs', 'budget', array_fill(100000::numeric, array[12])),
+    pg_temp.line('operating_expenses', 'Salaries', 'actual', array_fill(400000::numeric, array[5])),
+    pg_temp.line('operating_expenses', 'Salaries', 'budget', array_fill(450000::numeric, array[12])),
+    pg_temp.line('bank', 'opening_balance', 'actual', array[350000]),
+    pg_temp.line('bank', 'equity_raised', 'actual', array[0, 8000000, 0, 0, 0]),
+    pg_temp.line('bank', 'closing_balance', 'actual', array[200000, 7900000, 6000000, 4000000, 280000]))),
+  ('fin', jsonb_build_array(
+    pg_temp.line('revenue', 'CB delivery', 'actual', array[300000, 100000, 500000, 100000, 400000]),
+    pg_temp.line('revenue', 'CB delivery', 'budget', array_fill(300000::numeric, array[12])),
+    pg_temp.line('revenue', 'Advisory', 'actual', array[0, 50000, 100000, 20000, 200000]),
+    pg_temp.line('revenue', 'Advisory', 'budget', array_fill(100000::numeric, array[12])),
+    pg_temp.line('ebitda', null, 'actual', array[-200000, -300000, 50000, -330000, 94000]),
+    pg_temp.line('ebitda', null, 'budget', array_fill(-150000::numeric, array[12])),
+    pg_temp.line('cash_balance', null, 'actual', array[200000, 7900000, 6000000, 4000000, 420000]),
+    pg_temp.line('confirmed_pipeline', 'Bear', null, null, 3200000),
+    pg_temp.line('deal', 'Finance Check Sample Co', 'Sample advisory', null, 500000),
+    pg_temp.line('deal', 'finance  check sample co', null, null, 550000),
+    pg_temp.line('deal', 'Nowhere Sample Co', null, null, 100000),
+    pg_temp.line('deal', 'Finance USD Sample Co', null, null, 840000)));
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into public.companies (id, name) values
+  ('00000000-0000-0000-0000-0000000c0f01', 'Finance Check Sample Co'),
+  ('00000000-0000-0000-0000-0000000c0f02', 'Finance USD Sample Co');
+insert into public.engagements (company_id, track, type, name, stage_id, owner_id, next_action, amount, currency) values
+  ('00000000-0000-0000-0000-0000000c0f01', 'cb', 'bespoke', 'Sample advisory', (select id from stage_ids where track = 'cb' and name = 'Prospect'),
+   '00000000-0000-0000-0000-00000000000a', 'Sample step', 500000, 'INR'),
+  ('00000000-0000-0000-0000-0000000c0f02', 'cb', 'bespoke', 'Sample dollar work', (select id from stage_ids where track = 'cb' and name = 'Prospect'),
+   '00000000-0000-0000-0000-00000000000a', 'Sample step', 10000, 'USD');
+update public.settings set value = '80' where key = 'usd_inr';
+
+select pg_temp.check('management: uploads a Statement of accounts and a Financials snapshot',
+  pg_temp.affected($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name, is_sample)
+    select 'statement_of_accounts', 2026, date '2026-08-28', data, 'soa_sample.csv', true from fin_rows where name = 'soa'$q$) = 1
+  and pg_temp.affected($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name, is_sample)
+    select 'financials', 2026, date '2026-08-28', data, 'financials_sample.csv', true from fin_rows where name = 'fin'$q$) = 1);
+select pg_temp.check('management: the upload records who and when, whatever is sent',
+  pg_temp.affected($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name, uploaded_by, fetched_at)
+    select 'financials', 2025, date '2026-03-31', data, 'older.csv', '00000000-0000-0000-0000-00000000000b', now() - interval '9 days' from fin_rows where name = 'fin'$q$) = 1);
+select pg_temp.check('management: uploaded_by and fetched_at are set by the database',
+  (select uploaded_by from public.sheet_snapshots where file_name = 'older.csv') = '00000000-0000-0000-0000-00000000000a'
+  and (select fetched_at from public.sheet_snapshots where file_name = 'older.csv') > now() - interval '1 minute');
+select pg_temp.check('the newest year is in use; older snapshots are kept',
+  (select file_name from public.snapshot_current where source = 'financials') = 'financials_sample.csv'
+  and pg_temp.rows_of($q$select * from public.sheet_snapshots where source = 'financials'$q$) = 2);
+select pg_temp.check('year to date runs April to August (the last month with actuals)',
+  (select through_no from public.snapshot_current where source = 'statement_of_accounts') = 5
+  and (select through_month from public.snapshot_current where source = 'financials') = date '2026-08-01');
+select pg_temp.check('the snapshot is old when its date is more than the setting''s days ago',
+  (select is_stale = (public.today_ist() - date '2026-08-28' > 35) and stale_days = 35 from public.snapshot_current where source = 'financials'));
+
+-- Statement of accounts maths: costs are negative, variance = actual - budget.
+select pg_temp.check('accounts: total revenue YTD 17,70,000 against budget 20,00,000, variance (2,30,000)',
+  (select ytd_actual = 1770000 and ytd_budget = 2000000 and variance = -230000 and full_year_budget = 4800000 from public.soa_totals where key = 'total_revenue'));
+select pg_temp.check('accounts: a cost line is negative and spending less than budget is a positive variance',
+  (select ytd_actual = -470000 and ytd_budget = -500000 and variance = 30000 from public.soa_lines where line = 'Direct costs'));
+select pg_temp.check('accounts: gross profit 13,00,000 against 15,00,000',
+  (select ytd_actual = 1300000 and ytd_budget = 1500000 and variance = -200000 from public.soa_totals where key = 'gross_profit'));
+select pg_temp.check('accounts: EBITDA YTD (7,00,000) against (7,50,000), variance 50,000; August EBITDA 80,000',
+  (select ytd_actual = -700000 and ytd_budget = -750000 and variance = 50000 and actual_months[5] = 80000 and actual_months[6] is null
+   from public.soa_totals where key = 'ebitda'));
+select pg_temp.check('accounts: lines keep the file order and carry twelve months',
+  (select array_agg(line order by line_no) from public.soa_lines) = array['CB revenue', 'Advisory', 'Direct costs', 'Salaries']
+  and (select cardinality(actual_months) from public.soa_lines where line = 'Salaries') = 12);
+select pg_temp.check('accounts: bank position 3,50,000 + 80,00,000 raised, closing 2,80,000 at end of August, other (80,70,000)',
+  (select opening_balance = 350000 and equity_raised = 8000000 and closing_balance = 280000 and closing_month = date '2026-08-01'
+     and other_movement = -8070000 from public.soa_bank));
+
+-- Financials
+select pg_temp.check('financials: revenue YTD 17,70,000 against 20,00,000; EBITDA (6,86,000) against (7,50,000)',
+  (select revenue_ytd_actual = 1770000 and revenue_ytd_budget = 2000000 and revenue_variance = -230000
+     and ebitda_ytd_actual = -686000 and ebitda_ytd_budget = -750000 and ebitda_variance = 64000
+   from public.financials_summary));
+select pg_temp.check('financials: cash 4,20,000 at August; confirmed pipeline 32,00,000 (Bear); sample flag kept',
+  (select cash_balance = 420000 and cash_month = date '2026-08-01' and pipeline_value = 3200000 and pipeline_name = 'Bear' and is_sample
+   from public.financials_summary));
+select pg_temp.check('financials: twelve months, budget for all, actual to August',
+  pg_temp.rows_of('select * from public.financials_monthly') = 12
+  and (select revenue_actual = 600000 and revenue_budget = 400000 from public.financials_monthly where month = date '2026-08-01')
+  and (select revenue_actual is null and revenue_budget = 400000 from public.financials_monthly where month_no = 12));
+select pg_temp.check('financials: revenue by business unit, year to date',
+  (select ytd_actual from public.financials_units where name = 'CB delivery') = 1400000
+  and (select ytd_actual from public.financials_units where name = 'Advisory') = 370000);
+
+-- Exchange rate: the stored rate wins over the setting.
+select pg_temp.check('rate: with no stored rate, the setting is used and named',
+  (select rate = 80 and source = 'setting' and as_of = public.today_ist() from public.fx_current)
+  and (select amount_inr from public.engagement_list where name = 'Sample dollar work') = 800000);
+
+-- Disagreements
+select pg_temp.check('mismatch rule: a rupee or more after rounding; a missing figure is not a disagreement',
+  public.figures_disagree(100, 101) and not public.figures_disagree(100.4, 100) and public.figures_disagree(100.5, 100)
+  and not public.figures_disagree(null, 5) and not public.figures_disagree(-200000, -200000.2));
+select pg_temp.check('mismatch: cash in August (4,20,000 against 2,80,000) and EBITDA in August only',
+  (select count(*) from public.finance_mismatches where kind = 'cash_balance') = 1
+  and (select financials_value = 420000 and other_value = 280000 and difference = 140000 and month = date '2026-08-01'
+       from public.finance_mismatches where kind = 'cash_balance')
+  and (select count(*) from public.finance_mismatches where kind = 'ebitda') = 1
+  and (select financials_value = 94000 and other_value = 80000 and type = 'actual' from public.finance_mismatches where kind = 'ebitda')
+  and not exists (select 1 from public.finance_mismatches where kind = 'revenue'));
+select pg_temp.check('mismatch: deals against the Workspace (name match ignores case and spaces)',
+  (select count(*) from public.finance_mismatches where kind like 'deal%') = 3
+  and (select financials_value = 550000 and other_value = 500000 and engagement_id is not null and track = 'cb'
+       from public.finance_mismatches where kind = 'deal' and name = 'finance  check sample co')
+  and exists (select 1 from public.finance_mismatches where kind = 'deal_not_found' and name = 'Nowhere Sample Co')
+  and (select other_value = 800000 from public.finance_mismatches where name = 'Finance USD Sample Co'));
+select pg_temp.check('management: adds a rate for today',
+  pg_temp.affected($q$insert into public.fx_rates (rate_date, rate, source) values (public.today_ist(), 84, 'Sample rate')$q$) = 1);
+select pg_temp.check('rate: the stored rate is used and named; rupee figures follow it',
+  (select rate = 84 and source = 'rates' and as_of = public.today_ist() from public.fx_current)
+  and (select amount_inr from public.engagement_list where name = 'Sample dollar work') = 840000
+  and not exists (select 1 from public.finance_mismatches where name = 'Finance USD Sample Co'));
+select pg_temp.check('rate: one per day, none in the future, none above 1,000, and a saved rate is never edited',
+  pg_temp.fails($q$insert into public.fx_rates (rate_date, rate) values (public.today_ist(), 85)$q$)
+  and pg_temp.refused($q$insert into public.fx_rates (rate_date, rate) values (public.today_ist() + 1, 85)$q$)
+  and pg_temp.refused($q$insert into public.fx_rates (rate_date, rate) values (public.today_ist() - 1, 1000)$q$)
+  and pg_temp.refused($q$insert into public.fx_rates (rate_date, rate, base) values (public.today_ist() - 1, 1.1, 'EUR')$q$)
+  and pg_temp.refused($q$update public.fx_rates set rate = 90 where source = 'Sample rate'$q$));
+
+-- Uploads are checked again by the database, and never edited.
+select pg_temp.check('upload: a total, a negative cost, a wrong section, an actual after the snapshot date or a future date is refused',
+  pg_temp.refused($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+    values ('statement_of_accounts', 2026, date '2026-08-28', jsonb_build_array(pg_temp.line('revenue', 'Total revenue', 'actual', array[1])), 'x.csv')$q$)
+  and pg_temp.refused($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+    values ('statement_of_accounts', 2026, date '2026-08-28', jsonb_build_array(pg_temp.line('operating_expenses', 'Travel', 'actual', array[-5])), 'x.csv')$q$)
+  and pg_temp.refused($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+    values ('statement_of_accounts', 2026, date '2026-08-28', jsonb_build_array(pg_temp.line('ebitda', null, 'actual', array[5])), 'x.csv')$q$)
+  and pg_temp.refused($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+    values ('financials', 2026, date '2026-08-28', jsonb_build_array(pg_temp.line('revenue', 'CB', 'actual', array[1, 1, 1, 1, 1, 1])), 'x.csv')$q$)
+  and pg_temp.refused($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+    values ('financials', 2026, public.today_ist() + 1, jsonb_build_array(pg_temp.line('revenue', 'CB', 'actual', array[1])), 'x.csv')$q$)
+  and pg_temp.refused($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+    values ('financials', 2026, date '2026-08-28', jsonb_build_array(pg_temp.line('revenue', 'CB', 'actual', array[1]), pg_temp.line('revenue', 'cb', 'actual', array[2])), 'x.csv')$q$)
+  and pg_temp.refused($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+    values ('financials', 2026, date '2026-08-28', '[]', 'x.csv')$q$));
+select pg_temp.check('upload: figures, date and file are fixed once saved',
+  pg_temp.refused($q$update public.sheet_snapshots set rows = '[]' where file_name = 'older.csv'$q$)
+  and pg_temp.refused($q$update public.sheet_snapshots set as_of = date '2026-03-30' where file_name = 'older.csv'$q$)
+  and pg_temp.refused($q$update public.sheet_snapshots set is_sample = true where file_name = 'older.csv'$q$));
+select pg_temp.check('upload: archiving is allowed and recorded',
+  pg_temp.affected($q$update public.sheet_snapshots set deleted_at = now() where file_name = 'older.csv'$q$) = 1);
+select pg_temp.check('upload: the archive is in the history, the upload itself is not copied there',
+  (select count(*) from public.audit_log l join public.sheet_snapshots s on s.id = l.record_id where s.file_name = 'older.csv') = 1
+  and (select action from public.audit_log l join public.sheet_snapshots s on s.id = l.record_id where s.file_name = 'older.csv') = 'archive');
+select pg_temp.check('settings: the snapshot age setting takes whole days from 1 to 365',
+  pg_temp.refused($q$update public.settings set value = '0' where key = 'snapshot_stale_days'$q$)
+  and pg_temp.refused($q$update public.settings set value = '2.5' where key = 'snapshot_stale_days'$q$)
+  and pg_temp.affected($q$update public.settings set value = '400' where key = 'snapshot_stale_days' and false$q$) = 0);
+reset role;
+
+-- Every view and function over the snapshots has been reviewed for the team.
+create temp table finance_views (name text, team_reads boolean);
+grant select on finance_views to public;
+insert into finance_views values
+  ('snapshot_current', true), ('snapshot_values', true), ('financials_summary', true), ('financials_monthly', true),
+  ('financials_units', true), ('financials_deals', true),
+  ('soa_lines', false), ('soa_totals', false), ('soa_bank', false), ('finance_mismatches', false);
+select pg_temp.check('every view built on the snapshots has been reviewed for the team',
+  not exists (
+    select distinct v.relname
+    from pg_depend d
+    join pg_rewrite r on r.oid = d.objid
+    join pg_class v on v.oid = r.ev_class
+    join pg_class t on t.oid = d.refobjid
+    where t.relname in ('sheet_snapshots', 'snapshot_current', 'snapshot_values', 'financials_deals')
+      and v.relnamespace = 'public'::regnamespace and v.relkind = 'v'
+      and v.relname <> t.relname
+      and v.relname not in (select name from finance_views)));
+select pg_temp.check('every function that mentions the snapshots has been reviewed for the team',
+  not exists (
+    select 1 from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.prosrc ~ '(sheet_snapshots|snapshot_current|snapshot_values|soa_)'
+      and p.proname not in ('sheet_snapshots_guard')));
+
+-- The error code a statement fails with, or 'ok'.
+create function pg_temp.sqlstate_of(q text) returns text language plpgsql as $$
+begin
+  execute q;
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+
+create function pg_temp.team_reads_financials_only(who text) returns void language plpgsql as $$
+declare v record;
+begin
+  perform pg_temp.check(who || ': reads the Financials snapshots, never the Statement of accounts',
+    pg_temp.rows_of($q$select * from public.sheet_snapshots where source = 'financials'$q$) = 2
+    and pg_temp.rows_of($q$select * from public.sheet_snapshots where source <> 'financials'$q$) = 0);
+  perform pg_temp.check(who || ': current snapshots and their cells are Financials only',
+    pg_temp.rows_of($q$select * from public.snapshot_current$q$) = 1
+    and pg_temp.rows_of($q$select * from public.snapshot_values where source <> 'financials'$q$) = 0
+    and pg_temp.rows_of($q$select * from public.snapshot_values$q$) > 0);
+  for v in select * from finance_views where not team_reads loop
+    perform pg_temp.check(format('%s: reads nothing from %s', who, v.name), pg_temp.rows_of(format('select * from public.%I', v.name)) = 0);
+  end loop;
+  perform pg_temp.check(who || ': reads the Financials figures',
+    (select revenue_ytd_actual = 1770000 and cash_balance = 420000 from public.financials_summary)
+    and pg_temp.rows_of('select * from public.financials_monthly') = 12
+    and pg_temp.rows_of('select * from public.financials_units') = 2
+    and pg_temp.rows_of('select * from public.financials_deals') = 4);
+  perform pg_temp.check(who || ': reads the rate in use',
+    (select source from public.fx_current) = 'rates' and pg_temp.rows_of('select * from public.fx_rates') = 1);
+  perform pg_temp.check(who || ': a bad upload is refused as not permitted, before the figures are checked',
+    pg_temp.sqlstate_of($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+      values ('statement_of_accounts', 2026, date '2026-08-28', '[]', 'probe.csv')$q$) = '42501'
+    and pg_temp.sqlstate_of($q$insert into public.fx_rates (rate_date, rate) values (public.today_ist() + 9, 5)$q$) = '42501');
+  perform pg_temp.check(who || ': history shows no snapshots',
+    pg_temp.rows_of($q$select * from public.audit_list where table_name = 'sheet_snapshots'$q$) = 0);
+  perform pg_temp.check(who || ': cannot upload, archive or add a rate',
+    pg_temp.refused($q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+      select 'financials', 2026, date '2026-08-29', data, 'team.csv' from fin_rows where name = 'fin'$q$)
+    and pg_temp.affected($q$update public.sheet_snapshots set deleted_at = now()$q$) = 0
+    and pg_temp.refused($q$insert into public.fx_rates (rate_date, rate) values (public.today_ist() - 2, 83)$q$)
+    and pg_temp.affected($q$update public.fx_rates set deleted_at = now()$q$) = 0);
+end $$;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.team_reads_financials_only('team');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.team_reads_financials_only('second team member');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: reads no snapshots, figures or rates',
+  pg_temp.rows_of('select * from public.sheet_snapshots') = 0 and pg_temp.rows_of('select * from public.financials_summary') = 0
+  and pg_temp.rows_of('select * from public.fx_rates') = 0 and (select rate from public.fx_current) is null);
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: reads no snapshots',
+  pg_temp.refused('select * from public.sheet_snapshots') or pg_temp.rows_of('select * from public.sheet_snapshots') = 0);
+reset role;
+select pg_temp.check('team checks changed nothing',
+  not exists (select 1 from public.sheet_snapshots where file_name = 'team.csv')
+  and (select count(*) from public.fx_rates where deleted_at is null) = 1);
+
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -1298,7 +1564,16 @@ insert into matrix_sql values
   ('tasks', 'select', $q$select * from public.tasks$q$),
   ('tasks', 'insert', $q$insert into public.tasks (title) values ('Matrix task')$q$),
   ('tasks', 'update', $q$update public.tasks set tag = 'matrix' where owner_id = auth.uid()$q$),
-  ('tasks', 'delete', $q$delete from public.tasks$q$);
+  ('tasks', 'delete', $q$delete from public.tasks$q$),
+  ('sheet_snapshots', 'select', $q$select * from public.sheet_snapshots$q$),
+  ('sheet_snapshots', 'insert', $q$insert into public.sheet_snapshots (source, fy_start, as_of, rows, file_name)
+     select 'financials', 2026, date '2026-08-28', data, 'matrix.csv' from fin_rows where name = 'fin'$q$),
+  ('sheet_snapshots', 'update', $q$update public.sheet_snapshots set deleted_at = now() where deleted_at is null$q$),
+  ('sheet_snapshots', 'delete', $q$delete from public.sheet_snapshots$q$),
+  ('fx_rates', 'select', $q$select * from public.fx_rates$q$),
+  ('fx_rates', 'insert', $q$insert into public.fx_rates (rate_date, rate) values (public.today_ist() - 400, 82)$q$),
+  ('fx_rates', 'update', $q$update public.fx_rates set deleted_at = now()$q$),
+  ('fx_rates', 'delete', $q$delete from public.fx_rates$q$);
 update matrix_sql set q = replace(replace(q, '''E1''', '''00000000-0000-0000-0000-0000000e0001'''), '''C1''', '''00000000-0000-0000-0000-0000000c0001''');
 
 -- Runs one role's row of the matrix. expects: 'table:op=result,...'.
@@ -1330,7 +1605,9 @@ select pg_temp.run_matrix('management',
   'candidates:select=rows candidates:insert=rows candidates:update=rows candidates:delete=none '
   'compliance_items:select=rows compliance_items:insert=rows compliance_items:update=rows compliance_items:delete=none '
   'ei_disbursements:select=rows ei_disbursements:insert=rows ei_disbursements:update=rows ei_disbursements:delete=none '
-  'investor_conversations:select=rows investor_conversations:insert=rows investor_conversations:update=rows investor_conversations:delete=none');
+  'investor_conversations:select=rows investor_conversations:insert=rows investor_conversations:update=rows investor_conversations:delete=none '
+  'sheet_snapshots:select=rows sheet_snapshots:insert=rows sheet_snapshots:update=rows sheet_snapshots:delete=none '
+  'fx_rates:select=rows fx_rates:insert=rows fx_rates:update=rows fx_rates:delete=none');
 -- Management can read everyone's tasks but not change them.
 select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
 reset role;
@@ -1353,7 +1630,9 @@ select pg_temp.run_matrix('team',
   'candidates:select=none candidates:insert=refused candidates:update=none candidates:delete=none '
   'compliance_items:select=none compliance_items:insert=refused compliance_items:update=none compliance_items:delete=none '
   'ei_disbursements:select=none ei_disbursements:insert=refused ei_disbursements:update=none ei_disbursements:delete=none '
-  'investor_conversations:select=none investor_conversations:insert=refused investor_conversations:update=none investor_conversations:delete=none');
+  'investor_conversations:select=none investor_conversations:insert=refused investor_conversations:update=none investor_conversations:delete=none '
+  'sheet_snapshots:select=rows sheet_snapshots:insert=refused sheet_snapshots:update=none sheet_snapshots:delete=none '
+  'fx_rates:select=rows fx_rates:insert=refused fx_rates:update=none fx_rates:delete=none');
 -- What the team cannot touch: other people's records.
 select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
 select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');
@@ -1366,6 +1645,7 @@ select pg_temp.m('feedback', 'team', 'select', $q$select * from public.feedback 
 select pg_temp.m('profiles', 'team', 'update', $q$update public.profiles set name = 'x' where id <> auth.uid()$q$, 'none');
 select pg_temp.m('tasks', 'team', 'select', $q$select * from public.tasks where owner_id <> auth.uid()$q$, 'none');
 select pg_temp.m('tasks', 'team', 'update', $q$update public.tasks set tag = 'x' where owner_id <> auth.uid()$q$, 'none');
+select pg_temp.m('sheet_snapshots', 'team', 'select', $q$select * from public.sheet_snapshots where source = 'statement_of_accounts'$q$, 'none');
 reset role;
 
 -- People with no access: nothing happens, whatever they try.

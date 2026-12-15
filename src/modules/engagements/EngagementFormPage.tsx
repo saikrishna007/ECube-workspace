@@ -16,6 +16,8 @@ import {
   useToast,
   type MoneyValue,
 } from '../../ui';
+import { useCurrentRate } from '../rates/api';
+import { rateText } from '../rates/RateNote';
 import { copy } from '../../copy/en';
 import { usePeople } from '../companies/api';
 import { fieldErrors } from '../companies/rules';
@@ -25,7 +27,6 @@ import {
   useEngagement,
   useSaveEngagement,
   useStages,
-  useUsdInr,
   type EngagementRow,
 } from './api';
 import { canEditEngagement } from './access';
@@ -59,7 +60,7 @@ function EngagementForm({ track, initial }: { track: Track; initial: EngagementR
   const companies = useCompanyOptions();
   const stages = useStages(track);
   const people = usePeople();
-  const usdInr = useUsdInr();
+  const usdInr = useCurrentRate();
   const save = useSaveEngagement();
   const isManagement = user.role === 'management';
 
@@ -134,7 +135,8 @@ function EngagementForm({ track, initial }: { track: Track; initial: EngagementR
   }
 
   const back = initial ? { to: `/${track}/${initial.id}`, label: initial.company_name } : { to: `/${track}`, label: t.tracks[track].title };
-  const rate = usdInr.data ?? null;
+  const rate = usdInr.data?.rate ?? null;
+  const rateNote = usdInr.data && usdInr.data.rate !== null ? rateText(usdInr.data) : undefined;
 
   return (
     <Page title={initial ? t.editTitle(initial.company_name) : t.newTitle} description={initial ? undefined : t.tracks[track].title} back={back}>
@@ -184,7 +186,7 @@ function EngagementForm({ track, initial }: { track: Track; initial: EngagementR
               />
             </FormField>
             <FormField label={f.amount} hint={f.amountHint} error={errors.amount}>
-              <MoneyField value={amount} onChange={setAmount} usdInr={rate} />
+              <MoneyField value={amount} onChange={setAmount} usdInr={rate} rateNote={rateNote} />
             </FormField>
             {track === 'sem' && (
               <>
@@ -192,7 +194,7 @@ function EngagementForm({ track, initial }: { track: Track; initial: EngagementR
                   <TextInput value={country} onChange={(e) => setCountry(e.target.value)} maxLength={80} />
                 </FormField>
                 <FormField label={f.size} error={errors.size}>
-                  <MoneyField value={size} onChange={setSize} usdInr={rate} />
+                  <MoneyField value={size} onChange={setSize} usdInr={rate} rateNote={rateNote} />
                 </FormField>
                 <FormField label={f.exchange} error={errors.exchange}>
                   <TextInput value={exchange} onChange={(e) => setExchange(e.target.value)} maxLength={120} placeholder="SEM, Mauritius" />

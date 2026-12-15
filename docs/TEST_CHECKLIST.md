@@ -125,6 +125,24 @@ Load `supabase/seed/013_sample_management.sql` on the test project first.
 | 8a.10 | EI chart: twelve months from April, Actual and Planned with a legend, a hover box with exact amounts, the source and as-of date, and Show as table with the same numbers. | [ ] | — |
 | 8a.11 | Admin, Archived records lists archived investor conversations, candidates, compliance items and EI payments, and Restore works. Reassign owner counts investor conversations, candidates and compliance items too. | [ ] | — |
 
+## 8b. Financials, Statement of accounts, finance uploads and rates
+
+Load `supabase/seed/014_sample_finance.sql` on the test project first (or upload the files in `docs/templates/samples/`).
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8b.1 | Financials is in the menu for everyone; Statement of accounts only for management. Typing `/accounts` or `/admin/finance` as Team goes back to Today. | [ ] | [ ] |
+| 8b.2 | Financials and Statement of accounts each say which sheet, the snapshot date, the months covered and who uploaded it. Sample figures show the pink "Test figures" warning. | [ ] | [ ] |
+| 8b.3 | Financials tiles: revenue and EBITDA year to date with the gap to budget, cash balance with its month, confirmed pipeline with its scenario. Both charts have a legend, a hover box, the source line and Show as table; months after the snapshot have no actual bar. | [ ] | [ ] |
+| 8b.4 | Statement of accounts: year to date actual, budget, variance and full-year budget first, then April to the last month. Costs in brackets. Totals, gross profit and EBITDA are worked out, and each variance says Better or Worse. On a phone the table scrolls inside its box. | [ ] | — |
+| 8b.5 | Bank position: opening balance, equity raised, closing balance with its month, and the other money in and out worked out. | [ ] | — |
+| 8b.6 | Figures that disagree lists the sample EBITDA month (₹5,000 apart) and deals that do not match an engagement. Financials shows a short notice linking to it (management only). | [ ] | — |
+| 8b.7 | Admin, Finance uploads: choose `broken_statement_of_accounts.csv`: "Column 7 should be 'jul' but is 'July'." and Load stays off. `broken_statement_of_accounts_rows.csv`: the total row and the negative cost are named by row and column. | [ ] | — |
+| 8b.8 | Upload `sample_statement_of_accounts.csv` dated 30 Nov 2026: 13 rows, actuals to Nov 2026, no problems; Load snapshot; it is In use, the older one Kept. Take it out of use: the older one is back in use. Use again. | [ ] | — |
+| 8b.9 | A snapshot date in the future, or one before November with this file, is refused with a plain message. | [ ] | — |
+| 8b.10 | Admin, Settings: set "Finance figures old after (days)" to 7. Financials and Statement of accounts warn that the figures are old. Set it back to 35. | [ ] | — |
+| 8b.11 | Admin, Settings, US dollar to rupee rates: add today's rate. The line above the form names it and its date. A second rate for the same day is refused in plain words. SEM BD (with a dollar amount) and EI say the same rate under their figures. Archive the rate: they fall back to the setting. | [ ] | — |
+
 ## 9. Keyboard and screen size
 
 | # | Check | Management | Team |

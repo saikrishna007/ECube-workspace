@@ -44,10 +44,14 @@ export function formatINR(value: number): string {
   return `${sign}₹${formatNumberIN(Math.abs(value))}`;
 }
 
-/** Accounting style used in statements: negatives in brackets, zero as a dash. */
+/**
+ * Accounting style used in statements: whole rupees (halves away from zero),
+ * negatives in brackets, zero as a dash. -2.5 -> "(3)", -0.4 -> "—".
+ */
 export function formatAccounting(value: number): string {
-  if (value === 0) return '—';
-  const body = formatNumberIN(Math.abs(value));
+  const rounded = Math.round(Math.abs(value));
+  if (rounded === 0) return '—';
+  const body = formatNumberIN(rounded);
   return value < 0 ? `(${body})` : body;
 }
 

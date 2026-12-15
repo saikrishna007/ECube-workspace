@@ -22,6 +22,7 @@ import {
   type Column,
 } from '../../ui';
 import { BarChart } from '../../ui/BarChart';
+import { RateNote } from '../rates/RateNote';
 import { copy } from '../../copy/en';
 import { useArchivePayment, useEiMonthly, useEiPayments, useEiSummary, useSavePayment, type PaymentRow } from './api';
 import { EI_KINDS, paymentInput, percentText, type EiKind, type PaymentForm } from './rules';
@@ -137,6 +138,8 @@ export function EiPage() {
           empty={archived ? { title: t.emptyArchivedTitle } : { title: t.emptyTitle, body: t.emptyBody, action: { label: t.add, onClick: () => setEditing('new') } }}
         />
       </Section>
+
+      {(payments.data ?? []).some((x) => x.currency === 'USD') && <RateNote />}
 
       {editing && <PaymentDialog payment={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
     </Page>

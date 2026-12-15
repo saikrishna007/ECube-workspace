@@ -1,0 +1,70 @@
+/* Financial statement table: label column stays in view when scrolling sideways. */
+.ui-statement td,
+.ui-statement th {
+  padding: var(--sp-2) var(--sp-3);
+  white-space: nowrap;
+}
+.ui-statement .ui-statement__label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--c-surface);
+  text-align: left;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-normal);
+  color: var(--c-text);
+  white-space: normal;
+  min-width: 160px;
+  border-right: 1px solid var(--c-border);
+}
+.ui-statement thead .ui-statement__label {
+  background: var(--c-surface-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-2);
+  z-index: 2;
+}
+.ui-statement__heading .ui-statement__label {
+  background: var(--c-surface-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-bold);
+  color: var(--c-text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-right: 0;
+}
+.ui-statement__line .ui-statement__label {
+  padding-left: var(--sp-5);
+}
+.ui-statement__total th,
+.ui-statement__total td {
+  font-weight: var(--fw-bold);
+  background: var(--c-surface-2);
+}
+.ui-statement__grand th,
+.ui-statement__grand td {
+  font-weight: var(--fw-bold);
+  background: var(--c-primary-soft);
+  border-top: 2px solid var(--c-border-strong);
+}
+.ui-statement__flag {
+  display: inline-block;
+  margin-left: var(--sp-2);
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-sm);
+  font-family: var(--font);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+}
+.ui-statement__flag[data-tone='bad'] {
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+}
+.ui-statement__flag[data-tone='good'] {
+  background: var(--c-success-soft);
+  color: var(--c-success);
+}
+.ui-statement__flag[data-tone='neutral'] {
+  background: var(--c-neutral-soft);
+  color: var(--c-text-2);
+}

@@ -122,7 +122,7 @@ export function useSettings() {
 }
 
 export function useSaveSetting() {
-  const invalidate = useInvalidate(['admin'], ['engagements'], ['today'], ['settings'], ['companies'], ['ei']);
+  const invalidate = useInvalidate(['admin'], ['engagements'], ['today'], ['settings'], ['companies'], ['ei'], ['fx'], ['finance']);
   return useMutation({
     mutationFn: async ({ key, value }: { key: SettingKey; value: number | null }) => {
       const { data, error } = await requireSupabase().from('settings').update({ value }).eq('key', key).select('key');

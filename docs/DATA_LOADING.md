@@ -79,3 +79,42 @@ The Node script in `scripts/import/` only does the offline check in step 3.
 
 - Up to 2,000 rows and 2 MB per file. Split larger files.
 - Only new records are added. Updating existing records from a CSV is not supported; edit them in the workspace.
+
+## Finance sheets (Financials and Statement of accounts)
+
+Management uploads these on **Admin, Finance uploads**. They are not imports of records: each upload is saved whole as a dated snapshot, older snapshots are kept, and screens use the newest one.
+
+**The layouts below follow the SPOC's demo.** The finance owner has not shared the real sheets yet. When they do, the layout (and `src/modules/finance/rules.ts`, migration checks and templates) will be changed to match. Until then, the checks refuse any file whose columns differ, and say which column.
+
+Templates: `docs/templates/statement_of_accounts.csv` and `docs/templates/financials.csv` (also downloadable on the upload screen). Samples in `docs/templates/samples/`: `sample_statement_of_accounts.csv` and `sample_financials.csv` (made-up figures, actuals to November 2026) load cleanly; `broken_statement_of_accounts.csv` (a column named July) and `broken_statement_of_accounts_rows.csv` (a total row and a negative cost) show what the checks catch.
+
+### Statement of accounts columns
+
+`section, line, type, apr, may, jun, jul, aug, sep, oct, nov, dec, jan, feb, mar`
+
+- **section**: `revenue`, `cost_of_delivery`, `operating_expenses` or `bank`.
+- **line**: the line's name, e.g. Salaries. For bank: `opening_balance` (in the April column), `equity_raised` (by month) or `closing_balance` (month-end).
+- **type**: `actual` or `budget`. Bank lines are `actual`.
+- **Months**: rupees, with or without commas (1,20,000 or 120000). Leave a month empty when there is no figure. **Enter costs as positive numbers**: the Workspace shows them in brackets and takes them away.
+- Leave out totals (Total revenue, Gross profit, EBITDA): the Workspace works them out.
+
+### Financials columns
+
+`measure, name, type, value, apr, … , mar`
+
+| measure | name | type | value | months |
+|---|---|---|---|---|
+| `revenue` | business unit | `actual` or `budget` | empty | rupees |
+| `ebitda` | empty | `actual` or `budget` | empty | rupees, a loss as -5,000 or (5,000) |
+| `cash_balance` | empty | `actual` | empty | month-end balance |
+| `confirmed_pipeline` (one row) | scenario, e.g. Base | empty | rupees | empty |
+| `deal` | company, as named in the Workspace | engagement name, or empty if the company has one engagement | rupees | empty |
+
+### Steps
+
+1. Export the sheet as CSV (File, Download, Comma separated values).
+2. On Admin, Finance uploads, choose the sheet, the financial year and the snapshot date (the date the figures are correct to).
+3. Tick "These are test figures" only for made-up files. Screens then warn about them.
+4. Choose the file. The check runs at once; nothing is saved. Each problem names its row and column, e.g. "Column 7 should be 'jul' but is 'July'." Fix the sheet, export again and choose the file again.
+5. When there are no problems, press Load snapshot and confirm.
+6. Wrong file? In Past uploads, press Take out of use; the screens go back to the newest snapshot left. Use again brings it back.

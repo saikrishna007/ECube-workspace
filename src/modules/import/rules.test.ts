@@ -39,7 +39,7 @@ describe('the sample files', () => {
 
   it('every sample file name is plainly sample data', () => {
     const samples = Object.keys(FILES).filter((f) => f.includes('/samples/'));
-    expect(samples.length).toBe(6);
+    expect(samples.length).toBe(10); // 6 import files and 4 finance files
     for (const f of samples) expect(f.split('/').pop()).toMatch(/^(sample|broken)_/);
   });
 });

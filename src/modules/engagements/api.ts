@@ -156,20 +156,6 @@ export function useStages(track: Track) {
   });
 }
 
-/** Fallback USD to INR rate from settings; null when not set. */
-export function useUsdInr() {
-  return useQuery({
-    queryKey: ['settings', 'usd_inr'],
-    queryFn: async () => {
-      const { data, error } = await requireSupabase().from('settings').select('value').eq('key', 'usd_inr').maybeSingle();
-      if (error) throw error;
-      const n = Number(data?.value);
-      return data?.value !== null && Number.isFinite(n) && n > 0 ? n : null;
-    },
-    staleTime: 10 * 60_000,
-  });
-}
-
 /** Live companies for the company picker. */
 export function useCompanyOptions() {
   return useQuery({

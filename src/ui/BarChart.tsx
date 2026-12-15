@@ -28,6 +28,7 @@ export interface ChartRow {
   label: string;
   /** Full label in the tooltip and table, e.g. "Apr 2026". */
   fullLabel: string;
+  /** A series left out has no bar (shown as a dash in the table), unlike zero. */
   values: Record<string, number>;
 }
 
@@ -63,6 +64,7 @@ export function BarChart({ title, source, series, rows, format, axisFormat, cate
         <div className="ui-chart__tooltip-title">{fullOf(label)}</div>
         {series.map((s) => {
           const item = payload.find((p) => p.dataKey === s.key);
+          if (item?.value === undefined || item.value === null) return null;
           return (
             <div key={s.key} className="ui-chart__tooltip-row">
               <span className="ui-chart__swatch" data-slot={s.slot} aria-hidden="true" />
@@ -113,7 +115,7 @@ export function BarChart({ title, source, series, rows, format, axisFormat, cate
                   <th scope="row">{r.fullLabel}</th>
                   {series.map((s) => (
                     <td key={s.key} className="is-right ui-num">
-                      {format(r.values[s.key] ?? 0)}
+                      {r.values[s.key] === undefined ? copy.ui.noFigure : format(r.values[s.key])}
                     </td>
                   ))}
                 </tr>

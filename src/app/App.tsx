@@ -20,6 +20,8 @@ const InvestorsModule = lazy(() => import('../modules/investors/InvestorsModule'
 const CandidatesModule = lazy(() => import('../modules/candidates/CandidatesModule').then((m) => ({ default: m.CandidatesModule })));
 const ComplianceModule = lazy(() => import('../modules/compliance/ComplianceModule').then((m) => ({ default: m.ComplianceModule })));
 const EiPage = lazy(() => import('../modules/ei/EiPage').then((m) => ({ default: m.EiPage })));
+const FinancialsPage = lazy(() => import('../modules/finance/FinancialsPage').then((m) => ({ default: m.FinancialsPage })));
+const AccountsPage = lazy(() => import('../modules/finance/AccountsPage').then((m) => ({ default: m.AccountsPage })));
 const AdminPage = lazy(() => import('../modules/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -38,6 +40,8 @@ const BUILT: Partial<Record<ModuleId, ReactNode>> = {
   candidates: <CandidatesModule />,
   compliance: <ComplianceModule />,
   ei: <EiPage />,
+  financials: <FinancialsPage />,
+  accounts: <AccountsPage />,
 };
 
 export function App() {

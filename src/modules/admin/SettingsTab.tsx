@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { formatNumberIN } from '../../lib/format';
 import { ErrorMessage, FormField, ItemList, ItemRow, Loading, TextInput, useToast } from '../../ui';
 import { copy } from '../../copy/en';
+import { RatesSection } from '../rates/RatesSection';
 import { useSaveSetting, useSettings } from './api';
 import { adminErrorMessage, parseSetting, SETTING_KEYS, type SettingKey } from './rules';
 
@@ -19,6 +20,7 @@ export function SettingsTab() {
           <SettingRow key={key} settingKey={key} current={settings.data} />
         ))}
       </ItemList>
+      <RatesSection />
     </>
   );
 }

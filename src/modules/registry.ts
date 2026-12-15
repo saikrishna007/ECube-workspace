@@ -37,7 +37,7 @@ export const MODULES: readonly ModuleDef[] = [
   { id: 'cb', title: copy.nav.modules.cb, path: '/cb', access: 'all', group: 'workspace' },
   { id: 'sem', title: copy.nav.modules.sem, path: '/sem', access: 'all', group: 'workspace' },
   { id: 'companies', title: copy.nav.modules.companies, path: '/companies', access: 'all', group: 'workspace' },
-  // Financials visibility to the team is still to be confirmed with the SPOC (PROGRESS.md, open issue 2).
+  // Financials: every member reads it (agreed in Prompt 12). Statement of accounts: management only.
   { id: 'financials', title: copy.nav.modules.financials, path: '/financials', access: 'all', group: 'workspace' },
   { id: 'weekly', title: copy.nav.modules.weekly, path: '/weekly', access: 'management', group: 'management' },
   { id: 'meetings', title: copy.nav.modules.meetings, path: '/meetings', access: 'management', group: 'management' },

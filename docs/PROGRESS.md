@@ -309,6 +309,57 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - row buttons in tables were cut off on phones; they now stack.
   - **App size:** libraries now load as separate files that browsers keep between releases. The main script is 43 kB. The chart code (about 120 kB compressed) loads only on the EI tracker.
 
+- **Prompt 12 (15 Dec 2026): Finance.** Financials, Statement of accounts, finance uploads and exchange rates.
+  - **Built against the demo layout.** The finance owner has not shared the real sheets, so the CSV layouts follow the SPOC's demo (as the prompt pack allows). The user agreed to upload the real sheets later; the layout will then be changed to match. Until then, a file whose columns differ is refused, naming the column.
+  - **Access (agreed with the user):** Financials is readable by everyone; Statement of accounts is management only, from the table, every view and every function. Only management uploads.
+  - **Database (migration 014; the prompt said 010, which was taken):**
+    - `sheet_snapshots`: each upload saved whole with its sheet, financial year, snapshot date, file name, who uploaded it and when (set by the database). Older snapshots are kept; screens use the newest. An upload is never edited, only taken out of use or used again. The database checks the figures again (`snapshot_rows_problem`), so a bad file cannot get in by another route.
+    - `fx_rates`: US dollar to rupee rates added by hand on Admin, Settings (the daily fetch is Prompt 23). `fx_current` gives the rate in use: the newest stored rate, else the `usd_inr` setting, with which one and its date. CB, SEM and EI rupee figures now use it.
+    - Views work out every total: year to date, gross profit, EBITDA, variance, bank position and the figures that disagree. Nothing is stored.
+    - New setting `snapshot_stale_days` (35).
+  - **Money rules:**
+    - costs are entered as positive numbers, shown in brackets and taken away;
+    - variance is actual minus budget on those signed figures, so a figure in brackets is always worse than budget, and each row says Better or Worse in words;
+    - year to date runs from April to the last month with actual figures, for actual and budget alike;
+    - amounts are shown to the rupee (halves away from zero) with Indian grouping.
+    - These rules fix the demo's arithmetic errors 6 to 9: totals are worked out from the lines, and a "Total", "Gross profit" or "EBITDA" row in the file is refused.
+  - **Screens:**
+    - **Financials (everyone):**
+      - tiles for revenue and EBITDA year to date with the gap to budget, cash balance with its month, and confirmed pipeline with its scenario;
+      - a bar chart of revenue by business unit (not a donut, which is hard to read for two or more values);
+      - a monthly chart of revenue against budget;
+      - the confirmed deals from the sheet.
+    - **Statement of accounts (management):**
+      - the profit and loss table, with the year-to-date columns and variance first so they are in view, then each month;
+      - an EBITDA chart by month;
+      - the bank position, with the money in and out that the other lines do not explain (demo item 10);
+      - **Figures that disagree:** cash against the bank closing balance, revenue and EBITDA month by month, and deals against the engagement amounts in the Workspace.
+    - **Snapshot details:** both pages name the sheet, the snapshot date, the months covered and who uploaded it. They warn when the snapshot is older than the setting, and when it was uploaded as test figures. Every chart names its source and date.
+    - **Admin, Finance uploads:**
+      - choose the sheet, year and snapshot date, then the file;
+      - the check runs at once and saves nothing; every problem names its row and column, e.g. "Column 7 should be 'jul' but is 'July'.";
+      - Load snapshot saves it; Past uploads lists every upload, with Take out of use and Use again;
+      - a "These are test figures" box marks made-up files, so they are never shown as real.
+    - **Admin, Settings:** add a dollar rate (date, rate, source), see stored rates, archive a wrong one, and see which rate is in use. SEM BD, CB and the EI tracker say which rate their rupee figures use and its date. The engagement form's rupee hint says the same.
+  - **Templates and samples:** `docs/templates/statement_of_accounts.csv` and `financials.csv`. Samples with made-up figures are in `docs/templates/samples/`; two broken samples show what the check catches. `supabase/seed/014_sample_finance.sql` loads two sample snapshots marked as test figures.
+  - **Checks:**
+    - 763 database checks, 96 of them new:
+      - the sums on fixed figures (revenue, cost sign, gross profit, EBITDA, variance, year-to-date limit, bank position);
+      - the rate choice (setting, then stored rate);
+      - the disagreement rule (a rupee or more after rounding);
+      - uploads refused for totals, negative costs, actuals after the snapshot date, future dates, repeats and edits;
+      - the team reads Financials but nothing of the Statement of accounts from any table, view, function or the history, and is refused before any figure is checked;
+      - two checks that fail when a new view or function touching the snapshots is added without review.
+    - Three deliberate breaks were each caught: a loosened rule, a leaky view and a function reading the snapshots.
+    - 181 unit tests, 34 of them new: the layout check (each error message names its column), amounts, rounding, variance and sign, Indian formatting, the statement layout, the sample files and the rate input.
+    - 76 browser checks for this prompt, as a team user and as management:
+      - sample upload, bad column and bad rows;
+      - take out of use and use again;
+      - the old-figures warning and the test-figures flag;
+      - adding and archiving rates;
+      - phone width.
+    - The browser checks for Prompts 7 to 11, engagements, companies, sign-in and offline still pass. 42 accessibility checks pass. A page scan at desktop and phone width found no text under 12px and no banned colours.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -374,16 +425,24 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **EI:** the commitment is one setting for the current financial year; totals count Actual payments of this April–March year only. Dollar payments use the US dollar rate setting and are flagged when it is missing.
 - **EI months:** a payment is entered by any day in its month and counted for the whole month.
 
+- **Finance access:** Financials for everyone, Statement of accounts for management only (agreed with the user in Prompt 12, closing open issue 2 unless the SPOC says otherwise).
+- **Finance figures are snapshots** of the finance owner's sheets, uploaded as CSV by management. The Workspace does not edit them; it works out totals and compares figures. A wrong upload is taken out of use, not changed.
+- **Sheet layouts are strict:** columns must match exactly and in order. A changed sheet is refused, naming the column, rather than read wrongly.
+- **Costs are entered as positive numbers**; the Workspace makes them negative. Variance = actual minus budget on signed figures (negative is worse). Year to date = April to the last month with actual figures.
+- **Disagreement rule:** two figures disagree when they differ by a rupee or more after rounding. A missing figure is not a disagreement. Deals are matched to engagements by company name (case and spaces ignored), and by engagement name when the deal row gives one.
+- **Dollar rate:** the newest stored rate, however old, wins over the setting; screens say which one and its date. Rates are entered by hand until Prompt 23.
+- **Test figures** are marked at upload and flagged on every screen that shows them.
+
 ## Open issues
 
 ### Decisions needed from the SPOC
 
 1. Final user list, roles, and each person's exact Gmail address.
-2. Whether Financials is visible to the team or management only.
+2. ~~Whether Financials is visible to the team or management only.~~ Decided with the user in Prompt 12: everyone reads Financials, Statement of accounts is management only. The SPOC should confirm.
 3. The SEM stage list (the demo shows Prospect, Discussion, Active only).
 4. The stale and ageing thresholds (14 and 7 days suggested) and the compliance "due soon" window (14 days suggested).
 5. Which demo numbers are right. See "Numbers that disagree" in `docs/DEMO_NOTES.md`, which lists 13 items, including arithmetic errors in the statement of accounts.
-6. The column layouts of the Google Sheets behind Financials, Statement of accounts and the EI tracker.
+6. The column layouts of the Google Sheets behind Financials, Statement of accounts and the EI tracker. **Still needed:** Prompt 12 is built against the demo layout (`docs/DATA_LOADING.md`, Finance sheets).
 7. Which data may be loaded, when, and who approves each cleaned file.
 8. Who owns the admin Gmail account, who is the backup owner, and who maintains the app after handover.
 9. Data retention and what notice contacts need under the DPDP Act, 2023.
@@ -401,7 +460,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     |---|---|
     | 14 to 20 Dec | 0 to 6 (done 14 Dec) |
     | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 and 8 done 14 Dec, 9 and 10 done 15 Dec) |
-    | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 (11 done 15 Dec) |
+    | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 (11 and 12 done 15 Dec) |
     | 4 to 10 Jan | 14, 17, 18, 19, 23, 25 |
 
 ### Environment notes
@@ -458,6 +517,26 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 37. **Investor type and candidate source** are free text with suggestions. Should they be fixed lists?
 38. **Compliance on Today:** overdue and due-soon items are not on the Today page yet. They could be added with the dashboard (Prompt 13).
 39. **EI numbers in the demo disagree** (item 5 of "Numbers that disagree" in `docs/DEMO_NOTES.md`): the demo shows ₹22.5 L disbursed but its log adds up to ₹19.6 L. The tracker always shows the log's total.
+
+### Questions from Prompt 12 (for the SPOC and finance owner; the build works either way)
+
+40. **The real sheet layouts** (item 6). Please export the Financials and Statement of accounts sheets as CSV with the numbers changed, and say which rows are totals. The layout, checks and templates will be changed to match. Anything not in the demo (for example quarterly columns, more sections or a forecast type) needs a small change.
+41. **Which cash figure is right** when Financials and the Statement of accounts disagree (demo item 1)? The Workspace lists the disagreement but does not pick a winner. Same for EBITDA (demo items 6 to 9): the Workspace always works EBITDA out from the lines.
+42. **Negative revenue** (credit notes) is refused for now. Does the sheet ever have a negative revenue month?
+43. **Bank lines:** only opening balance, equity raised and closing balance are read. Should other money in and out (for example EI payments or investments) be separate lines, so the unexplained amount (demo item 10) can be traced?
+44. **Confirmed deals:** a deal row is matched to an engagement by company name. Where a company has more than one engagement, the sheet must give the engagement name in the type column. Is that workable for the finance owner?
+45. **Snapshot age:** finance figures count as old after 35 days. Is that right? It is a setting.
+46. **Rates:** dollar rates are typed by hand until the daily fetch (Prompt 23). Which source should be used: the RBI reference rate?
+
+## Check by hand (Prompt 12)
+
+On the test project, after applying migration 014 and `supabase/seed/014_sample_finance.sql`. Use sample data only. Section 8b of `docs/TEST_CHECKLIST.md` has the full list; the most important:
+1. Sign in as a real team member. Financials is in the menu and shows the sample figures with the pink "Test figures" warning. Statement of accounts is not in the menu, and typing `/accounts` sends you back to Today.
+2. Sign in as management. Statement of accounts: costs in brackets; Total revenue, Gross profit and EBITDA worked out; each variance says Better or Worse. Check one line's year-to-date figure against the sample file with a calculator.
+3. Figures that disagree lists the sample EBITDA month, ₹5,000 apart.
+4. Admin, Finance uploads: choose `docs/templates/samples/broken_statement_of_accounts.csv`. The message names column 7 and Load stays off. Then upload `sample_statement_of_accounts.csv` dated 30 Nov 2026, load it, and see it In use. Take it out of use and use it again.
+5. Admin, Settings: add today's dollar rate. SEM BD and EI say "the rate stored for" today's date. Archive it again.
+6. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line should say PASS.
 
 ## Check by hand (Prompt 11)
 

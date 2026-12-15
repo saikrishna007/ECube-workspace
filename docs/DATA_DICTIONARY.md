@@ -364,3 +364,67 @@ All four tables are **management only**: the team can read, add, change and arch
 `archived_records` now also lists the four new kinds. `reassign_counts` returns `investors`, `candidates` and `compliance` as well, and `reassign_owner` moves those records too.
 
 The setting `ei_annual_commitment` is now readable by management only.
+
+## Finance snapshots and exchange rates (migration 014)
+
+Finance figures come from the finance owner's Google Sheets as CSV uploads. Each upload is a **snapshot**; older ones are kept. Screens use the newest live snapshot of each sheet (latest financial year, then latest snapshot date, then latest upload). The column layouts follow the SPOC's demo until the real sheets are shared (see `docs/DATA_LOADING.md`).
+
+**Access.** Financials snapshots: every member reads them. Statement of accounts snapshots: management only, from the table and from every view (each repeats the management check). Only management uploads, and an upload is never edited, only taken out of use (`deleted_at`) or used again. Exchange rates: every member reads; management adds and archives.
+
+**Signs and totals.** Costs are entered as positive numbers and stored that way; the views make them negative (`signed`). Gross profit, EBITDA, year to date and variance are worked out by the views and never stored. Variance is actual minus budget on signed figures, so a negative variance is always worse than budget. Year to date is April to the last month with an actual revenue or cost figure (`through_no`), for actual and budget alike.
+
+### sheet_snapshots
+
+| Column | Type | Notes |
+|---|---|---|
+| `source` | text | `financials` or `statement_of_accounts`. |
+| `fy_start` | integer | First year of the April–March year (2026 for FY27). |
+| `as_of` | date | The date the sheet's figures are correct to. Not in the future, not before the year starts, at most a year after it ends. Actual figures for later months are refused. |
+| `rows` | jsonb | The sheet, one object per row: `group`, `name`, `type`, `value`, `months` (12 numbers or nulls, April first). Checked by `snapshot_rows_problem`. |
+| `file_name` | text | The uploaded file's name. |
+| `is_sample` | boolean | Marked as test figures at upload; screens then show a warning. |
+| `fetched_at`, `uploaded_by` | timestamptz, uuid | Set by the database at upload, whatever is sent. |
+
+Rows by sheet:
+
+| Sheet | group | name | type | value | months |
+|---|---|---|---|---|---|
+| Statement of accounts | `revenue`, `cost_of_delivery`, `operating_expenses` | the line, e.g. Salaries | `actual` or `budget` | — | zero or more |
+| Statement of accounts | `bank` | `opening_balance`, `equity_raised` or `closing_balance` | `actual` | — | balances may be negative; equity raised zero or more |
+| Financials | `revenue` | business unit | `actual` or `budget` | — | zero or more |
+| Financials | `ebitda` | — | `actual` or `budget` | — | signed (a loss is negative) |
+| Financials | `cash_balance` | — | `actual` | — | month-end balance |
+| Financials | `confirmed_pipeline` | scenario, e.g. Base | — | one figure | — |
+| Financials | `deal` | company, as named in the Workspace | engagement name, or empty | rupees | — |
+
+Totals such as "Total revenue", "Gross profit" or "EBITDA" are refused as Statement of accounts lines: the Workspace works them out.
+
+### fx_rates
+
+| Column | Type | Notes |
+|---|---|---|
+| `rate_date` | date | Not in the future. One live rate per day. |
+| `base`, `quote` | text | `USD` and `INR` only, for now. |
+| `rate` | numeric(12,4) | Rupees per US dollar, above 0 and below 1,000. |
+| `source` | text | Where it is from, up to 120 characters. Defaults to "Entered by hand". |
+| `fetched_at` | timestamptz | Set by the database. A saved rate is never edited: archive it and add the right one. |
+
+### Views and functions
+
+| Name | Who | What it gives |
+|---|---|---|
+| `fx_current` | all | One row: `rate` (newest stored rate, else the `usd_inr` setting), `source` (`rates` or `setting`) and `as_of` (the rate's date, or when the setting last changed). `engagement_list.amount_inr` and `ei_list.amount_inr` now use it. |
+| `snapshot_current` | all (team: Financials only) | The snapshot in use for each sheet, with `through_no`/`through_month`, `age_days`, `stale_days` (setting `snapshot_stale_days`, 35) and `is_stale`. |
+| `snapshot_values` | all (team: Financials only) | Every filled cell of the current snapshots, with `month` and `signed`. |
+| `financials_summary` | all | Revenue and EBITDA year to date (actual, budget, variance), full-year revenue budget, latest cash balance and its month, confirmed pipeline and its scenario. |
+| `financials_monthly` | all | Twelve months: revenue and EBITDA, actual and budget. |
+| `financials_units` | all | Revenue by business unit, year to date. |
+| `financials_deals` | all | Confirmed deals listed in the sheet. |
+| `soa_lines` | management | Each line: `actual_months`, `budget_months`, `ytd_actual`, `ytd_budget`, `full_year_budget`, `variance` (signed). |
+| `soa_totals` | management | The same for `total_revenue`, `total_cost_of_delivery`, `gross_profit`, `total_operating_expenses` and `ebitda`. |
+| `soa_bank` | management | Opening balance, equity raised up to the latest closing month, closing balance and month, and `other_movement` (closing less opening less equity raised). |
+| `finance_mismatches` | management | Figures that disagree: Financials cash against the bank closing balance, total revenue and EBITDA (actual and budget) by month, when both snapshots are for the same year; and each Financials deal against the matching engagement's rupee amount (`deal`, or `deal_not_found`, `deal_many`, `deal_no_amount`). |
+| `figures_disagree(a, b)` | | True when both are present and differ by a rupee or more after rounding to the rupee. |
+| `snapshot_rows_problem(source, rows, fy, as_of)` | | The database's own check of an upload's rows; null when fine. |
+
+New setting `snapshot_stale_days` (35): Financials and Statement of accounts show a warning when their snapshot is older.

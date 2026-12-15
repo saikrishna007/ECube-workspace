@@ -30,6 +30,7 @@ export const SETTING_KEYS = [
   'due_soon_days',
   'meeting_notes_days',
   'contact_review_months',
+  'snapshot_stale_days',
 ] as const;
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
@@ -40,6 +41,7 @@ const KINDS: Record<SettingKey, Kind> = {
   due_soon_days: { kind: 'whole', max: 365 },
   meeting_notes_days: { kind: 'whole', max: 365 },
   contact_review_months: { kind: 'whole', max: 60 },
+  snapshot_stale_days: { kind: 'whole', max: 365 },
   usd_inr: { kind: 'positive' },
   ei_annual_commitment: { kind: 'amount' },
 };

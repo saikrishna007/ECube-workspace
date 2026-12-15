@@ -17,6 +17,7 @@ import {
   type FilterDef,
 } from '../../ui';
 import { formatDate, formatINRCompact, todayKey } from '../../lib/format';
+import { RateNote } from '../rates/RateNote';
 import { copy } from '../../copy/en';
 import { useEngagements, useStages, type EngagementRow } from './api';
 import { FreshnessTag, instrumentLabel, typeLabel, valueText } from './display';
@@ -251,6 +252,7 @@ export function PipelinePage({ track }: { track: Track }) {
           onRowClick={(r) => navigate(`/${track}/${r.id}`)}
         />
       )}
+      {rowsAll.some((r) => r.currency === 'USD' && r.deleted_at === null) && <RateNote />}
     </Page>
   );
 }

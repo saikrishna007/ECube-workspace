@@ -48,6 +48,7 @@ npm run test:db
 | 011_indexes.sql | not yet | not yet |
 | 012_faster_access_checks.sql | not yet | not yet |
 | 013_management_modules.sql | not yet | not yet |
+| 014_finance.sql | not yet | not yet |
 
 ## Sample data (test project only)
 
@@ -58,6 +59,7 @@ Files in `supabase/seed/` hold made-up records for trying the app. Run them in t
 | `006_sample_companies.sql` | 10 sample companies and 11 sample contacts, some not contacted for over six months. Safe to run twice. |
 | `007_sample_engagements.sql` | 12 sample engagements (9 CB, 3 SEM), each with a short trail; some fresh, some ageing, some stale, one snoozed. Needs `006_sample_companies.sql` first. Safe to run twice. |
 | `013_sample_management.sql` | 6 sample investor conversations, 6 candidates, 6 compliance items (one overdue, two due soon, one filed, one with no date, dated from today) and 7 EI payments in this financial year (past months Actual, later months Planned). Sets the EI commitment to ₹60,00,000 only if none is set. Owners are management people. Safe to run twice. |
+| `014_sample_finance.sql` | One sample Financials snapshot and one Statement of accounts snapshot for this financial year, dated the end of last month, both marked as **test figures** so every screen warns about them. Made-up numbers (not the demo's). The Financials EBITDA for the last month is deliberately ₹5,000 off, so Figures that disagree has something to show. Safe to run twice. |
 | `008_sample_log_and_tasks.sql` | 10 weekly log entries and meetings for this week and last (some planned meetings still need notes, one at 11 pm), and 10 personal tasks spread across whoever has signed in. Needs `007_sample_engagements.sql` first. Safe to run twice. |
 
 ## Writing access rules (from migration 012)

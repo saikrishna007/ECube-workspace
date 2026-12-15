@@ -21,3 +21,4 @@ export { ArchiveButton, ArchivedToggle, useArchivedView } from './Archive';
 export { DayColumns, EntryCard, EntryText, ItemList, ItemRow, StatTiles, type DayColumn, type StatTile } from './WeekGrid';
 export { Tabs, type TabItem } from './Tabs';
 export { ChangeLog, type ChangeLogEntry } from './ChangeLog';
+export { StatementTable, type StatementColumn, type StatementRow } from './StatementTable';
