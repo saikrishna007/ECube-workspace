@@ -553,6 +553,63 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - **A bug from Prompt 16 found by the full rerun and fixed:** after a reload, Admin history crashed ("people.get is not a function"). Its data holds a lookup table that does not survive being saved on the device for offline reading. The offline store now keeps only lists that come back unchanged; anything else simply loads online.
     - The earlier browser checks still pass. The 47 accessibility checks pass (Backup tab added), and the font and colour scan of the Backup tab at desktop and phone width is clean.
 
+- **Prompt 18 (15 Dec 2026): deployment guide, runbook, health check and monthly check.**
+  - **Choices made with the user (15 Dec):**
+    - weekly use is measured by counting visits: person, module and day only;
+    - Cloudflare Pages and ecube-live are not created yet, so the guide uses placeholders (`ecube-workspace.pages.dev`, `<live-ref>`).
+  - **`docs/DEPLOYMENT.md`:**
+    - two Supabase projects (Mumbai region);
+    - migrations to ecube-test, check, then the same files to ecube-live;
+    - a check that live has the same migrations as test;
+    - the Google and Supabase redirect addresses for both projects, in one table;
+    - Cloudflare Pages settings: `npm run build`, output `dist`, Node 22 from `.node-version`;
+    - the two environment variables (project URL and anon key only), with live values for Production and test values for Preview;
+    - adding the seven people: the first manager by SQL, the rest in Admin → People, with no real addresses in the repository;
+    - a first sign-in test for each role;
+    - the free UptimeRobot check;
+    - the weekly backup secret;
+    - "no real data until ECube signs off".
+  - **`docs/RUNBOOK.md`:**
+    - sign-in failures, by what the person sees (matched to the app's real messages);
+    - the database is paused: how to wake it, and what to do after;
+    - a deploy fails or breaks the site (with rollback first);
+    - someone can't see a module;
+    - a 9-point monthly routine with a log: database size, project not paused, uptime monitor, backups, restore test, weekly use per module, leavers, migrations match, feedback.
+  - **Health check a monitor can read:** `/api/health` is a Cloudflare Pages Function (`functions/api/health.ts`, logic in `src/lib/healthCheck.ts`).
+    - It asks Supabase whether sign-in answers and whether the database answers. The database part uses the new `health_check()`, which returns only `true`.
+    - It answers 200 or 503, is never cached, and uses the anon key only.
+    - The existing `/health` page drew itself with JavaScript (which free monitors don't run) and checked sign-in only. It now shows both parts and points monitors at `/api/health`.
+    - The installed app's service worker now leaves `/api/*` alone.
+  - **Migration 018:**
+    - `health_check()`;
+    - `module_visits`: one row per person, module and day. A member can add only their own visit for today; only management reads visits; nothing is changed or removed;
+    - `note_visit()`: adds the caller's visit for today, members only;
+    - the `usage_weekly` view, with weeks starting Monday;
+    - `monthly_check()`, management only: database size against 500 MB, the five largest tables, and each person's last sign-in and last visit.
+  - **Visits:** the app notes the module being opened, at most once a day per module. A page the person may not open is never counted, and a failed note is ignored.
+  - **Admin → Monthly check:**
+    - tiles for database size (with a bar; amber at 70%, red at 90%), people who opened the Workspace this week, and modules opened this week;
+    - a table of all 16 places (12 modules plus Monday review, Today, Search and Admin) by the last 4 weeks;
+    - sign-ins per person;
+    - the largest tables.
+  - **`supabase/tests/schema_fingerprint.sql`:** a read-only fingerprint of tables, views, functions (code and permissions), policies, triggers and indexes. Tested: two databases with the same migrations match whatever their data; one missing migration 018 differs on every affected line.
+  - **Checks:**
+    - 925 database checks (34 new, including the new table in the access matrix for all 5 roles) and 28 dashboard checks.
+    - 304 unit tests (13 new): which module an address belongs to, never counting a blocked page, the week grid, sizes, the warning levels, and the health check (ok, paused database, unreachable, not configured, no caching, HEAD, POST refused).
+    - 20 browser checks:
+      - visits are noted once per module per day;
+      - a team member's blocked pages aren't counted, and the database refuses them the monthly check and the usage;
+      - the Monthly check figures and tables are right;
+      - `/health` shows a paused database plainly;
+      - `health_check` answers signed-out callers with `true` only;
+      - nothing spills sideways on a phone.
+    - **Run in Cloudflare's own local runtime** (wrangler, in a scratch folder, not added to the project):
+      - `/api/health` answers 200 with both parts ok, 503 with the database down, HEAD works, POST is refused, and it is not cached;
+      - refreshing on an app address such as `/cb` opens the app;
+      - with the app installed, `/api/health` still reaches Cloudflare, not the app shell.
+    - The earlier browser checks still pass. The 48 accessibility checks pass, and the font and colour scan of the Monthly check tab at desktop and phone width is clean.
+    - **Not done:** nothing is deployed yet. The live checks are the hand checks below.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -570,6 +627,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - Restores rebuild from the migrations, then load `data.sql`. Sign-in tokens are never in the backup.
   - A monthly restore test into ecube-test.
   - Replaces: "Export all to Excel, saved weekly to the admin-owned Drive folder, with a monthly restore test. No database dumps in GitHub Actions artifacts."
+- **Hosting (Prompt 18):** Cloudflare Pages builds with `npm run build` into `dist`, on Node 22. Only `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set: Production uses ecube-live, Preview uses ecube-test. Uptime is checked by a free UptimeRobot monitor on `/api/health`.
+- **Usage counting (Prompt 18):** person, module and day only, at most once a day; only management can read it, in Admin → Monthly check.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -771,6 +830,24 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 67. **The restore copies live data into ecube-test.** With real data that breaks "never load real data into ecube-test unless ECube has approved it". Get approval, keep ecube-test management-only, and empty it after each test (step 7 of the guide).
 68. **The database password sits in a GitHub secret** and gives full access to the database. Anyone who can edit workflows in the repository could misuse it. Keep write access to the repository limited to the admin account and its co-owner.
 69. **No backup older than about two months** (8 weekly copies; GitHub keeps none longer than 90 days). If ECube needs year-end copies, download one each March and keep it in the admin Drive folder.
+
+### Notes from Prompt 18 (for the team)
+
+70. **Production branch:** Cloudflare deploys the live address from one branch. The work is on `claude/stoic-bell-kkzkks`, which is also the repository's default branch for now. Merge it into `main`, make `main` the production branch (and the default branch, so the weekly backup schedule runs from it).
+71. **Counting visits is a form of tracking staff.** Tell the seven people it is counted (only module and day, never what was looked at), and why: to see which modules help. Should team members see their own counts?
+72. **The free project may still pause** in a quiet week (holidays). The uptime check and Sunday backup connect to it, but Supabase does not promise they count as activity. The runbook says how to wake it; the uptime alert will say when.
+73. **The UptimeRobot account** is another service holding the live address. Sign it up with the admin Gmail account, so alerts go somewhere monitored.
+74. **The 7 Gmail addresses and roles** (2 management, 5 team) are to be confirmed by ECube before section 5 of the deployment guide.
+
+## Check by hand (Prompt 18)
+
+When Cloudflare Pages and ecube-live are created, follow `docs/DEPLOYMENT.md` and tick its "Done when" list. The most important:
+1. The live address opens, and both a management and a team Gmail account sign in (section 6 of the guide). An unlisted Gmail account is refused.
+2. `schema_fingerprint.sql` gives the same ALL line on ecube-test and ecube-live.
+3. `https://<live address>/api/health` shows `"status":"ok"`. Add the UptimeRobot monitor and see it go Up.
+4. Admin → Monthly check: you appear with today as "Last opened a module", and the module table counts what you opened. On real Supabase, "Last sign-in" shows a time (locally it shows "Never").
+5. Do one runbook drill on ecube-test: pause it in the Supabase dashboard, see a preview address's `/api/health` answer 503 and `/health` say "Not answering", then restore it.
+6. Confirm the seven addresses and roles (open issue 74) and decide on telling staff about visit counting (open issue 71).
 
 ## Check by hand (Prompt 17)
 

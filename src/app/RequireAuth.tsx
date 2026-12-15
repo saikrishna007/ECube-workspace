@@ -9,6 +9,8 @@ import { copy } from '../copy/en';
 import { FeedbackButton } from '../modules/feedback/FeedbackButton';
 import { SearchBox } from '../modules/search/SearchBox';
 import { QuickAddButton } from '../modules/quickadd/QuickAddButton';
+import { useNoteVisits } from './visits';
+import type { CurrentUser } from './auth';
 
 /** Lets only signed-in users on the allowed list through, inside the app shell. */
 export function RequireAuth() {
@@ -60,10 +62,17 @@ export function RequireAuth() {
             </>
           }
         >
+          <VisitNoter user={state.user} />
           <Outlet />
         </AppShell>
       );
   }
+}
+
+/** Notes the module being opened, for the monthly check. Renders nothing. */
+function VisitNoter({ user }: { user: CurrentUser }) {
+  useNoteVisits(user);
+  return null;
 }
 
 /**

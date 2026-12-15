@@ -1726,6 +1726,74 @@ select pg_temp.check('export all only reads: both functions are marked stable',
   (select bool_and(provolatile = 's') from pg_proc where pronamespace = 'public'::regnamespace and proname in ('backup_tables', 'backup_rows'))
   and (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('backup_tables', 'backup_rows')) = 2);
 
+-- ================= 018 Health check, module visits, monthly check =================
+
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: the health check answers true and nothing else',
+  (select public.health_check()) = true);
+select pg_temp.check('anonymous: cannot note a visit, read visits or the monthly check',
+  pg_temp.refused($q$select public.note_visit('cb')$q$)
+  and pg_temp.refused($q$select * from public.module_visits$q$)
+  and pg_temp.refused($q$select * from public.usage_weekly$q$)
+  and pg_temp.refused($q$select public.monthly_check()$q$));
+reset role;
+select pg_temp.check('health check: no special rights, and it reads no table',
+  not (select prosecdef from pg_proc where oid = 'public.health_check()'::regprocedure)
+  and (select prosrc from pg_proc where oid = 'public.health_check()'::regprocedure) ~ '^\s*select true\s*$');
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select public.note_visit('cb');
+select public.note_visit('cb');
+select public.note_visit('tasks');
+select pg_temp.check('team: cannot read any visits, even their own, or the weekly usage',
+  pg_temp.rows_of('select * from public.module_visits') = 0
+  and pg_temp.rows_of('select * from public.usage_weekly') = 0);
+select pg_temp.check('team: the monthly check is refused as not permitted',
+  pg_temp.sqlstate_of($q$select public.monthly_check()$q$) = '42501');
+select pg_temp.check('team: cannot add a visit for someone else, for another day, or an unknown module',
+  pg_temp.refused($q$insert into public.module_visits (user_id, module) values ('00000000-0000-0000-0000-00000000000a', 'cb')$q$)
+  and pg_temp.refused($q$insert into public.module_visits (module, day) values ('sem', public.today_ist() - 3)$q$)
+  and pg_temp.fails($q$select public.note_visit('nonsense')$q$));
+select pg_temp.check('team: cannot change or remove visits',
+  pg_temp.refused($q$update public.module_visits set module = 'sem'$q$)
+  and pg_temp.refused($q$delete from public.module_visits$q$));
+reset role;
+select pg_temp.check('visits: team''s three calls left two rows (cb once, tasks once), for today',
+  (select count(*) from public.module_visits where user_id = '00000000-0000-0000-0000-00000000000b') = 2
+  and (select bool_and(day = public.today_ist()) from public.module_visits where user_id = '00000000-0000-0000-0000-00000000000b'));
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: noting a visit is refused as not permitted',
+  pg_temp.sqlstate_of($q$select public.note_visit('cb')$q$) = '42501');
+reset role;
+select pg_temp.check('archived user: no visit was stored',
+  not exists (select 1 from public.module_visits where user_id = '00000000-0000-0000-0000-00000000000d'));
+
+-- Earlier weeks, written directly as the database owner (the app can only write today).
+insert into public.module_visits (user_id, module, day) values
+  ('00000000-0000-0000-0000-00000000000a', 'cb', public.today_ist() - 7),
+  ('00000000-0000-0000-0000-00000000000b', 'cb', public.today_ist() - 7),
+  ('00000000-0000-0000-0000-00000000000b', 'cb', public.today_ist() - 8);
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.note_visit('admin');
+select pg_temp.check('management: reads every visit',
+  pg_temp.rows_of('select * from public.module_visits') = 6);
+select pg_temp.check('management: weekly usage counts people and visits per module, weeks starting Monday',
+  (select bool_and(extract(isodow from week_start) = 1) from public.usage_weekly)
+  and (select people from public.usage_weekly where module = 'cb' and week_start = public.today_ist() - (extract(isodow from public.today_ist())::int - 1)) = 1
+  and (select sum(visits) from public.usage_weekly where module = 'cb') = 4);
+select pg_temp.check('management: the monthly check gives database size, the 500 MB limit, the largest tables and each person',
+  (select (public.monthly_check() ->> 'database_bytes')::bigint) > 0
+  and (select (public.monthly_check() ->> 'limit_bytes')::bigint) = 524288000
+  and (select jsonb_array_length(public.monthly_check() -> 'largest_tables')) = 5
+  and (select jsonb_array_length(public.monthly_check() -> 'people')) = (select count(*) from public.allowed_users)
+  and exists (select 1 from jsonb_array_elements(public.monthly_check() -> 'people') e
+              where e ->> 'name' = (select name from public.allowed_users where email = 'team.sample@gmail.com' and deleted_at is null)
+                and (e ->> 'last_visit')::date = public.today_ist()));
+select pg_temp.check('management: cannot change or remove visits either',
+  pg_temp.refused($q$update public.module_visits set module = 'sem'$q$)
+  and pg_temp.refused($q$delete from public.module_visits$q$));
+reset role;
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -1844,7 +1912,11 @@ insert into matrix_sql values
   ('saved_views', 'select', $q$select * from public.saved_views$q$),
   ('saved_views', 'insert', $q$insert into public.saved_views (page, name, query) values ('/sem', 'Matrix view', 'view=list')$q$),
   ('saved_views', 'update', $q$update public.saved_views set name = name || ' (2)'$q$),
-  ('saved_views', 'delete', $q$delete from public.saved_views$q$);
+  ('saved_views', 'delete', $q$delete from public.saved_views$q$),
+  ('module_visits', 'select', $q$select * from public.module_visits$q$),
+  ('module_visits', 'insert', $q$insert into public.module_visits (module) values ('search')$q$),
+  ('module_visits', 'update', $q$update public.module_visits set module = 'sem'$q$),
+  ('module_visits', 'delete', $q$delete from public.module_visits$q$);
 update matrix_sql set q = replace(replace(q, '''E1''', '''00000000-0000-0000-0000-0000000e0001'''), '''C1''', '''00000000-0000-0000-0000-0000000c0001''');
 
 -- Runs one role's row of the matrix. expects: 'table:op=result,...'.
@@ -1879,7 +1951,8 @@ select pg_temp.run_matrix('management',
   'investor_conversations:select=rows investor_conversations:insert=rows investor_conversations:update=rows investor_conversations:delete=none '
   'sheet_snapshots:select=rows sheet_snapshots:insert=rows sheet_snapshots:update=rows sheet_snapshots:delete=none '
   'fx_rates:select=rows fx_rates:insert=rows fx_rates:update=rows fx_rates:delete=none '
-  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none');
+  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none '
+  'module_visits:select=rows module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked');
 -- Management can read everyone's tasks but not change them.
 select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
 reset role;
@@ -1905,7 +1978,8 @@ select pg_temp.run_matrix('team',
   'investor_conversations:select=none investor_conversations:insert=refused investor_conversations:update=none investor_conversations:delete=none '
   'sheet_snapshots:select=rows sheet_snapshots:insert=refused sheet_snapshots:update=none sheet_snapshots:delete=none '
   'fx_rates:select=rows fx_rates:insert=refused fx_rates:update=none fx_rates:delete=none '
-  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none');
+  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none '
+  'module_visits:select=none module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked');
 -- What the team cannot touch: other people's records.
 select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
 select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');

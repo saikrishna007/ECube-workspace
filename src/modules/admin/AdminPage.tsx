@@ -4,6 +4,7 @@ import { copy } from '../../copy/en';
 import { AdminHistoryTab } from './AdminHistoryTab';
 import { ArchivedTab } from './ArchivedTab';
 import { BackupTab } from './BackupTab';
+import { MonthlyTab } from './MonthlyTab';
 import { FeedbackTab } from './FeedbackTab';
 import { ImportTab } from '../import/ImportTab';
 import { FinanceUploadTab } from '../finance/FinanceUploadTab';
@@ -12,9 +13,9 @@ import { SettingsTab } from './SettingsTab';
 import { UsersTab } from './UsersTab';
 
 const t = copy.admin;
-const TABS = ['users', 'settings', 'import', 'finance', 'archived', 'reassign', 'feedback', 'history', 'backup'] as const;
+const TABS = ['users', 'settings', 'import', 'finance', 'archived', 'reassign', 'feedback', 'history', 'backup', 'monthly'] as const;
 
-/** Management only: people, settings, import, finance uploads, archived records, reassign, feedback, admin history and backup. */
+/** Management only: people, settings, import, finance uploads, archived records, reassign, feedback, admin history, backup and the monthly check. */
 export function AdminPage() {
   const location = useLocation();
   const current = location.pathname.split('/')[2] ?? 'users';
@@ -32,6 +33,7 @@ export function AdminPage() {
         <Route path="feedback" element={<FeedbackTab />} />
         <Route path="history" element={<AdminHistoryTab />} />
         <Route path="backup" element={<BackupTab />} />
+        <Route path="monthly" element={<MonthlyTab />} />
         <Route path="*" element={<Navigate to="users" replace />} />
       </Routes>
     </Page>

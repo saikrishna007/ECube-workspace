@@ -25,20 +25,3 @@ export function requireSupabase(): SupabaseClient {
   return supabase;
 }
 
-export type HealthResult =
-  | { state: 'not-configured' }
-  | { state: 'ok'; ms: number }
-  | { state: 'error'; message: string };
-
-/** Asks the Supabase auth service whether it is up. Used by the /health page. */
-export async function checkSupabaseHealth(): Promise<HealthResult> {
-  if (!url || !anonKey) return { state: 'not-configured' };
-  const started = performance.now();
-  try {
-    const res = await fetch(`${url}/auth/v1/health`, { headers: { apikey: anonKey } });
-    if (!res.ok) return { state: 'error', message: `HTTP ${res.status}` };
-    return { state: 'ok', ms: Math.round(performance.now() - started) };
-  } catch (e) {
-    return { state: 'error', message: e instanceof Error ? e.message : 'Network error' };
-  }
-}

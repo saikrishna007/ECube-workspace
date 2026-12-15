@@ -6,6 +6,7 @@ Database changes live in `supabase/migrations/` as numbered SQL files. They are 
 
 - Never edit a file that has already been applied to either project. Make a change by adding a new numbered file.
 - Always apply to `ecube-test` first, run the checks, then apply the same files to `ecube-live`.
+- Then run `supabase/tests/schema_fingerprint.sql` in both projects: every line must match (see `docs/DEPLOYMENT.md`, section 2).
 - Never load real data into `ecube-test` unless ECube has approved it.
 
 ## Apply to a Supabase project (SQL editor)
@@ -52,6 +53,7 @@ npm run test:db
 | 015_monday_dashboard.sql | not yet | not yet |
 | 016_search_views_export.sql | not yet | not yet |
 | 017_export_all.sql | not yet | not yet |
+| 018_health_and_usage.sql | not yet | not yet |
 
 ## Sample data (test project only)
 

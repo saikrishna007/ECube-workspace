@@ -222,6 +222,17 @@ The full phone list, for one Android phone in Chrome and one iPhone in Safari, i
 | 8g.5 | GitHub → Actions → Weekly backup → Run workflow: the run is green and has an "ecube-backup-…" artifact (needs the SUPABASE_DB_URL secret; see docs/BACKUP_RESTORE.md). | [ ] | — |
 | 8g.6 | The monthly restore into ecube-test (docs/BACKUP_RESTORE.md) finishes and the counts match. | [ ] | — |
 
+## 8h. Deployment, health and monthly check
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8h.1 | The live address opens; refreshing on `/cb` opens the app, not a "not found" page. | [ ] | [ ] |
+| 8h.2 | `/api/health` shows `"status":"ok"`; `/health` shows Sign-in service and Database "Answering". | [ ] | — |
+| 8h.3 | Admin → Monthly check: database size with its share of 500 MB; you appear with today as "Last opened a module"; the module table counts the modules you opened today. | [ ] | — |
+| 8h.4 | Team: no Admin menu; typing `/admin/monthly` sends you to Today. | — | [ ] |
+| 8h.5 | The uptime monitor shows Up. Pausing ecube-test and pointing a test monitor at a preview address makes it alert (optional). | [ ] | — |
+| 8h.6 | `schema_fingerprint.sql` gives the same ALL line on ecube-test and ecube-live. | [ ] | — |
+
 ## 9. Keyboard and screen size
 
 | # | Check | Management | Team |

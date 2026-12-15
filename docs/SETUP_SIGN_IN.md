@@ -18,7 +18,7 @@ ECube uses personal Gmail accounts, so sign-in uses a Google OAuth app with an *
 1. Supabase dashboard → **Authentication** → **Sign In / Providers** → **Google**. Turn it on and paste the client ID and secret.
 2. **Authentication** → **URL Configuration**:
    - Site URL: the live address (for test: `http://localhost:5173`).
-   - Redirect URLs: add `http://localhost:5173`, the Cloudflare Pages preview pattern and the live address.
+   - Redirect URLs: add `http://localhost:5173`, the Cloudflare Pages preview pattern and the live address. The exact values for each project are in the table in `docs/DEPLOYMENT.md`, section 3.
 3. Apply migrations 001 to 005 (see `RUNNING_MIGRATIONS.md`).
 
 ## 3. Add the users

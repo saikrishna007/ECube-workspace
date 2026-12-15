@@ -1,0 +1,145 @@
+# Deploying the Workspace
+
+How to put the Workspace online with Cloudflare Pages (the website) and Supabase (sign-in and the database), free of cost. Do the steps in order. Day-to-day problems are covered in `docs/RUNBOOK.md`.
+
+**Do not load real investor, deal or finance data until ECube signs off.** Until then, live holds only the people allowed to sign in. Sample data goes in ecube-test only.
+
+The addresses below use `ecube-workspace` as the Cloudflare Pages project name, so the live address is `https://ecube-workspace.pages.dev`. If the name is taken, Cloudflare offers another; use that everywhere `ecube-workspace` appears below. `<test-ref>` and `<live-ref>` are the two Supabase project ids: the part before `.supabase.co` in each project's URL.
+
+## 0. Accounts
+
+Everything is owned by the **admin Gmail account**: GitHub, Supabase, Cloudflare and Google Cloud. It has two-step verification and a second co-owner (see Decisions in `docs/PROGRESS.md`). Keep the database passwords in a password manager, not in a document or chat.
+
+## 1. Two Supabase projects
+
+The free plan allows two active projects. Create both in one organisation, in region **South Asia (Mumbai)**:
+
+| Project | Used by | Data |
+|---|---|---|
+| `ecube-test` | `npm run dev` on a laptop, and Cloudflare preview addresses | Sample data only |
+| `ecube-live` | the live address | The people allowed to sign in. Real data only after ECube signs off |
+
+For each project, note two values from **Project Settings → API Keys**: the **Project URL** and the **anon (public) key**. It may also be called the **publishable key**. These are the only two values the website needs.
+
+**Never use the service role key or secret key anywhere in this project.** Not in Cloudflare, not in `.env`, not in a message. If one is ever pasted somewhere it shouldn't be, roll it in Supabase at once (Project Settings → API Keys).
+
+## 2. Database: migrations, test first
+
+Follow `docs/RUNNING_MIGRATIONS.md`:
+1. Apply every file in `supabase/migrations/`, in number order, to **ecube-test**. Fill in its column of the table in that file as you go.
+2. On ecube-test, run `supabase/tests/rls_checks.sql`. Every line says PASS, and it changes nothing (it ends with a rollback). Then load the sample data from `supabase/seed/` (test only).
+3. Apply the **same files** to **ecube-live**. Do not run the seed files on live.
+4. **Check live has exactly the same migrations as test.** In the SQL editor of each project, run `supabase/tests/schema_fingerprint.sql`. It prints seven lines (tables, views, functions, policies, triggers, indexes and ALL). Every line must be identical on the two projects; data doesn't affect it. If the ALL line differs, the line that differs shows where to look.
+
+## 3. Google sign-in and redirect addresses
+
+Set up the Google OAuth client once, as in `docs/SETUP_SIGN_IN.md`. One client serves both projects. Then enter these addresses exactly:
+
+| Where | Setting | Value |
+|---|---|---|
+| Google Cloud → Google Auth Platform → Clients → the web client | Authorised redirect URIs | `https://<test-ref>.supabase.co/auth/v1/callback` and `https://<live-ref>.supabase.co/auth/v1/callback` |
+| Supabase **ecube-live** → Authentication → Sign In / Providers → Google | Client ID and secret | from the Google client |
+| Supabase **ecube-live** → Authentication → URL Configuration | Site URL | `https://ecube-workspace.pages.dev` |
+| | Redirect URLs | `https://ecube-workspace.pages.dev/**` |
+| Supabase **ecube-test** → Authentication → Sign In / Providers → Google | Client ID and secret | the same Google client |
+| Supabase **ecube-test** → Authentication → URL Configuration | Site URL | `http://localhost:5173` |
+| | Redirect URLs | `http://localhost:5173/**` and `https://*.ecube-workspace.pages.dev/**` (preview addresses) |
+
+After sign-in, the Workspace sends people back to the address they came from. So every address people use must be in the project's Redirect URLs.
+
+While the Google consent screen is in **Testing**, only Gmail addresses listed as test users can sign in. Add all seven, or press **Publish app** when the pilot starts. With only the basic scopes, Google asks for no review.
+
+## 4. Cloudflare Pages
+
+Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **Connect to Git** → choose this GitHub repository.
+
+| Setting | Value |
+|---|---|
+| Project name | `ecube-workspace` |
+| Production branch | the branch ECube releases from: `main`, once the work is merged there |
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `dist` |
+| Root directory | leave empty |
+| Node version | taken from the `.node-version` file (22); nothing to set |
+
+**Environment variables** (Settings → Variables and Secrets). Add exactly these two names, with different values for Production and Preview:
+
+| Name | Production (live address) | Preview (every other branch) |
+|---|---|---|
+| `VITE_SUPABASE_URL` | `https://<live-ref>.supabase.co` | `https://<test-ref>.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | ecube-live's anon (public) key | ecube-test's anon (public) key |
+
+- The website and the health check both use these two values. They are public by design: the anon key is built into the website and only lets the access rules decide what anyone sees.
+- **Add nothing else.** No service role key, no database password, no Google secret.
+- Vite builds the values into the site, so after changing one, redeploy: Deployments → latest → ⋯ → **Retry deployment**.
+
+Each push to the production branch updates the live address. Each push to another branch gets its own preview address, `https://<branch>.ecube-workspace.pages.dev`, which uses ecube-test.
+
+**Check the deployment:**
+1. `https://ecube-workspace.pages.dev/api/health` shows `"status":"ok"`. If it shows `not-configured`, the two variables are missing; if `problem`, see `docs/RUNBOOK.md`.
+2. `https://ecube-workspace.pages.dev/health` shows the app version, with Sign-in service and Database both "Answering".
+3. Opening `https://ecube-workspace.pages.dev/cb` directly, or refreshing it, opens the app, not a "not found" page.
+
+## 5. The seven people on live
+
+Add the **first management person** by hand, in the SQL editor of **ecube-live**. Use their exact Gmail address in lower case. Real addresses go only into Supabase, never into this repository.
+
+```sql
+insert into public.allowed_users (email, name, role) values
+  ('<first.manager>@gmail.com', '<Name>', 'management');
+```
+
+Then that person signs in (section 6) and adds the other six in **Admin → People**, so each addition is recorded in Admin history. The roles in `docs/PROJECT_BRIEF.md` are still to be confirmed: 2 management, 5 team.
+
+| # | Name | Role | Added | Signed in |
+|---|---|---|---|---|
+| 1 | | management | [ ] | [ ] |
+| 2 | | management | [ ] | [ ] |
+| 3 | | team | [ ] | [ ] |
+| 4 | | team | [ ] | [ ] |
+| 5 | | team | [ ] | [ ] |
+| 6 | | team | [ ] | [ ] |
+| 7 | | team | [ ] | [ ] |
+
+## 6. First sign-in test for each role
+
+On the live address, in a normal browser window:
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 6.1 | Sign in with Google: you land on Today, with your name and role at the bottom of the menu. | [ ] | [ ] |
+| 6.2 | The menu shows My work and Workspace. Management also sees Management and Admin. | [ ] | [ ] |
+| 6.3 | Typing `/investors` in the address bar: management sees the page; team is sent to Today with a note. | [ ] | [ ] |
+| 6.4 | Admin → Monthly check lists you with today as "Last opened a module". | [ ] | — |
+| 6.5 | Sign out, then sign in again: it works. Signing out leaves no list on screen. | [ ] | [ ] |
+| 6.6 | A Gmail account that is not on the list is refused with the plain message, and no new user appears in Supabase → Authentication → Users. | [ ] | — |
+
+## 7. Uptime check (free)
+
+Use UptimeRobot's free plan, signed up with the admin Gmail account:
+1. **Add New Monitor** → type **HTTP(s)**.
+2. URL: `https://ecube-workspace.pages.dev/api/health`. Interval: 5 minutes.
+3. Alert contact: the admin Gmail account, plus a second person.
+4. Save. Within 5 minutes the monitor shows **Up**.
+
+`/api/health` runs on Cloudflare's server, so a monitor sees the real result without running the app:
+- it answers **200** when Supabase's sign-in service and the database both answer;
+- it answers **503** when either doesn't, for example when the free database is paused;
+- it uses only the anon key and returns no data.
+
+The `/health` page shows the same thing for a person. A monitor must use `/api/health`, because the page needs JavaScript.
+
+Each check also asks the database a one-line question. Supabase doesn't say whether that counts as activity, so **don't rely on it to stop the free project pausing**. The runbook covers waking it.
+
+## 8. Weekly backup
+
+Add the `SUPABASE_DB_URL` secret for **ecube-live** and run the backup once, as in `docs/BACKUP_RESTORE.md`, "Setting up the weekly backup". Until then, the Sunday run fails.
+
+## Done when
+
+- [ ] The live address opens, and both roles sign in (section 6).
+- [ ] `schema_fingerprint.sql` gives the same ALL line on ecube-test and ecube-live.
+- [ ] `/api/health` answers 200, and the uptime monitor shows Up.
+- [ ] The weekly backup has run once and is green.
+- [ ] ECube has signed off before any real data is loaded.
