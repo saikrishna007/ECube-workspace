@@ -1,0 +1,105 @@
+# Weekly backup of the ECube Workspace database.
+#
+# Every Sunday at about 01:47 India time (Saturday 20:17 UTC), and whenever it
+# is started by hand from the Actions tab, this saves three files with the
+# Supabase CLI: roles.sql, schema.sql and data.sql. They are kept as one
+# workflow artifact for 56 days, and only the newest 8 backups are kept.
+#
+# Needs one repository secret, SUPABASE_DB_URL: the "Session pooler"
+# connection string of ecube-live (Supabase → Connect). See docs/BACKUP_RESTORE.md.
+#
+# WARNING: this repository is public. Anyone signed in to GitHub can download
+# these files, and they are not locked. Decided by the team on 15 Dec 2026
+# while the database holds sample data only; revisit before real data
+# (docs/PROGRESS.md, open issues).
+name: Weekly backup
+
+on:
+  schedule:
+    - cron: '17 20 * * 6'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write # to delete backups beyond the newest 8
+
+concurrency:
+  group: weekly-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+    steps:
+      - name: Check the connection secret is set
+        run: |
+          if [ -z "$SUPABASE_DB_URL" ]; then
+            echo "::error::The SUPABASE_DB_URL secret is not set. See docs/BACKUP_RESTORE.md, 'Setting up the weekly backup'."
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0 # the version the restore test used; see docs/BACKUP_RESTORE.md
+
+      - name: Save roles, schema and data
+        run: |
+          mkdir -p backup
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/roles.sql --role-only
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/schema.sql
+          # Sign-in sessions, one-time codes and the sign-in log are left out: they could be used to
+          # sign in as someone, and a restore does not need them (people simply sign in again).
+          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only \
+            -x auth.refresh_tokens,auth.sessions,auth.mfa_amr_claims,auth.mfa_challenges,auth.mfa_factors,auth.one_time_tokens,auth.flow_state,auth.audit_log_entries
+
+      - name: Check the files look complete
+        run: |
+          for f in roles schema data; do
+            test -s "backup/$f.sql" || { echo "::error::backup/$f.sql is empty"; exit 1; }
+          done
+          if grep -qE '^COPY "auth"\."(refresh_tokens|sessions|one_time_tokens|flow_state|mfa_[a-z_]+|audit_log_entries)"' backup/data.sql; then
+            echo "::error::data.sql contains sign-in tokens; they must be left out"; exit 1
+          fi
+          for t in companies engagements activities tasks allowed_users; do
+            grep -q "^CREATE TABLE IF NOT EXISTS \"public\".\"$t\"" backup/schema.sql || { echo "::error::schema.sql has no $t table"; exit 1; }
+            grep -q "^COPY \"public\".\"$t\"" backup/data.sql || { echo "::error::data.sql has no rows section for $t"; exit 1; }
+          done
+          {
+            echo "Backup made $(TZ=Asia/Kolkata date '+%d %b %Y %H:%M') India time"
+            echo "Supabase CLI $(supabase --version)"
+            sha256sum backup/*.sql
+          } > backup/README.txt
+          cat backup/README.txt
+          echo "Sizes:"; du -h backup/*
+
+      - name: Name this backup
+        id: name
+        run: echo "name=ecube-backup-$(TZ=Asia/Kolkata date +%Y-%m-%d)-run${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.name.outputs.name }}
+          path: backup/
+          retention-days: 56
+          if-no-files-found: error
+
+      - name: Keep only the newest 8 backups
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          page=1
+          : > all.txt
+          while :; do
+            json=$(gh api "repos/${{ github.repository }}/actions/artifacts?per_page=100&page=$page")
+            [ "$(echo "$json" | jq '.artifacts | length')" -eq 0 ] && break
+            echo "$json" | jq -r '.artifacts[] | select(.name | startswith("ecube-backup-")) | select(.expired | not) | "\(.created_at) \(.id) \(.name)"' >> all.txt
+            page=$((page + 1))
+          done
+          sort -r all.txt | tail -n +9 | while read -r _ id name; do
+            echo "Deleting old backup $name"
+            gh api -X DELETE "repos/${{ github.repository }}/actions/artifacts/$id"
+          done
+          echo "Backups kept:"; sort -r all.txt | head -n 8 | awk '{print $3}'

@@ -56,7 +56,10 @@ export function AdminHistoryTab() {
         ...base,
         action: kind,
         tone: 'info',
-        summary: t.exportText(t.exportLists[String(v.list)] ?? String(v.list ?? ''), String(v.format ?? ''), Number(v.rows ?? 0), String(v.filters ?? '')),
+        summary:
+          v.list === 'all'
+            ? t.exportAllText(Number(v.rows ?? 0), String(v.filters ?? ''))
+            : t.exportText(t.exportLists[String(v.list)] ?? String(v.list ?? ''), String(v.format ?? ''), Number(v.rows ?? 0), String(v.filters ?? '')),
         changes: [],
       };
     }

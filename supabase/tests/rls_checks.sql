@@ -1673,6 +1673,59 @@ select pg_temp.check('management: an unknown list or format, or too many rows, i
 reset role;
 
 
+-- ================= 017 Export all =================
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('team: export all is refused as not permitted (table list and rows)',
+  pg_temp.sqlstate_of($q$select * from public.backup_tables()$q$) = '42501'
+  and pg_temp.sqlstate_of($q$select public.backup_rows('companies', 0, 10)$q$) = '42501'
+  and pg_temp.sqlstate_of($q$select public.backup_rows('saved_views', 0, 10)$q$) = '42501');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: export all is refused',
+  pg_temp.sqlstate_of($q$select * from public.backup_tables()$q$) = '42501'
+  and pg_temp.sqlstate_of($q$select public.backup_rows('companies', 0, 10)$q$) = '42501');
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: export all is refused',
+  pg_temp.refused($q$select * from public.backup_tables()$q$)
+  and pg_temp.refused($q$select public.backup_rows('companies', 0, 10)$q$));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+create temp table backup_seen as select * from public.backup_tables();
+reset role;
+select pg_temp.check('management: export all gives each table''s columns in table order',
+  (select columns from backup_seen where table_name = 'saved_views')
+  = (select array_agg(column_name::text order by ordinal_position) from information_schema.columns where table_schema = 'public' and table_name = 'saved_views'));
+select pg_temp.check('management: export all lists every table with its true row count',
+  (select count(*) from backup_seen) = (select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r')
+  and not exists (
+    select 1 from backup_seen b
+    where b.row_count <> (select (xpath('/row/c/text()', query_to_xml(format('select count(*) as c from public.%I', b.table_name), false, true, '')))[1]::text::bigint)));
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: export all includes other people''s saved views and archived rows',
+  (select jsonb_array_length(public.backup_rows('saved_views', 0, 1000))) = (select row_count from backup_seen where table_name = 'saved_views')
+  and exists (select 1 from jsonb_array_elements(public.backup_rows('saved_views', 0, 1000)) e where e ->> 'user_id' = '00000000-0000-0000-0000-00000000000b')
+  and exists (select 1 from jsonb_array_elements(public.backup_rows('saved_views', 0, 1000)) e where e ->> 'deleted_at' is not null));
+select pg_temp.check('management: pages of a table join up with no row missed or repeated',
+  (select count(distinct e ->> 'id') from (
+     select jsonb_array_elements(public.backup_rows('audit_log', 0, 7)) e
+     union all select jsonb_array_elements(public.backup_rows('audit_log', 7, 7))
+     union all select jsonb_array_elements(public.backup_rows('audit_log', 14, 1000))) x)
+  = (select row_count from backup_seen where table_name = 'audit_log')
+  and (select row_count from backup_seen where table_name = 'audit_log') > 14);
+select pg_temp.check('management: an unknown table, a view or a bad page is refused',
+  pg_temp.fails($q$select public.backup_rows('nonsense', 0, 10)$q$)
+  and pg_temp.fails($q$select public.backup_rows('engagement_list', 0, 10)$q$)
+  and pg_temp.fails($q$select public.backup_rows('pg_authid', 0, 10)$q$)
+  and pg_temp.fails($q$select public.backup_rows('companies; drop table x', 0, 10)$q$)
+  and pg_temp.fails($q$select public.backup_rows('companies', -1, 10)$q$)
+  and pg_temp.fails($q$select public.backup_rows('companies', 0, 1001)$q$));
+reset role;
+select pg_temp.check('export all only reads: both functions are marked stable',
+  (select bool_and(provolatile = 's') from pg_proc where pronamespace = 'public'::regnamespace and proname in ('backup_tables', 'backup_rows'))
+  and (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname in ('backup_tables', 'backup_rows')) = 2);
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),

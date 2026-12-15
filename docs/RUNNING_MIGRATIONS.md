@@ -51,6 +51,7 @@ npm run test:db
 | 014_finance.sql | not yet | not yet |
 | 015_monday_dashboard.sql | not yet | not yet |
 | 016_search_views_export.sql | not yet | not yet |
+| 017_export_all.sql | not yet | not yet |
 
 ## Sample data (test project only)
 

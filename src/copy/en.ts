@@ -1371,7 +1371,7 @@ export const copy = {
 
   admin: {
     title: 'Admin',
-    subtitle: 'People, settings, imports, archived records and feedback. Every change here is recorded in the history.',
+    subtitle: 'People, settings, imports, archived records, feedback and backup. Every change here is recorded in the history.',
     tabsLabel: 'Admin sections',
     tabs: {
       users: 'People',
@@ -1382,6 +1382,26 @@ export const copy = {
       history: 'Admin history',
       import: 'Import',
       finance: 'Finance uploads',
+      backup: 'Backup',
+    },
+    backup: {
+      heading: 'Export all',
+      intro: 'Saves every table in the Workspace to one Excel file: a contents sheet, then one sheet per table with every column, archived records included. Use it to keep a copy you can read, or to check the data.',
+      careful: 'The file holds everything, including investor, deal and finance records. Keep it in a private place and delete it when you no longer need it. Each export is recorded in Admin history.',
+      button: 'Export all',
+      reading: (done: number, total: number) => `Reading table ${Math.min(done + 1, total)} of ${total}…`,
+      building: 'Making the Excel file…',
+      done: (tables: number, rows: number) => `Saved: ${tables} tables, ${rows.toLocaleString('en-IN')} rows.`,
+      incomplete: (names: string) => `Some records changed while the file was being made (${names}). Nothing was saved. Press Export all again.`,
+      weeklyHeading: 'Weekly backup',
+      weekly: 'A copy of the whole database is also made every Sunday morning by GitHub and the last 8 are kept. That copy is the one used to restore the Workspace. The steps are in the backup and restore guide (docs/BACKUP_RESTORE.md).',
+      fileTitle: 'All tables',
+      contentsSheet: 'Contents',
+      table: 'Table',
+      rows: 'Rows',
+      exportedAt: 'Exported (India time)',
+      exportedBy: 'Exported by',
+      note: 'One sheet per table. Values are as stored: dates in UTC, lists as JSON.',
     },
     users: {
       caption: 'People who can sign in',
@@ -1500,7 +1520,7 @@ export const copy = {
     },
     adminHistory: {
       caption: 'Admin changes, newest first',
-      intro: 'Changes to people, settings and reassignments, and every export of a list.',
+      intro: 'Changes to people, settings and reassignments, and every export of a list or of all tables.',
       empty: 'No admin changes yet',
       what: 'What',
       when: 'When',
@@ -1517,7 +1537,9 @@ export const copy = {
         candidates: 'Candidates',
         compliance: 'Compliance',
         ei: 'EI payments',
+        all: 'All tables (Export all)',
       } as Record<string, string>,
+      exportAllText: (rows: number, tables: string) => `Export all: every table (${tables}), ${rows === 1 ? '1 row' : `${rows} rows`} as Excel`,
       exportText: (list: string, format: string, rows: number, filters: string) =>
         `${list}, ${rows === 1 ? '1 row' : `${rows} rows`} as ${format === 'xlsx' ? 'Excel' : 'CSV'}${filters ? `, filters ${filters}` : ''}`,
       reassignText: (parts: string, from: string, to: string) => `${parts} moved from ${from} to ${to}`,

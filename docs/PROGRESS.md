@@ -505,6 +505,54 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - The earlier browser checks all still pass, and so do the 46 accessibility checks. The font and colour scan at desktop and phone width is clean.
     - Emulated phones only: real phones are still to be checked (`docs/PHONE_CHECKS.md`).
 
+- **Prompt 17 (15 Dec 2026): Export all, weekly backup and restore guide.**
+  - **Choice made with the user (15 Dec):** the weekly backup runs as a GitHub Actions workflow on this **public** repository, with **no lock**. Anyone signed in to GitHub can download it. I asked twice and the user confirmed. It is fine while the data is sample only; see open issue 65 before real data. This changes the earlier decision "No database dumps in GitHub Actions artifacts" (see Decisions).
+  - **Export all** (Admin → Backup, management only):
+    - saves every table to one Excel file: a contents sheet (each table's row count, when and by whom), then one sheet per table with every column in table order;
+    - archived rows and other people's saved views are included;
+    - values are kept exact: text stays text and can never run as a formula; numbers stay numbers; lists are written as JSON;
+    - the file is refused if a table's rows don't add up to the database's count (a record changed while reading);
+    - each export is in Admin history as "Export all: every table (19 tables), N rows";
+    - Excel loads only when the button is pressed.
+  - **Migration 017:** `backup_tables()` (every table, its row count and its columns) and `backup_rows(table, from, size)` (one page in primary-key order, at most 1,000 rows). Management only, refused by the database for team, leavers and signed-out visitors. They only read, and they accept real tables only: not views, not system tables, nothing typed into the name.
+  - **Weekly backup** (`.github/workflows/weekly-backup.yml`):
+    - Sundays at about 01:47 India time, or started by hand;
+    - Supabase CLI 3.6.0 saves `roles.sql`, `schema.sql` and `data.sql`, using one secret, `SUPABASE_DB_URL` (the session pooler URI);
+    - it checks the files: none empty, the main tables present, and no sign-in tokens;
+    - it keeps them as a 56-day artifact, then deletes all but the newest 8 (the retention rule).
+  - **Sign-in sessions and one-time codes are left out of the backup.** The restore test showed the data dump includes Supabase's sign-in tokens. On a public, unlocked file they could be used to sign in as a staff member, management included. A restore doesn't need them.
+  - **Restore files:**
+    - `supabase/restore/empty_for_restore.sql` empties a project before loading. It refuses unless `-v target=ecube-test` or `-v target=new-project` is given.
+    - `supabase/restore/table_counts.sql` gives the row count and a fingerprint of every table.
+    - `scripts/backup-counts.sh` counts the rows in a backup file.
+  - **`docs/BACKUP_RESTORE.md`:** the public-file warning, the two copies, where the files are, the free limits, setting up the secret, the weekly routine, restoring into ecube-test, rebuilding a lost live project, a 10-point monthly checklist and a restore log.
+  - **Restore test, done now with sample data:**
+    - Three local stand-ins on Supabase's own Postgres 17 image (the same as a real project):
+      - "live", with all 17 migrations, the sample data, an archived company, a team member's saved view, and feedback containing a tab, ₹ and a line break;
+      - "ecube-test", with its own different rows;
+      - an empty "new project".
+    - The workflow's own dump and check steps, run with Supabase CLI 3.6.0 against "live": green.
+    - **Into ecube-test:** all 20 tables (19 Workspace plus sign-in users) match live in row count and fingerprint. The test project's own rows are gone. The special characters and the archived row survived. The counts from `backup-counts.sh` match. Access rules hold: management sees 6 investor conversations, team sees none, and saved views stay private.
+    - **Into a new project** (migrations, then data): all 20 tables match. All 288 triggers, table permissions, function permissions and policies are identical to live. The sign-in gate refuses an unlisted email.
+    - **Two gaps found and fixed:**
+      - the sign-in tokens in the dump (now left out);
+      - a rebuild from `schema.sql` silently loses the sign-in gate trigger and lets signed-out visitors call every database function again. The guide now rebuilds from the migrations, and says why.
+    - A load that fails part-way changes nothing: one transaction.
+    - **Not yet done on real Supabase:** ecube-test and ecube-live don't exist yet (no migration applied). The first real run and restore are in the hand checks.
+  - **Checks:**
+    - 891 database checks (9 new), 28 dashboard checks.
+    - 291 unit tests (6 new): cell values, formula guard, column order, incomplete tables, the workbook layout, and the offline-store fix below.
+    - 21 browser checks for Export all:
+      - every table has a sheet;
+      - every sheet's row count, and every column in table order, match the database;
+      - a team member's saved view and archived rows are included;
+      - exact text, numbers kept as numbers, and every company id;
+      - the history record;
+      - team refused by the page and by the database;
+      - no sideways spill on a phone.
+    - **A bug from Prompt 16 found by the full rerun and fixed:** after a reload, Admin history crashed ("people.get is not a function"). Its data holds a lookup table that does not survive being saved on the device for offline reading. The offline store now keeps only lists that come back unchanged; anything else simply loads online.
+    - The earlier browser checks still pass. The 47 accessibility checks pass (Backup tab added), and the font and colour scan of the Backup tab at desktop and phone width is clean.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -516,7 +564,12 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Import:** a management-only import screen in the app with a dry run, using the user's session (confirmed 15 Dec). The Node script in `scripts/import/` only checks a file offline. No tokens or keys.
 - **Export:** buttons for management only. Treated as convenience, not a security control.
 - **PWA (changed 15 Dec, Prompt 16):** the service worker caches only the app's own files. Lists a person opened are kept on the device for 24 hours for offline reading, for that person and app version only, and wiped on sign-out, when someone else signs in, and after 24 hours. Saves are never queued offline: the form says so and keeps the text.
-- **Backup:** Export all to Excel, saved weekly to the admin-owned Drive folder, with a monthly restore test. No database dumps in GitHub Actions artifacts.
+- **Backup (changed 15 Dec, Prompt 17):**
+  - A weekly database backup by GitHub Actions is kept as a workflow artifact, newest 8 only, unlocked, on the public repository. Chosen by the user while the data is sample only (open issue 65).
+  - Export all to Excel (management only) is the readable copy. It can be saved to the admin-owned Drive folder.
+  - Restores rebuild from the migrations, then load `data.sql`. Sign-in tokens are never in the backup.
+  - A monthly restore test into ecube-test.
+  - Replaces: "Export all to Excel, saved weekly to the admin-owned Drive folder, with a monthly restore test. No database dumps in GitHub Actions artifacts."
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -710,6 +763,23 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 62. **A lost phone that is still signed in** holds up to a day of the lists that person opened. Sign out on shared phones. With real data, is 24 hours right, or should management lists not be kept?
 63. **Placeholder icons:** a teal square with "E". Replace with the ECube mark when the design pass is done.
 64. **Stacked task cards in Safari** may be read out by screen readers as plain text rather than a table. Check with VoiceOver on the iPhone.
+
+### Notes from Prompt 17 (for the team; decide before real data)
+
+65. **The weekly backup is public and unlocked** (chosen 15 Dec). With real data, any GitHub user could download every investor, deal, finance record and staff email. Before real data: make the repository private, lock the file with a password, or switch the workflow off and keep Export all files in the admin Drive folder (the earlier plan).
+66. **The weekly run fails until `SUPABASE_DB_URL` is added.** ecube-live has no migrations applied yet. Until the secret exists, Sunday's run is red and GitHub emails the person who last changed the workflow. Add the secret once live exists, or turn the workflow off until then (Actions → Weekly backup → ⋯ → Disable workflow).
+67. **The restore copies live data into ecube-test.** With real data that breaks "never load real data into ecube-test unless ECube has approved it". Get approval, keep ecube-test management-only, and empty it after each test (step 7 of the guide).
+68. **The database password sits in a GitHub secret** and gives full access to the database. Anyone who can edit workflows in the repository could misuse it. Keep write access to the repository limited to the admin account and its co-owner.
+69. **No backup older than about two months** (8 weekly copies; GitHub keeps none longer than 90 days). If ECube needs year-end copies, download one each March and keep it in the admin Drive folder.
+
+## Check by hand (Prompt 17)
+
+Sample data only. `docs/BACKUP_RESTORE.md` has every step.
+1. Admin → Backup → Export all: open the file in Excel. Check the Contents sheet lists every table, and that 3 tables' row counts match the Supabase Table Editor. Admin history shows the export.
+2. As a team member: there is no Admin menu and no Export all.
+3. Once ecube-live exists: add the `SUPABASE_DB_URL` secret, then Actions → Weekly backup → Run workflow. The run is green, the artifact is listed, and its `data.sql` has no `refresh_tokens` or `sessions` sections.
+4. Run the monthly checklist once against ecube-test and add a line to the restore log.
+5. Decide open issue 65 (public, unlocked backup) before any real data is loaded.
 
 ## Check by hand (Prompt 16)
 

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { clearOffline, keepOffline, OFFLINE_KEY, OFFLINE_MAX_AGE_MS, readOffline, restoreOffline, writeOffline } from './offline';
+import { clearOffline, jsonSafe, keepOffline, OFFLINE_KEY, OFFLINE_MAX_AGE_MS, readOffline, restoreOffline, writeOffline } from './offline';
 
 const NOW = Date.UTC(2026, 11, 15, 6, 0, 0);
 const state = (updatedAt = NOW) => ({
@@ -80,6 +80,25 @@ describe('keeping and restoring', () => {
     expect(restoreOffline(c, 'u2', 'v1')).toBe(0);
     expect(c.getQueryData(['tasks', 'mine'])).toBeUndefined();
     expect(localStorage.getItem(OFFLINE_KEY)).toBeNull();
+  });
+
+  it('keeps only lists that come back unchanged; a Map, Set or Date is left to load online', async () => {
+    expect(jsonSafe([{ id: 'a', n: 1, ok: true, x: null, tags: ['a'] }])).toBe(true);
+    expect(jsonSafe({ people: new Map([['a', 'Mgmt Sample']]) })).toBe(false);
+    expect(jsonSafe(new Set(['a']))).toBe(false);
+    expect(jsonSafe({ when: new Date() })).toBe(false);
+    expect(jsonSafe({ gone: undefined })).toBe(false);
+    expect(jsonSafe(Number.NaN)).toBe(false);
+    const a = new QueryClient();
+    const stop = keepOffline(a, 'u1', 'v1');
+    await a.fetchQuery({ queryKey: ['history'], queryFn: async () => ({ rows: [], people: new Map([['a', 'Mgmt Sample']]) }) });
+    await a.fetchQuery({ queryKey: ['tasks'], queryFn: async () => ['Call Sample Solar'] });
+    vi.advanceTimersByTime(1100);
+    stop();
+    const b = new QueryClient();
+    expect(restoreOffline(b, 'u1', 'v1')).toBe(1);
+    expect(b.getQueryData(['history'])).toBeUndefined();
+    expect(b.getQueryData(['tasks'])).toEqual(['Call Sample Solar']);
   });
 
   it('saves at once when the page is closed before the timer runs', async () => {

@@ -211,6 +211,17 @@ The full phone list, for one Android phone in Chrome and one iPhone in Safari, i
 | 8f.5 | Sign out, then open offline: no lists. Someone else signs in: none of the first person's things. | [ ] | [ ] |
 | 8f.6 | After a new version is published: a "new version is ready" bar; nothing reloads until Reload. | [ ] | [ ] |
 
+## 8g. Export all and backup
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8g.1 | Admin → Backup → Export all saves "ECube All tables <date>.xlsx". It opens in Excel with a Contents sheet and one sheet per table. | [ ] | — |
+| 8g.2 | Each table's row count on the Contents sheet matches the Supabase Table Editor for 3 tables you pick. | [ ] | — |
+| 8g.3 | Admin history shows "Export all: every table (…)" with your name. | [ ] | — |
+| 8g.4 | A team member sees no Admin menu and no Export all. | — | [ ] |
+| 8g.5 | GitHub → Actions → Weekly backup → Run workflow: the run is green and has an "ecube-backup-…" artifact (needs the SUPABASE_DB_URL secret; see docs/BACKUP_RESTORE.md). | [ ] | — |
+| 8g.6 | The monthly restore into ecube-test (docs/BACKUP_RESTORE.md) finishes and the counts match. | [ ] | — |
+
 ## 9. Keyboard and screen size
 
 | # | Check | Management | Team |

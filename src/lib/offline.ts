@@ -33,9 +33,25 @@ function storage(): Storage | null {
   }
 }
 
-/** Only finished, successful reads are kept. Nothing typed by the person is in the query cache. */
+/** True when a value comes back the same after saving as JSON: plain lists, objects, text, numbers, yes/no and empty. A Map, Set or Date would not. */
+export function jsonSafe(v: unknown): boolean {
+  if (v === null || typeof v === 'string' || typeof v === 'boolean') return true;
+  if (typeof v === 'number') return Number.isFinite(v);
+  if (Array.isArray(v)) return v.every(jsonSafe);
+  if (typeof v === 'object') {
+    const proto = Object.getPrototypeOf(v);
+    return (proto === Object.prototype || proto === null) && Object.values(v as Record<string, unknown>).every((x) => x !== undefined && jsonSafe(x));
+  }
+  return false;
+}
+
+/**
+ * Only finished, successful reads are kept, and only if they come back unchanged
+ * from the store; anything else simply loads online. Nothing typed by the person
+ * is in the query cache.
+ */
 export function keepForOffline(query: Pick<Query, 'state' | 'queryKey'>): boolean {
-  return query.state.status === 'success' && query.state.data !== undefined;
+  return query.state.status === 'success' && query.state.data !== undefined && jsonSafe(query.state.data);
 }
 
 /** Reads the store; returns the kept state only if it is this person's, this version's and fresh. */
