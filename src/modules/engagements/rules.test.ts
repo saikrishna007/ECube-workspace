@@ -128,3 +128,18 @@ describe('lists', () => {
     expect([freshnessTone('fresh'), freshnessTone('ageing'), freshnessTone('stale'), freshnessTone('closed')]).toEqual(['success', 'warning', 'danger', 'neutral']);
   });
 });
+
+describe('next-step filter', () => {
+  it('keeps open deals whose next-step date has passed', async () => {
+    const { filterEngagements } = await import('./rules');
+    const base = { company_name: 'X', name: null, next_action: 'n', owner_id: 'o', type: null, instrument: null, country: null, stage_id: 's', freshness: 'fresh' };
+    const rows = [
+      { ...base, company_name: 'Late', next_action_date: '2026-12-13', stage_is_terminal: false },
+      { ...base, company_name: 'Today', next_action_date: '2026-12-15', stage_is_terminal: false },
+      { ...base, company_name: 'Done', next_action_date: '2026-12-01', stage_is_terminal: true },
+    ];
+    const f = { q: '', owner: '', type: '', instrument: '', country: '', stage: '', freshness: '', next: 'overdue', today: '2026-12-15' };
+    expect(filterEngagements(rows, f).map((r) => r.company_name)).toEqual(['Late']);
+    expect(filterEngagements(rows, { ...f, next: '' })).toHaveLength(3);
+  });
+});

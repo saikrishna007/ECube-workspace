@@ -12,7 +12,7 @@ describe('canSee', () => {
   });
 
   it('keeps the eight management modules from team users', () => {
-    const mgmtOnly = ['weekly', 'meetings', 'accounts', 'investors', 'compliance', 'candidates', 'ei'] as const;
+    const mgmtOnly = ['weekly', 'meetings', 'accounts', 'investors', 'compliance', 'candidates', 'ei', 'dashboard'] as const;
     for (const id of mgmtOnly) {
       expect(canSee(id, 'team')).toBe(false);
       expect(canSee(id, 'management')).toBe(true);
@@ -24,8 +24,8 @@ describe('canSee', () => {
     expect(canSee('cb', undefined)).toBe(false);
   });
 
-  it('gives management all twelve modules and team five', () => {
-    expect(visibleModules('management')).toHaveLength(12);
+  it('gives management all twelve modules plus the Monday review, and team five', () => {
+    expect(visibleModules('management')).toHaveLength(13);
     expect(visibleModules('team').map((m) => m.id)).toEqual(['cb', 'sem', 'companies', 'financials', 'tasks']);
   });
 

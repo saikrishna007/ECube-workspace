@@ -83,6 +83,7 @@ export function PipelinePage({ track }: { track: Track }) {
         label: t.filters.freshness,
         options: (['stale', 'ageing', 'fresh', 'closed'] as const).map((f) => ({ value: f, label: t.freshness[f] })),
       },
+      { type: 'select', key: 'next', label: t.filters.next, options: [{ value: 'overdue', label: t.filters.nextOverdue }] },
     );
     return list;
   }, [track, owners, countries, stages.data]);
@@ -99,6 +100,8 @@ export function PipelinePage({ track }: { track: Track }) {
             country: v.country ?? '',
             stage: v.stage ?? '',
             freshness: v.freshness ?? '',
+            next: v.next ?? '',
+            today: todayKey(),
           })
         : undefined,
     [engagements.data, v],

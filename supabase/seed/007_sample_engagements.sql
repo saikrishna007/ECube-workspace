@@ -92,6 +92,10 @@ begin
   ) as t(type, extra_days, title, note)
   where not exists (select 1 from public.activities a where a.engagement_id = e.id and a.title = t.title);
 
+  -- Adding the trail above switches the flag off again (the activity trigger
+  -- clears it), so switch it back on just before setting the dates. Without
+  -- this, the first run left every sample deal looking touched today.
+  perform set_config('ecube.touching', 'on', true);
   update public.engagements e
      set last_touched_at = ((public.today_ist() - v.touched_days)::timestamp + time '11:00') at time zone 'Asia/Kolkata'
   from sample_engagements v

@@ -43,7 +43,14 @@ insert into speed_queries values
   ('Today: meetings without notes', $q$select * from public.today_meetings_without_notes$q$),
   ('Archived records', $q$select * from public.archived_records$q$),
   ('Admin history', $q$select * from public.audit_list where table_name in ('allowed_users', 'settings', 'reassign', 'import_batches') order by changed_at desc limit 200$q$),
-  ('Import log', $q$select * from public.import_list$q$);
+  ('Import log', $q$select * from public.import_list$q$),
+  ('Monday review: pipeline by stage', $q$select * from public.dash_pipeline_by_stage$q$),
+  ('Monday review: deals needing action', $q$select * from public.dash_deals_needing_action$q$),
+  ('Monday review: overdue tasks', $q$select * from public.dash_overdue_tasks$q$),
+  ('Monday review: revenue', $q$select * from public.dash_revenue_budget where fy_start = public.fy_start_year(current_date)$q$),
+  ('Monday review: cash', $q$select * from public.dash_cash$q$),
+  ('Monday review: EI', $q$select * from public.dash_ei_plan where fy_start = public.fy_start_year(current_date)$q$),
+  ('Monday review: compliance', $q$select * from public.dash_compliance$q$);
 
 create function pg_temp.run_as(uid uuid, who text) returns void language plpgsql as $$
 declare r record;

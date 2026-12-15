@@ -1,5 +1,5 @@
 /**
- * The twelve modules, their routes and who may open them.
+ * The twelve modules, plus the Monday review dashboard, their routes and who may open them.
  * Taken from docs/PROJECT_BRIEF.md. The database rules are the real lock;
  * this list only drives navigation and route guards.
  */
@@ -23,7 +23,8 @@ export type ModuleId =
   | 'compliance'
   | 'candidates'
   | 'ei'
-  | 'tasks';
+  | 'tasks'
+  | 'dashboard';
 
 export interface ModuleDef {
   id: ModuleId;
@@ -39,6 +40,8 @@ export const MODULES: readonly ModuleDef[] = [
   { id: 'companies', title: copy.nav.modules.companies, path: '/companies', access: 'all', group: 'workspace' },
   // Financials: every member reads it (agreed in Prompt 12). Statement of accounts: management only.
   { id: 'financials', title: copy.nav.modules.financials, path: '/financials', access: 'all', group: 'workspace' },
+  // The Monday review dashboard (Prompt 13): management only.
+  { id: 'dashboard', title: copy.nav.modules.dashboard, path: '/dashboard', access: 'management', group: 'management' },
   { id: 'weekly', title: copy.nav.modules.weekly, path: '/weekly', access: 'management', group: 'management' },
   { id: 'meetings', title: copy.nav.modules.meetings, path: '/meetings', access: 'management', group: 'management' },
   { id: 'accounts', title: copy.nav.modules.accounts, path: '/accounts', access: 'management', group: 'management' },

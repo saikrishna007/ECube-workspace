@@ -1,0 +1,77 @@
+/* Dashboard widgets: cards in a two-column grid that folds to one on narrow screens. */
+
+.ui-widgets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
+  gap: var(--sp-4);
+  margin-top: var(--sp-4);
+}
+.ui-widget {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--sp-4);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-1);
+}
+.ui-widget--wide {
+  grid-column: 1 / -1;
+}
+.ui-widget__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.ui-widget__title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  color: var(--c-text);
+}
+.ui-widget__actions {
+  display: flex;
+  gap: var(--sp-2);
+}
+.ui-widget__body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-width: 0;
+}
+.ui-widget__body > .ui-tiles {
+  margin: 0;
+}
+.ui-widget__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: var(--sp-4);
+}
+.ui-widget__source {
+  margin: var(--sp-3) 0 0;
+  padding-top: var(--sp-2);
+  border-top: 1px solid var(--c-border);
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}
+.ui-widget__note {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+}
+
+/* A label and a small control side by side, e.g. the year selector. */
+.ui-inline-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: var(--fs-sm);
+  color: var(--c-text-2);
+}
+.ui-inline-field .ui-input {
+  width: auto;
+}

@@ -84,3 +84,22 @@
 .ui-chart .ui-table-wrap {
   margin-top: var(--sp-3);
 }
+
+/* Inside a dashboard widget: the widget is the card. */
+.ui-chart--bare {
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: transparent;
+}
+.ui-chart--bare .ui-chart__title {
+  font-size: var(--fs-md);
+}
+.ui-chart__plot--links .recharts-bar-rectangle {
+  cursor: pointer;
+}
+.ui-chart__hint {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-xs);
+  color: var(--c-text-3);
+}

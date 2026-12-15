@@ -360,6 +360,42 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
       - phone width.
     - The browser checks for Prompts 7 to 11, engagements, companies, sign-in and offline still pass. 42 accessibility checks pass. A page scan at desktop and phone width found no text under 12px and no banned colours.
 
+- **Prompt 13 (15 Dec 2026): Monday dashboard.** A management-only page, **Monday review** (`/dashboard`), with one database view per widget.
+  - **Choices made with the user (15 Dec):**
+    - the dashboard is built now with the eight widgets in the prompt; Sree and Harsh's five Monday questions (open issue 11) are still to come and may change or add widgets;
+    - the year selector changes revenue, cash and EI; the pipeline, deals needing action, overdue tasks and compliance always show today;
+    - it is a new page in the Management menu; Today is unchanged.
+  - **Widgets** (migration `015_monday_dashboard.sql`, each view `dash_…`, management only, nothing stored):
+    - **Pipeline by stage:** deals and rupee value in every stage of CB and SEM, two bar charts (count and value, never on one axis), and tiles for open deals and value per track (every stage except Completed).
+      - Mixed currencies: a line under the charts says how many US dollar amounts were converted, their dollar total, the rate, where it came from and its date, and the rupee result. It also says how many dollar amounts were left out for want of a rate and how many deals have no amount.
+    - **Deals needing action:** stale (no touch for the stale setting, not snoozed) or past their next-step date, open stages only; tiles per track and the eight most overdue deals with the reason in words.
+    - **Overdue tasks by person:** a bar per person.
+    - **Revenue against budget:** year to date, budget, the gap and the full-year budget, and a monthly chart, from the newest Financials sheet *for the chosen year*.
+    - **Cash balance:** the latest month-end balance in that sheet.
+    - **EI disbursed against plan:** paid, still planned, the commitment and the share paid, a monthly chart, and how any dollar payments were converted.
+    - **Compliance due and overdue:** counts and a table by authority.
+    - **Changes outside ECube:** an empty placeholder until the watcher exists.
+  - **Each widget shows its source and when its records last changed** (for sheets: the file, its date and when it was loaded).
+  - **Clicking opens the filtered list**, with the filters in the page address:
+    - a pipeline bar → `/cb?stage=…&view=list`;
+    - stale and past-date tiles → `/cb?freshness=stale` and `/cb?next=overdue`;
+    - a person's bar → `/tasks?whose=everyone&due=overdue&owner=…`;
+    - compliance tiles and table → `/compliance?due=overdue|due_soon&authority=…&view=list`;
+    - revenue and cash → Financials; EI → EI tracker.
+    - In each chart's table view the numbers are links, so a keyboard reaches them too.
+  - **New list filters:** "Next step: past its date" on CB and SEM, and "Person" on Tasks when reading everyone's.
+  - **Year selector:** defaults to the current year; the choice goes in the address (`?fy=2025`). It offers this year, last year and any year with figures.
+  - **Print:** a Print button. On paper the menu and buttons are hidden, a "printed on" line is added, widgets are not split across pages, A4 landscape.
+  - **Shared parts in `src/ui`:** `Widget` and `WidgetGrid`, print styles, and bar charts whose bars can be clicked.
+  - **Bug fixed in the sample data:** on its first run `007_sample_engagements.sql` left every deal looking touched today, because adding the trail switched off the flag that lets the file set touch dates. The local test reset ran each file twice, which hid it. The file now switches the flag back on just before setting the dates.
+  - **Checks:**
+    - 808 database access checks (45 new): every dashboard view is listed, runs with the reader's own access and checks for management; a dollar amount converts at the stored rate and says which; the team, a second team member, a leaver and an outsider read nothing from any dashboard view; anonymous is refused.
+    - 28 new checks run every widget view against a hand count of the sample data (`supabase/tests/dashboard_checks.sql`, run by `npm run test:db`). They include a second year's sheet (each year reads its own) and an archived sheet (never used).
+    - 193 unit tests (12 new): the year choice, every link, the pipeline chart rows, the conversion sentences, the reasons, and the new task and pipeline filters.
+    - 61 browser checks for this prompt: every widget's numbers against the hand count, every kind of click landing on the right filtered list with the right number of rows, the year selector and reload, print layout, and the team kept out.
+    - The earlier browser checks still pass (Prompts 7 to 12, engagements, companies, sign-in, offline). 43 accessibility checks pass, and a page scan of the dashboard (both years), Tasks for everyone and the past-date CB list, at desktop and phone width, found no text under 12px and no banned colours.
+    - Speed: with 3,000 sample engagements every dashboard view answers in under 2 seconds (slowest: deals needing action, 0.3 s, 1,000 rows).
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -433,6 +469,10 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Dollar rate:** the newest stored rate, however old, wins over the setting; screens say which one and its date. Rates are entered by hand until Prompt 23.
 - **Test figures** are marked at upload and flagged on every screen that shows them.
 
+- **Monday review:** one view per widget, management only, totals in the views. The current position (pipeline, deals, tasks, compliance) ignores the year; revenue, cash and EI follow it. A year's revenue and cash come from the newest live Financials sheet for that year.
+- **Pipeline value** counts every stage; the "open" tiles leave out Completed. A deal with no amount is counted but not valued, and the screen says how many.
+- **Next step past its date** means an open-stage deal whose next-step date is before today, snoozed or not (snoozing only quiets staleness).
+
 ## Open issues
 
 ### Decisions needed from the SPOC
@@ -447,7 +487,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 8. Who owns the admin Gmail account, who is the backup owner, and who maintains the app after handover.
 9. Data retention and what notice contacts need under the DPDP Act, 2023.
 10. Twenty real scheduling sentences for the parser tests (Prompt 15).
-11. Five questions Sree and Harsh ask in the Monday review (Prompt 13).
+11. Five questions Sree and Harsh ask in the Monday review. **Still needed:** Prompt 13 was built with the eight widgets in the prompt; their answers may change or add widgets.
 
 ### Team decisions
 
@@ -460,7 +500,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     |---|---|
     | 14 to 20 Dec | 0 to 6 (done 14 Dec) |
     | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 and 8 done 14 Dec, 9 and 10 done 15 Dec) |
-    | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 (11 and 12 done 15 Dec) |
+    | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 (11, 12 and 13 done 15 Dec) |
     | 4 to 10 Jan | 14, 17, 18, 19, 23, 25 |
 
 ### Environment notes
@@ -527,6 +567,25 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 44. **Confirmed deals:** a deal row is matched to an engagement by company name. Where a company has more than one engagement, the sheet must give the engagement name in the type column. Is that workable for the finance owner?
 45. **Snapshot age:** finance figures count as old after 35 days. Is that right? It is a setting.
 46. **Rates:** dollar rates are typed by hand until the daily fetch (Prompt 23). Which source should be used: the RBI reference rate?
+
+### Questions from Prompt 13 (for Sree, Harsh and the SPOC; the build works either way)
+
+47. **The five Monday questions** (item 11). Which of the eight widgets answer them, and what is missing?
+48. **Deals needing action** counts a deal whose next-step date has passed even when it is snoozed. Should snoozing hide it here too?
+49. **Pipeline value** includes Completed deals in the stage charts but not in the "open" tiles. Is that how the review reads it?
+50. **EI plan:** the plan is the Planned payments plus the one annual commitment setting, which applies to every year. Is a commitment per year needed?
+
+## Check by hand (Prompt 13)
+
+On the test project, after applying migration 015 and loading the sample files (run `supabase/seed/007_sample_engagements.sql` again to get the corrected touch dates). Sample data only. Section 8c of `docs/TEST_CHECKLIST.md` has the full list; the most important:
+1. Sign in as a team member: Monday review is not in the menu, and typing `/dashboard` sends you to Today.
+2. Sign in as management and open Monday review. Each of the eight widgets has a source line with a "last changed" time.
+3. Count by hand on the CB board: open deals and their value should match the CB tiles. Click the Prospect bar: the list shows the same deals.
+4. Click "CB stale" and "CB next step past its date": each list matches its number.
+5. Click a person's bar under Overdue tasks: Tasks opens on everyone's overdue tasks for that person.
+6. Change the year to last year: revenue and cash say no sheet is loaded, EI shows nothing paid, and the address shows `?fy=`. Reload: the year stays.
+7. Press Print and look at the preview: no menu or buttons, no widget cut in half.
+8. Run `supabase/tests/rls_checks.sql` and `supabase/tests/dashboard_checks.sql` in the test project's SQL editor: every line should say PASS. Run the second one on a project with **no other data**, as it loads the sample files itself and checks exact counts; it ends in ROLLBACK.
 
 ## Check by hand (Prompt 12)
 

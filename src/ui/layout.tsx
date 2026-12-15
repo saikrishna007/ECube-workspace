@@ -3,6 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { copy } from '../copy/en';
 import { OfflineNotice } from './feedback';
 import './layout.css';
+import './print.css';
 
 export interface NavItem {
   to: string;

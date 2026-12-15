@@ -8,7 +8,9 @@ describe('menu', () => {
     expect(links('management')).toContain('/admin');
     expect(links('team')).not.toContain('/admin');
   });
-  it('keeps Weekly log and Meetings out of the team menu', () => {
+  it('keeps Weekly log, Meetings and the Monday review out of the team menu', () => {
+    expect(links('team')).not.toContain('/dashboard');
+    expect(links('management')).toContain('/dashboard');
     expect(links('team')).not.toContain('/weekly');
     expect(links('team')).not.toContain('/meetings');
   });

@@ -1119,7 +1119,8 @@ reset role;
 -- The team: nothing, from any table or view.
 create temp table mgmt_views (name text);
 grant select on mgmt_views to public;
-insert into mgmt_views values ('investor_list'), ('candidate_list'), ('compliance_list'), ('ei_list'), ('ei_summary'), ('ei_monthly');
+insert into mgmt_views values ('investor_list'), ('candidate_list'), ('compliance_list'), ('ei_list'), ('ei_summary'), ('ei_monthly'),
+  ('dash_ei_plan'), ('dash_compliance');
 
 select pg_temp.check('every view built on the four tables has been reviewed for the team',
   not exists (
@@ -1377,7 +1378,8 @@ grant select on finance_views to public;
 insert into finance_views values
   ('snapshot_current', true), ('snapshot_values', true), ('financials_summary', true), ('financials_monthly', true),
   ('financials_units', true), ('financials_deals', true),
-  ('soa_lines', false), ('soa_totals', false), ('soa_bank', false), ('finance_mismatches', false);
+  ('soa_lines', false), ('soa_totals', false), ('soa_bank', false), ('finance_mismatches', false),
+  ('dash_revenue_budget', false), ('dash_cash', false);
 select pg_temp.check('every view built on the snapshots has been reviewed for the team',
   not exists (
     select distinct v.relname
@@ -1457,6 +1459,78 @@ reset role;
 select pg_temp.check('team checks changed nothing',
   not exists (select 1 from public.sheet_snapshots where file_name = 'team.csv')
   and (select count(*) from public.fx_rates where deleted_at is null) = 1);
+
+
+-- ================= 015 Monday dashboard =================
+-- Figures against the seed data are checked in dashboard_checks.sql. Here:
+-- who can read the views, and how US dollar amounts are converted.
+
+create temp table dash_views (name text);
+grant select on dash_views to public;
+insert into dash_views values ('dash_pipeline_by_stage'), ('dash_deals_needing_action'), ('dash_overdue_tasks'),
+  ('dash_revenue_budget'), ('dash_cash'), ('dash_ei_plan'), ('dash_compliance');
+
+select pg_temp.check('every dashboard view is listed here, and each runs with the reader''s own access',
+  (select array_agg(c.relname::text order by c.relname) from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind = 'v' and c.relname like 'dash\_%')
+  = (select array_agg(name order by name) from dash_views)
+  and not exists (
+    select 1 from pg_class c join dash_views d on d.name = c.relname
+    where c.relnamespace = 'public'::regnamespace
+      and not coalesce(c.reloptions @> array['security_invoker=true'], false)));
+select pg_temp.check('every dashboard view checks for management itself',
+  not exists (select 1 from dash_views d where pg_get_viewdef(('public.' || d.name)::regclass) not like '%is_management()%'));
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('management: a US dollar amount is set on a sample deal',
+  pg_temp.affected($q$update public.engagements set amount = 1000, currency = 'USD'
+    where id = '00000000-0000-0000-0000-0000000e0001'$q$) = 1);
+select pg_temp.check('management: the pipeline converts it at the rate in use and says so',
+  (select usd_count >= 1 and usd_amount >= 1000 and usd_value_inr = usd_amount * 84 and value_inr >= usd_value_inr
+      and usd_inr = 84 and rate_source = 'rates' and rate_as_of = public.today_ist()
+   from public.dash_pipeline_by_stage
+   where stage_id = (select stage_id from public.engagements where id = '00000000-0000-0000-0000-0000000e0001'))
+  and not exists (select 1 from public.dash_pipeline_by_stage where usd_value_inr <> usd_amount * usd_inr));
+select pg_temp.check('management: every stage of both tracks is listed, empty ones too',
+  pg_temp.rows_of('select * from public.dash_pipeline_by_stage')
+    = (select count(*) from public.stages where deleted_at is null)
+  and (select sum(deal_count) from public.dash_pipeline_by_stage)
+    = (select count(*) from public.engagements where deleted_at is null));
+select pg_temp.check('management: the pipeline totals match the deals',
+  (select sum(value_inr) from public.dash_pipeline_by_stage)
+    = (select coalesce(sum(amount_inr), 0) from public.engagement_list where deleted_at is null));
+select pg_temp.check('management: every widget view can be read',
+  pg_temp.rows_of('select * from public.dash_ei_plan') >= 12
+  and pg_temp.rows_of('select * from public.dash_revenue_budget') >= 0);
+select pg_temp.check('management: the sample deal is put back',
+  pg_temp.affected($q$update public.engagements set amount = null, currency = null
+    where id = '00000000-0000-0000-0000-0000000e0001'$q$) = 1);
+reset role;
+
+create function pg_temp.dashboard_hidden(who text) returns void language plpgsql as $$
+declare v text;
+begin
+  for v in select name from dash_views loop
+    perform pg_temp.check(format('%s: reads nothing from %s', who, v), pg_temp.rows_of(format('select * from public.%I', v)) = 0);
+  end loop;
+end $$;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.dashboard_hidden('team');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.dashboard_hidden('second team member');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.dashboard_hidden('archived user');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.dashboard_hidden('someone not on the list');
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: cannot read any dashboard view',
+  (select bool_and(pg_temp.refused(format('select * from public.%I', name))) from dash_views));
+reset role;
 
 
 -- ================= Access matrix: every table, every role, every operation =================

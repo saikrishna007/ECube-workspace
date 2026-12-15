@@ -150,6 +150,10 @@ export interface EngagementFilter {
   country: string;
   stage: string;
   freshness: string;
+  /** 'overdue': open deals whose next-step date is before today. */
+  next?: string;
+  /** Today, 'YYYY-MM-DD', for the next-step filter. */
+  today?: string;
 }
 
 /** Search ignores case; other filters match exactly. */
@@ -164,6 +168,8 @@ export function filterEngagements<
     country: string | null;
     stage_id: string;
     freshness: string;
+    next_action_date?: string | null;
+    stage_is_terminal?: boolean;
   },
 >(rows: T[], f: EngagementFilter): T[] {
   const q = f.q.trim().toLowerCase();
@@ -175,7 +181,9 @@ export function filterEngagements<
       (!f.instrument || r.instrument === f.instrument) &&
       (!f.country || r.country === f.country) &&
       (!f.stage || r.stage_id === f.stage) &&
-      (!f.freshness || r.freshness === f.freshness),
+      (!f.freshness || r.freshness === f.freshness) &&
+      (f.next !== 'overdue' ||
+        (!r.stage_is_terminal && !!r.next_action_date && !!f.today && r.next_action_date < f.today)),
   );
 }
 

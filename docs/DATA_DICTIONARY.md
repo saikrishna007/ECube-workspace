@@ -428,3 +428,18 @@ Totals such as "Total revenue", "Gross profit" or "EBITDA" are refused as Statem
 | `snapshot_rows_problem(source, rows, fy, as_of)` | | The database's own check of an upload's rows; null when fine. |
 
 New setting `snapshot_stale_days` (35): Financials and Statement of accounts show a warning when their snapshot is older.
+
+## Monday review (migration 015)
+
+No new tables. One view per dashboard widget, all **management only** (each checks `is_management()` and runs with the reader's access). Every view has `last_updated`: the newest change to the records behind it (for sheets, when the file was loaded). Views marked "by year" have `fy_start`, the April the financial year starts in.
+
+| View | By year | One row per | What it gives |
+|---|---|---|---|
+| `dash_pipeline_by_stage` | no | stage (both tracks, empty stages too) | `deal_count`, `value_inr`, `no_amount_count`, `no_rate_count`, `usd_count`, `usd_amount`, `usd_value_inr`; per track `track_open_count`/`track_open_value_inr` (stages other than Completed); for both tracks `all_usd_count`, `all_usd_amount`, `all_usd_value_inr`, `all_no_rate_count`, `all_no_amount_count`; the rate used (`usd_inr`, `rate_source`, `rate_as_of`). |
+| `dash_deals_needing_action` | no | live deal in an open stage that is stale or past its next-step date | `is_stale`, `is_overdue`, `days_overdue`, `days_since_touch`, owner, stage; per track `track_stale_count`, `track_overdue_count`. |
+| `dash_overdue_tasks` | no | person with an open task due before today | `overdue_count`, `high_count`, `oldest_due_date`, `most_days_overdue`, `total_overdue`. |
+| `dash_revenue_budget` | yes | month of the newest live Financials sheet for each year | `revenue_actual`, `revenue_budget`, `through_no`, `ytd_actual`, `ytd_budget`, `ytd_variance` (actual minus budget), `full_year_budget`, the file, its date and `is_sample`. |
+| `dash_cash` | yes | year with a live Financials sheet | `cash_balance` and `cash_month` (latest month-end in the sheet), the file, its date and `is_sample`. |
+| `dash_ei_plan` | yes | month, from last year (or the first payment) to this year (or the last payment) | `actual`, `planned` (rupees); per year `fy_actual`, `fy_planned`, `fy_percent_paid`, `fy_usd_count`, `fy_no_rate_count`; `commitment` and the rate used. |
+| `dash_compliance` | no | authority with something overdue or due soon | `overdue_count`, `due_soon_count`, `first_due_date`, `total_overdue`, `total_due_soon`, `soon_days`. |
+

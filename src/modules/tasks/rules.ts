@@ -39,6 +39,7 @@ export interface TaskLike {
   due_date: string | null;
   tag: string | null;
   owner_name?: string;
+  owner_id?: string;
 }
 
 export interface TaskFilters {
@@ -47,6 +48,7 @@ export interface TaskFilters {
   priority?: string;
   due?: string;
   tag?: string;
+  owner?: string;
 }
 
 export function filterTasks<T extends TaskLike>(rows: T[], f: TaskFilters, today: string): T[] {
@@ -57,6 +59,7 @@ export function filterTasks<T extends TaskLike>(rows: T[], f: TaskFilters, today
     if (f.status && f.status !== 'open' && r.status !== f.status) return false;
     if (f.priority && r.priority !== f.priority) return false;
     if (f.tag && r.tag !== f.tag) return false;
+    if (f.owner && r.owner_id !== f.owner) return false;
     if (f.due) {
       if (f.due === 'none') return r.due_date === null;
       if (r.due_date === null || r.status === 'done') return false;
@@ -88,4 +91,11 @@ export function sortTasks<T extends TaskLike>(rows: T[]): T[] {
 
 export function tagsOf(rows: { tag: string | null }[]): string[] {
   return [...new Set(rows.map((r) => r.tag).filter((t): t is string => !!t))].sort();
+}
+
+/** People who own at least one of the tasks, by name, for the person filter. */
+export function ownersOf(rows: { owner_id: string; owner_name: string }[]): { value: string; label: string }[] {
+  const map = new Map<string, string>();
+  for (const r of rows) map.set(r.owner_id, r.owner_name);
+  return [...map].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label, 'en-IN'));
 }

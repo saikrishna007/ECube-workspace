@@ -143,6 +143,26 @@ Load `supabase/seed/014_sample_finance.sql` on the test project first (or upload
 | 8b.10 | Admin, Settings: set "Finance figures old after (days)" to 7. Financials and Statement of accounts warn that the figures are old. Set it back to 35. | [ ] | — |
 | 8b.11 | Admin, Settings, US dollar to rupee rates: add today's rate. The line above the form names it and its date. A second rate for the same day is refused in plain words. SEM BD (with a dollar amount) and EI say the same rate under their figures. Archive the rate: they fall back to the setting. | [ ] | — |
 
+## 8c. Monday review (dashboard)
+
+Load the sample files on the test project first (`007_sample_engagements.sql` again after Prompt 13, then `008`, `013` and `014`). Counts below are for the sample data with two people signed in.
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8c.1 | Monday review is in the Management menu. As Team it is not, and typing `/dashboard` goes back to Today. | [ ] | [ ] |
+| 8c.2 | Eight widgets, each with a "Source: …" line saying when its records last changed (or, for sheets, when the file was loaded) (Changes outside ECube says it is not built yet). | [ ] | — |
+| 8c.3 | Pipeline: CB 8 open deals worth ₹48.3 L, SEM 3 worth ₹6.8 L. The note says nothing was converted and 4 deals have no amount. Two charts (deals and value) with a legend for CB and SEM. | [ ] | — |
+| 8c.4 | Click the CB Prospect bar: CB opens as a list filtered to Prospect with 3 deals. In Show as table, the numbers are links that do the same. | [ ] | — |
+| 8c.5 | Deals needing action: CB 2 stale, 1 past its date; SEM 1 stale. Clicking each tile opens the list with that filter set and that many rows. Example Health is first, "Next step 2 days late; No touch for 20 days". | [ ] | — |
+| 8c.6 | Overdue tasks: 3 in all; clicking a person's bar opens Tasks, Everyone, Overdue, filtered to that person. | [ ] | — |
+| 8c.7 | Revenue against budget and Cash show the "Test figures" warning and match Financials. Their source names the sheet file and date. | [ ] | — |
+| 8c.8 | EI: disbursed, still planned and the commitment match the EI tracker. | [ ] | — |
+| 8c.9 | Compliance: 1 overdue, 2 due soon; each tile and table number opens the compliance list with that filter. | [ ] | — |
+| 8c.10 | Change the year to last year: revenue and cash say no sheet is loaded, EI shows nothing paid, the address has `?fy=`. Reload: it stays. Pipeline, deals, tasks and compliance do not change. | [ ] | — |
+| 8c.11 | Add a CB deal of $1,000 with a stored rate: the pipeline note says 1 amount was in US dollars, the rate and its date, and the rupee result. Archive the deal afterwards. | [ ] | — |
+| 8c.12 | Print (Ctrl+P): no menu or buttons, a "printed" line at the top, no widget split across pages. | [ ] | — |
+| 8c.13 | On a phone the widgets stack in one column and nothing spills off the side. | [ ] | — |
+
 ## 9. Keyboard and screen size
 
 | # | Check | Management | Team |

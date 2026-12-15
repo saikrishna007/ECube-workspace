@@ -61,3 +61,15 @@ describe('task filters', () => {
     expect(tagsOf(rows)).toEqual(['admin', 'bd']);
   });
 });
+
+describe('person filter', () => {
+  it('keeps one person’s tasks and lists people by name', async () => {
+    const { filterTasks, ownersOf } = await import('./rules');
+    const rows = [
+      { title: 'a', priority: 'low' as const, status: 'todo' as const, due_date: null, tag: null, owner_id: 'p2', owner_name: 'Zara' },
+      { title: 'b', priority: 'low' as const, status: 'todo' as const, due_date: null, tag: null, owner_id: 'p1', owner_name: 'Asha' },
+    ];
+    expect(filterTasks(rows, { owner: 'p1' }, '2026-12-15').map((r) => r.title)).toEqual(['b']);
+    expect(ownersOf(rows)).toEqual([{ value: 'p1', label: 'Asha' }, { value: 'p2', label: 'Zara' }]);
+  });
+});

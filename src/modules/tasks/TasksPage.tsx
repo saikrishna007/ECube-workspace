@@ -19,7 +19,7 @@ import { copy } from '../../copy/en';
 import { useArchiveTask, useTasks, type TaskRow, type TaskScope } from './api';
 import { DueText, PriorityTag, priorityLabel, StatusTag, statusLabel } from './display';
 import { CycleStatusButton, TaskDialog } from './TaskDialog';
-import { filterTasks, PRIORITIES, sortTasks, STATUSES, tagsOf } from './rules';
+import { filterTasks, ownersOf, PRIORITIES, sortTasks, STATUSES, tagsOf } from './rules';
 
 const t = copy.tasks;
 
@@ -57,8 +57,12 @@ export function TasksPage() {
         ],
       },
       { type: 'select', key: 'tag', label: t.filters.tag, options: tagsOf(tasks.data ?? []).map((v) => ({ value: v, label: v })) },
+      // Whose task: only when reading everyone's (management).
+      ...(scope === 'everyone'
+        ? [{ type: 'select' as const, key: 'owner', label: t.filters.owner, options: ownersOf(tasks.data ?? []) }]
+        : []),
     ],
-    [tasks.data],
+    [tasks.data, scope],
   );
   const filters = useFilters(defs);
   const rows = tasks.data ? sortTasks(filterTasks(tasks.data, filters.values, today)) : undefined;

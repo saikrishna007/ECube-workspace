@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { Bar, BarChart as RBarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { copy } from '../copy/en';
 import './chart.css';
@@ -44,6 +45,15 @@ interface BarChartProps {
   axisFormat: (n: number) => string;
   /** Header of the first table column, e.g. "Month". */
   categoryLabel: string;
+  /**
+   * Where a bar leads, e.g. the filtered list behind it. Bars with a link can
+   * be clicked; in the table view the same numbers are links, for keyboards.
+   */
+  linkOf?: (row: ChartRow, seriesKey: string) => string | undefined;
+  /** Inside a dashboard widget: no card of its own (the widget shows the source). */
+  bare?: boolean;
+  /** Counts: whole-number axis steps only. */
+  wholeNumbers?: boolean;
 }
 
 interface TooltipProps {
@@ -52,8 +62,14 @@ interface TooltipProps {
   label?: string | number;
 }
 
-export function BarChart({ title, source, series, rows, format, axisFormat, categoryLabel }: BarChartProps) {
+export function BarChart({ title, source, series, rows, format, axisFormat, categoryLabel, linkOf, bare, wholeNumbers }: BarChartProps) {
   const [asTable, setAsTable] = useState(false);
+  const navigate = useNavigate();
+  const open = (index: number, seriesKey: string) => {
+    const row = rows[index];
+    const to = row && linkOf ? linkOf(row, seriesKey) : undefined;
+    if (to) navigate(to);
+  };
   const data = rows.map((r) => ({ name: r.label, full: r.fullLabel, ...r.values }));
   const fullOf = (label: string | number | undefined) => rows.find((r) => r.label === label)?.fullLabel ?? String(label ?? '');
 
@@ -78,7 +94,7 @@ export function BarChart({ title, source, series, rows, format, axisFormat, cate
   };
 
   return (
-    <figure className="ui-chart">
+    <figure className={bare ? 'ui-chart ui-chart--bare' : 'ui-chart'}>
       <div className="ui-chart__head">
         <figcaption className="ui-chart__title">{title}</figcaption>
         <button type="button" className="ui-btn ui-btn--small" onClick={() => setAsTable((v) => !v)} aria-pressed={asTable}>
@@ -115,7 +131,9 @@ export function BarChart({ title, source, series, rows, format, axisFormat, cate
                   <th scope="row">{r.fullLabel}</th>
                   {series.map((s) => (
                     <td key={s.key} className="is-right ui-num">
-                      {r.values[s.key] === undefined ? copy.ui.noFigure : format(r.values[s.key])}
+                      <TableValue to={r.values[s.key] === undefined ? undefined : linkOf?.(r, s.key)}>
+                        {r.values[s.key] === undefined ? copy.ui.noFigure : format(r.values[s.key])}
+                      </TableValue>
                     </td>
                   ))}
                 </tr>
@@ -124,13 +142,18 @@ export function BarChart({ title, source, series, rows, format, axisFormat, cate
           </table>
         </div>
       ) : (
-        <div className="ui-chart__plot" role="img" aria-label={`${title}. ${copy.ui.chartTableHint}`}>
+        <div
+          className={linkOf ? 'ui-chart__plot ui-chart__plot--links' : 'ui-chart__plot'}
+          role="img"
+          aria-label={`${title}. ${linkOf ? copy.ui.chartLinkHint : copy.ui.chartTableHint}`}
+        >
           <ResponsiveContainer width="100%" height="100%">
             <RBarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 8 }} barGap={2} barCategoryGap="24%">
               <CartesianGrid vertical={false} stroke="var(--c-border)" />
               <XAxis dataKey="name" tickLine={false} axisLine={{ stroke: 'var(--c-border-strong)' }} tick={{ fontSize: 12, fill: 'var(--c-text-3)' }} />
               <YAxis
                 tickFormatter={(n: number) => axisFormat(n)}
+                allowDecimals={!wholeNumbers}
                 tickLine={false}
                 axisLine={false}
                 width={64}
@@ -138,13 +161,33 @@ export function BarChart({ title, source, series, rows, format, axisFormat, cate
               />
               <Tooltip content={renderTooltip} cursor={{ fill: 'var(--c-neutral-soft)' }} />
               {series.map((s) => (
-                <Bar key={s.key} dataKey={s.key} name={s.label} fill={`var(--c-${s.slot})`} radius={[4, 4, 0, 0]} maxBarSize={18} isAnimationActive={false} />
+                <Bar
+                  key={s.key}
+                  dataKey={s.key}
+                  name={s.label}
+                  fill={`var(--c-${s.slot})`}
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={18}
+                  isAnimationActive={false}
+                  onClick={linkOf ? (_: unknown, index: number) => open(index, s.key) : undefined}
+                />
               ))}
             </RBarChart>
           </ResponsiveContainer>
         </div>
       )}
-      <p className="ui-chart__source">{source}</p>
+      {linkOf && !asTable && <p className="ui-chart__hint">{copy.ui.chartLinkHint}</p>}
+      {source && <p className="ui-chart__source">{source}</p>}
     </figure>
+  );
+}
+
+function TableValue({ to, children }: { to: string | undefined; children: ReactNode }) {
+  return to ? (
+    <Link to={to} className="ui-link">
+      {children}
+    </Link>
+  ) : (
+    <>{children}</>
   );
 }
