@@ -2,6 +2,7 @@ export { AppShell, AuthLayout, Card, DetailList, Page, Section, initials, type N
 export { ConfirmDialog, EmptyState, ErrorMessage, Loading, OfflineNotice, ToastProvider, useToast } from './feedback';
 export {
   DateField,
+  FileInput,
   FormField,
   MoneyField,
   PeoplePicker,

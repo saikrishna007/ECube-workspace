@@ -44,6 +44,7 @@ npm run test:db
 | 007_engagements_and_activities.sql | not yet | not yet |
 | 008_weekly_log_meetings_tasks.sql | not yet | not yet |
 | 009_admin_history_feedback.sql | not yet | not yet |
+| 010_import.sql | not yet | not yet |
 
 ## Sample data (test project only)
 

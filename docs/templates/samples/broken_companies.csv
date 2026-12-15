@@ -1,0 +1,7 @@
+name,sector,notes,owner_email,region
+Riverbend Sample Textiles,Textiles,,team.sample@gmail.com,West
+,Textiles,Sample: name missing,,
+riverbend  sample TEXTILES,Textiles,Sample: same as row 2,,
+Hilltop Sample Agro Foods,Food,,not-an-email,
+Lakeview Sample Logistics,Logistics,,team.sample@gmail.com,,extra
+"Unclosed Sample Co, quote is fine here",Other,,,

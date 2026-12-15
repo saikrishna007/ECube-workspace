@@ -197,6 +197,69 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - The weekly log, engagement and company browser checks still pass.
     - A page scan of every Admin tab and the history tab, at desktop and phone widths, found no text under 12px and no banned colours.
 
+- **Prompt 9 (15 Dec 2026):** CSV import with a dry run, templates and sample files.
+  - **How it signs in (chosen 15 Dec):** an import screen in the app, using the signed-in management user's session, so every database rule applies. No key or token is used outside the browser. The Node script only checks a file offline.
+  - **Migration 010:**
+    - `import_batches`, the import log: what was loaded, from which file, by whom, and whether it was undone.
+    - `import_id` on companies, contacts and engagements, set only by the import and never changed afterwards.
+    - `import_rows`:
+      - a dry run checks against the database and changes nothing;
+      - a load refuses if any row has a problem, and otherwise adds every row in one transaction.
+    - `undo_import` archives everything a load added. The confirmation names the number, and the database refuses if that number has changed.
+    - `import_list` view.
+  - **Checks on each file** (`src/modules/import/rules.ts`, used by both the screen and the script):
+    - columns, required fields and lengths;
+    - emails, phones, amounts (with Indian or Western commas) and currencies;
+    - dates: 2026-12-31 or 31 Dec 2026 only, never 03/04/2026;
+    - types, payment statuses and instruments;
+    - an amount and its currency filled together;
+    - rows repeated in the file.
+  - **Checks against the database:**
+    - companies already there, archived ones included (compared ignoring case and spaces);
+    - close names, as a warning only;
+    - unknown or archived companies for contacts and engagements;
+    - contacts and engagements already there;
+    - stages of the right pipeline;
+    - owners who can sign in.
+  - **Import screen** (Admin, Import, management only):
+    - choose the kind of file, download the template, then choose the file;
+    - summary tiles, then each problem by row with a plain reason, marked Must fix or Look at;
+    - Load works only when nothing is left to fix, and the confirmation names the number;
+    - Past imports, each with Undo.
+  - **Offline check:** `npm run import:check -- <kind> <file.csv>`. It only reads the file.
+  - **Templates** in `docs/templates/`. Sample files in `docs/templates/samples/`: four clean files and two deliberately broken ones.
+  - **`docs/DATA_LOADING.md`:** the steps, who approves, the columns, and how to undo an import.
+  - **Freshness:** an engagement's `last_activity_date` from the tracker sets how fresh it is, so old work shows as stale rather than fresh.
+  - **Checks:**
+    - 278 database checks, 38 of them new:
+      - import as each role;
+      - a dry run changes nothing;
+      - a file with a blocking problem adds nothing;
+      - a second load of the same file is flagged as duplicates;
+      - a row the table rules refuse stops the whole load, log entry included;
+      - owners, stages and companies;
+      - dates stored correctly;
+      - undo, including the refusals;
+      - import_id fixed;
+      - history.
+    - Two deliberate breaks were each caught: taking out the refusal on errors, and counting archived records as still in use.
+    - 127 unit tests, 29 of them new:
+      - the CSV reader (quotes, commas, line breaks, Excel's byte-order mark);
+      - both broken files, problem by problem;
+      - the clean samples;
+      - the templates match the import exactly;
+      - dates and amounts.
+    - 37 browser checks:
+      - the team is kept out;
+      - the template download;
+      - the broken file is rejected with clear reasons and nothing changes;
+      - the clean files load (5 companies, 6 contacts, 4 CB and 2 SEM engagements);
+      - a second load is flagged as duplicates;
+      - imported engagements appear on the board, with the right freshness;
+      - undo, including the refusal for companies with live contacts.
+    - The Prompt 7, Prompt 8, engagement and company browser checks still pass.
+    - A page scan of the import screen at desktop and phone widths found no text under 12px and no banned colours.
+
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -205,7 +268,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Leavers:** remove from `allowed_users`, revoke sessions, reassign records. All three are supported from the admin screen.
 - **Activities access is per row.** Engagement-linked, non-Investor activities are readable by all users. Unlinked and Investor activities are management only. The Weekly log and Meetings screens are management only.
 - **Personal tasks for every user.** Each user sees only their own; management can read all.
-- **Import:** a management-only import screen in the app with a dry run, using the user's session. No Node script with tokens or keys.
+- **Import:** a management-only import screen in the app with a dry run, using the user's session (confirmed 15 Dec). The Node script in `scripts/import/` only checks a file offline. No tokens or keys.
 - **Export:** buttons for management only. Treated as convenience, not a security control.
 - **PWA:** the app shell is cached; data is not cached offline in version 1. Caches are cleared on sign-out.
 - **Backup:** Export all to Excel, saved weekly to the admin-owned Drive folder, with a monthly restore test. No database dumps in GitHub Actions artifacts.
@@ -246,6 +309,11 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Reassign owner** moves companies and engagements, archived ones included. Contacts follow their company. Personal tasks are not moved. The person must type the number of records, and the database refuses if that number has changed since.
 - **Feedback:** every member can send feedback and read their own. Management reads all and marks it done. The words cannot be edited after sending.
 - **Admin** lives in the Management menu at `/admin`.
+- **Import adds new records only.** Updating existing records from a CSV is not supported; a row for a record already there is a blocking problem.
+- **Import order:** companies first, then contacts and engagements, which must name a company already in the workspace. Undo works in reverse order.
+- **Import owners** are named by Gmail address and must have signed in at least once. A company with no owner email has no owner.
+- **Import dates** must be written 2026-12-31 or 31 Dec 2026. Slash dates are refused, because India and the US read them differently.
+- **Import limits:** 2,000 rows and 2 MB per file.
 - **Scope:** AI features (Prompts 20 to 22) and the outside watcher (Prompt 24) go in the roadmap section of the final report, not into this build.
 
 ## Open issues
@@ -274,7 +342,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     | Dates | Prompts |
     |---|---|
     | 14 to 20 Dec | 0 to 6 (done 14 Dec) |
-    | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 and 8 done 14 Dec) |
+    | 21 to 27 Dec | 7 to 10 (Release 1; pilot starts; 7 and 8 done 14 Dec, 9 done 15 Dec) |
     | 28 Dec to 3 Jan | 11, 12, 13, 15, 16 |
     | 4 to 10 Jan | 14, 17, 18, 19, 23, 25 |
 
@@ -310,7 +378,27 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 ### Team notes from Prompt 8
 
-28. **App size grew** to 552 kB (164 kB compressed). Splitting by route (item 25) should be done before charts are added.
+28. **App size grew** to 572 kB (170 kB compressed) after Prompt 9. Splitting by route (item 25) should be done before charts are added.
+
+### Questions from Prompt 9 (for the SPOC; the build works either way)
+
+29. **Trail history:** the import loads each engagement's current state, but not its past conversation notes. Should the trackers' older notes be loaded as trail entries (a later step), or is the current state enough?
+30. **Owners must sign in first:** each owner named in a file must have signed in once before the import. Please ask all seven users to sign in before the first real load.
+31. **Item 7 still open:** which files may be loaded, when, and who signs off each one. `docs/DATA_LOADING.md` assumes the SPOC signs off in writing.
+
+## Check by hand (Prompt 9)
+
+On the test project, after applying migration 010. Use sample data only.
+1. Sign in as a team member. Admin is not in the menu, and typing `/admin/import` sends you back.
+2. Sign in as management and open Admin, then Import. Download the template for each kind and check that the columns match `docs/DATA_LOADING.md`.
+3. Edit `docs/templates/samples/sample_companies.csv` so `owner_email` holds test users who have signed in, or leave it empty.
+4. Choose `broken_companies.csv`. Every problem shows by row with a plain reason, Load stays off, and the Companies list is unchanged.
+5. Choose `sample_companies.csv`: no problems. Load it and confirm. The 5 companies appear in Companies, and Past imports lists the load.
+6. Choose `sample_companies.csv` again: every row says it is already in the workspace, and Load stays off.
+7. Load `sample_contacts.csv`, then `sample_cb_engagements.csv` (with owner emails edited as in step 3). On the CB board, "Supply chain review" shows as Stale.
+8. Undo the companies import: refused, with a message to undo the contacts and engagements first. Undo the CB engagements import: they disappear from the board and appear in Archived records.
+9. On your computer, run `npm run import:check -- cb_engagements docs/templates/samples/broken_cb_engagements.csv`. It lists the same problems and changes nothing.
+10. Run `supabase/tests/rls_checks.sql` in the test project's SQL editor: every line should say PASS.
 
 ## Check by hand (Prompt 8)
 

@@ -847,6 +847,172 @@ select pg_temp.check('anonymous: cannot reassign',
   pg_temp.refused($q$select public.reassign_owner('00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000c', 1)$q$));
 reset role;
 
+-- ================= 010 import =================
+-- a = management, b and c = team, d = left, e = outsider.
+-- Sample Solar Co (owned by b) and Demo Water Ltd exist; Contact One Sample works at Sample Solar Co.
+
+insert into public.companies (id, name, deleted_at) values
+  ('00000000-0000-0000-0000-0000000c0010', 'Archived Import Sample Co', now());
+insert into public.contacts (company_id, name, email) values
+  ('00000000-0000-0000-0000-0000000c0001', 'Email Holder Sample', 'holder.sample@example.com');
+
+-- Team members cannot import or see the import log.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('import: a team member cannot run a dry run',
+  pg_temp.refused($q$select public.import_rows('companies', 'x.csv', '[{"row": 2, "name": "Team Import Sample"}]'::jsonb)$q$));
+select pg_temp.check('import: a team member cannot load',
+  pg_temp.refused($q$select public.import_rows('companies', 'x.csv', '[{"row": 2, "name": "Team Import Sample"}]'::jsonb, false)$q$));
+select pg_temp.check('import: a team member cannot call the check directly',
+  pg_temp.refused($q$select public.import_check('companies', '[{"row": 2, "name": "Team Import Sample"}]'::jsonb)$q$));
+select pg_temp.check('import: a team member cannot write to the import log',
+  pg_temp.refused($q$insert into public.import_batches (kind, file_name, row_count) values ('companies', 'x.csv', 1)$q$));
+select pg_temp.check('import: a team member cannot set import_id on a new company',
+  pg_temp.refused($q$insert into public.companies (name, import_id) values ('Sneaky Import Sample', gen_random_uuid())$q$));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+create temp table import_counts as select (select count(*) from public.companies) as companies, (select count(*) from public.import_batches) as batches;
+grant select on import_counts to authenticated;
+
+-- Companies: the dry run
+select pg_temp.check('import: a clean dry run finds no problems',
+  jsonb_array_length(public.import_rows('companies', 'companies.csv',
+    '[{"row": 2, "name": "Import Alpha Sample", "sector": "Energy", "owner_email": "team.sample@gmail.com"},
+      {"row": 3, "name": "Import Beta Sample"}]'::jsonb) -> 'errors') = 0);
+select pg_temp.check('import: a dry run changes nothing',
+  (select count(*) from public.companies) = (select companies from import_counts)
+  and (select count(*) from public.import_batches) = (select batches from import_counts));
+select pg_temp.check('import: an existing company is a blocking problem, whatever the case and spacing',
+  public.import_rows('companies', 'c.csv', '[{"row": 2, "name": "sample  SOLAR co"}]'::jsonb) -> 'errors' @> '[{"row": 2, "code": "company_exists"}]');
+select pg_temp.check('import: an archived company is a blocking problem too',
+  public.import_rows('companies', 'c.csv', '[{"row": 2, "name": "Archived Import Sample Co"}]'::jsonb) -> 'errors' @> '[{"row": 2, "code": "company_archived"}]');
+select pg_temp.check('import: a close name is a warning, not a block',
+  (select r -> 'warnings' @> '[{"row": 2, "code": "company_similar"}]' and jsonb_array_length(r -> 'errors') = 0
+   from public.import_rows('companies', 'c.csv', '[{"row": 2, "name": "Sample Solr Co"}]'::jsonb) r));
+select pg_temp.check('import: an owner who is not on the list, or has left, is a blocking problem',
+  public.import_rows('companies', 'c.csv',
+    '[{"row": 2, "name": "Owner Test One Sample", "owner_email": "nobody.sample@gmail.com"},
+      {"row": 3, "name": "Owner Test Two Sample", "owner_email": "leaver.sample@gmail.com"}]'::jsonb) -> 'errors'
+    @> '[{"row": 2, "code": "owner_unknown"}, {"row": 3, "code": "owner_unknown"}]');
+select pg_temp.check('import: a load with a blocking problem adds nothing',
+  pg_temp.refused($q$select public.import_rows('companies', 'c.csv', '[{"row": 2, "name": "Fresh Import Sample"}, {"row": 3, "name": "Sample Solar Co"}]'::jsonb, false)$q$)
+  and (select count(*) from public.companies) = (select companies from import_counts)
+  and (select count(*) from public.import_batches) = (select batches from import_counts));
+select pg_temp.check('import: an empty file or more than 2,000 rows is refused',
+  pg_temp.refused($q$select public.import_rows('companies', 'c.csv', '[]'::jsonb)$q$)
+  and pg_temp.refused($q$select public.import_rows('companies', 'c.csv', (select jsonb_agg(jsonb_build_object('row', g, 'name', 'Bulk Sample ' || g)) from generate_series(1, 2001) g))$q$));
+
+-- Companies: the load
+select pg_temp.check('import: a clean load adds every row',
+  (public.import_rows('companies', 'companies.csv',
+    '[{"row": 2, "name": "Import Alpha Sample", "sector": "Energy", "owner_email": "TEAM.sample@gmail.com"},
+      {"row": 3, "name": "Import Beta Sample"}]'::jsonb, false) ->> 'added')::int = 2);
+select pg_temp.check('import: loaded companies carry the load, the named owner, and the importer as creator',
+  pg_temp.rows_of($q$select * from public.companies c join public.import_batches b on b.id = c.import_id
+    where c.name = 'Import Alpha Sample' and c.owner_id = '00000000-0000-0000-0000-00000000000b'
+      and c.created_by = '00000000-0000-0000-0000-00000000000a' and b.file_name = 'companies.csv' and b.row_count = 2$q$) = 1);
+select pg_temp.check('import: a company with no owner email has no owner',
+  pg_temp.rows_of($q$select * from public.companies where name = 'Import Beta Sample' and owner_id is null$q$) = 1);
+select pg_temp.check('import: loading the same file again is flagged as duplicates',
+  (select jsonb_array_length(r -> 'errors') = 2 and r -> 'errors' @> '[{"row": 2, "code": "company_exists"}, {"row": 3, "code": "company_exists"}]'
+   from public.import_rows('companies', 'companies.csv', '[{"row": 2, "name": "Import Alpha Sample"}, {"row": 3, "name": "Import Beta Sample"}]'::jsonb) r)
+  and pg_temp.refused($q$select public.import_rows('companies', 'companies.csv', '[{"row": 2, "name": "Import Alpha Sample"}, {"row": 3, "name": "Import Beta Sample"}]'::jsonb, false)$q$));
+select pg_temp.check('import: import_id cannot be set or changed by hand',
+  pg_temp.refused($q$update public.companies set import_id = null where name = 'Import Alpha Sample'$q$)
+  and pg_temp.refused($q$insert into public.companies (name, import_id) values ('Hand Import Sample', (select id from public.import_batches limit 1))$q$));
+select pg_temp.check('import: the import log shows who loaded it and how many are live',
+  pg_temp.rows_of($q$select * from public.import_list where kind = 'companies' and created_by_name = 'Mgmt Sample' and added_count = 2 and live_count = 2 and status = 'loaded'$q$) = 1);
+
+-- Contacts
+select pg_temp.check('import: contacts need a company that exists and is not archived',
+  public.import_rows('contacts', 'contacts.csv',
+    '[{"row": 2, "company_name": "No Such Company Sample", "name": "Person Sample"},
+      {"row": 3, "company_name": "Archived Import Sample Co", "name": "Person Sample"}]'::jsonb) -> 'errors'
+    @> '[{"row": 2, "code": "company_missing"}, {"row": 3, "code": "company_is_archived"}]');
+select pg_temp.check('import: a contact already at that company is a blocking problem',
+  public.import_rows('contacts', 'contacts.csv',
+    '[{"row": 2, "company_name": "Sample Solar Co", "name": "contact one sample"},
+      {"row": 3, "company_name": "Sample Solar Co", "name": "Someone Else Sample", "email": "holder.sample@example.com"}]'::jsonb) -> 'errors'
+    @> '[{"row": 2, "code": "contact_exists"}, {"row": 3, "code": "contact_exists"}]');
+select pg_temp.check('import: contacts load, with the last contacted date at noon India time',
+  (public.import_rows('contacts', 'contacts.csv',
+    '[{"row": 2, "company_name": "import alpha sample", "name": "Asha Sample", "email": "asha.sample@example.com", "last_contacted": "2026-11-02"}]'::jsonb, false) ->> 'added')::int = 1
+  and pg_temp.rows_of($q$select * from public.contacts where name = 'Asha Sample' and import_id is not null
+    and last_contacted_at = timestamptz '2026-11-02 12:00:00+05:30'$q$) = 1);
+
+-- Engagements
+select pg_temp.check('import: engagements need a known stage for their track, a company and an owner who can sign in',
+  public.import_rows('sem_engagements', 'sem.csv',
+    '[{"row": 2, "company_name": "Import Beta Sample", "stage": "Proposal", "owner_email": "team.sample@gmail.com", "next_action": "Call"},
+      {"row": 3, "company_name": "Missing Sample", "stage": "Prospect", "owner_email": "", "next_action": "Call"}]'::jsonb) -> 'errors'
+    @> '[{"row": 2, "code": "stage_unknown"}, {"row": 3, "code": "company_missing"}, {"row": 3, "code": "owner_unknown"}]');
+select pg_temp.check('import: CB engagements load, with freshness from the last activity date',
+  (public.import_rows('cb_engagements', 'cb.csv',
+    '[{"row": 2, "company_name": "Import Alpha Sample", "name": "Training", "type": "training", "stage": "discussion",
+       "owner_email": "team.sample@gmail.com", "amount": "300000", "currency": "INR", "next_action": "Send outline",
+       "next_action_date": "2027-01-05", "payment_status": "pending", "last_activity_date": "2026-10-01"},
+      {"row": 3, "company_name": "Import Beta Sample", "stage": "Prospect", "owner_email": "mgmt.sample@gmail.com", "next_action": "Intro call"}]'::jsonb, false) ->> 'added')::int = 2
+  and pg_temp.rows_of($q$select * from public.engagements e join public.stages s on s.id = e.stage_id
+    where e.name = 'Training' and e.track = 'cb' and s.name = 'Discussion' and e.amount = 300000 and e.currency = 'INR'
+      and e.owner_id = '00000000-0000-0000-0000-00000000000b'
+      and e.last_touched_at = timestamptz '2026-10-01 23:59:59+05:30'$q$) = 1
+  and pg_temp.rows_of($q$select * from public.engagement_list where name = 'Training' and freshness = 'stale'$q$) = 1);
+select pg_temp.check('import: an engagement with no last activity date counts as touched at the load',
+  pg_temp.rows_of($q$select * from public.engagements e join public.companies c on c.id = e.company_id
+    where c.name = 'Import Beta Sample' and e.last_touched_at > now() - interval '1 minute'$q$) = 1);
+select pg_temp.check('import: the same engagement again is flagged as a duplicate',
+  public.import_rows('cb_engagements', 'cb.csv',
+    '[{"row": 2, "company_name": "Import Alpha Sample", "name": "training", "stage": "Prospect", "owner_email": "team.sample@gmail.com", "next_action": "x"}]'::jsonb) -> 'errors'
+    @> '[{"row": 2, "code": "engagement_exists"}]');
+create temp table import_counts_e as select (select count(*) from public.engagements) as engagements, (select count(*) from public.import_batches) as batches;
+grant select on import_counts_e to authenticated;
+select pg_temp.check('import: a row the table rules refuse stops the whole load, log entry included',
+  pg_temp.refused($q$select public.import_rows('cb_engagements', 'cb.csv',
+    '[{"row": 2, "company_name": "Demo Water Ltd", "name": "Good row", "stage": "Prospect", "owner_email": "team.sample@gmail.com", "next_action": "x"},
+      {"row": 3, "company_name": "Demo Water Ltd", "name": "Bad row", "type": "not_a_type", "stage": "Prospect", "owner_email": "team.sample@gmail.com", "next_action": "x"}]'::jsonb, false)$q$)
+  and (select count(*) from public.engagements) = (select engagements from import_counts_e)
+  and (select count(*) from public.import_batches) = (select batches from import_counts_e));
+
+-- Undo
+select pg_temp.check('undo: a companies load cannot be undone while its contacts or engagements are live',
+  pg_temp.refused($q$select public.undo_import((select id from public.import_batches where kind = 'companies'), 2)$q$));
+select pg_temp.check('undo: a wrong confirmed number archives nothing',
+  pg_temp.refused($q$select public.undo_import((select id from public.import_batches where kind = 'cb_engagements'), 5)$q$)
+  and pg_temp.rows_of($q$select * from public.engagements where import_id is not null and deleted_at is null$q$) = 2);
+select pg_temp.check('undo: archives every record of the load and marks it undone',
+  public.undo_import((select id from public.import_batches where kind = 'cb_engagements'), 2) = 2
+  and pg_temp.rows_of($q$select * from public.engagements where import_id is not null and deleted_at is null$q$) = 0
+  and pg_temp.rows_of($q$select * from public.import_list where kind = 'cb_engagements' and status = 'undone' and live_count = 0 and added_count = 2$q$) = 1
+  and pg_temp.rows_of($q$select * from public.archived_records where table_name = 'engagements' and archived_by_name = 'Mgmt Sample' and label like 'Import Alpha Sample%'$q$) = 1);
+select pg_temp.check('undo: cannot be done twice',
+  pg_temp.refused($q$select public.undo_import((select id from public.import_batches where kind = 'cb_engagements'), 0)$q$));
+select pg_temp.check('import log: what was loaded cannot be changed, an undo cannot be reversed, nothing is hard deleted',
+  pg_temp.refused($q$update public.import_batches set file_name = 'other.csv' where kind = 'companies'$q$)
+  and pg_temp.refused($q$update public.import_batches set status = 'loaded', undone_at = null where kind = 'cb_engagements'$q$)
+  and pg_temp.affected($q$delete from public.import_batches$q$) = 0);
+reset role;
+select pg_temp.check('history: imported records and the import log are recorded',
+  pg_temp.rows_of($q$select * from public.audit_log l join public.companies c on c.id = l.record_id
+    where l.table_name = 'companies' and l.action = 'insert' and c.import_id is not null$q$) = 2
+  and pg_temp.rows_of($q$select * from public.audit_log where table_name = 'import_batches' and action = 'insert'$q$) = 3
+  and pg_temp.rows_of($q$select * from public.audit_log where table_name = 'import_batches' and action = 'update'$q$) = 1);
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check('import: team members see no import log', pg_temp.rows_of('select * from public.import_list') = 0
+  and pg_temp.rows_of('select * from public.import_batches') = 0);
+select pg_temp.check('import: team members cannot undo a load',
+  pg_temp.refused($q$select public.undo_import((select id from public.import_batches limit 1), 1)$q$));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000d');
+select pg_temp.check('archived user: cannot import', pg_temp.refused($q$select public.import_rows('companies', 'x.csv', '[{"row": 2, "name": "Leaver Import Sample"}]'::jsonb)$q$));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000e');
+select pg_temp.check('outsider: cannot import', pg_temp.refused($q$select public.import_rows('companies', 'x.csv', '[{"row": 2, "name": "Outsider Import Sample"}]'::jsonb)$q$));
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('anonymous: cannot import', pg_temp.refused($q$select public.import_rows('companies', 'x.csv', '[{"row": 2, "name": "Anon Import Sample"}]'::jsonb)$q$));
+reset role;
+
 -- ================= Every table has row level security =================
 
 select pg_temp.check('every public table has row level security on',

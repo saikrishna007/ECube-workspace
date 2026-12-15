@@ -51,6 +51,11 @@ export function TextInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input type="text" {...props} className="ui-input" />;
 }
 
+/** A file chooser. The caller reads the chosen file. */
+export function FileInput(props: Omit<React.InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  return <input {...props} type="file" className="ui-input ui-file" />;
+}
+
 export function TextArea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea rows={3} {...props} className="ui-input ui-textarea" />;
 }

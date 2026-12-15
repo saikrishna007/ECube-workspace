@@ -12,7 +12,8 @@
     "test": "vitest run",
     "lint": "tsc -b --noEmit",
     "test:db": "scripts/db-test.sh",
-    "design": "vite --open /preview.html"
+    "design": "vite --open /preview.html",
+    "import:check": "node --no-warnings scripts/import/dry-run.mjs"
   },
   "repository": {
     "type": "git",

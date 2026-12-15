@@ -245,3 +245,50 @@ Access: every member can send feedback and read their own. Management reads all 
 ## feedback_list (view, migration 009)
 
 `feedback` with `sent_by_name`.
+
+## import_batches (migration 010)
+
+The import log: one row per load from the import screen.
+
+| Column | Type | Meaning |
+|---|---|---|
+| `id` | uuid | Key. Records added by the load carry it in `import_id`. |
+| `kind` | text | `companies`, `contacts`, `cb_engagements` or `sem_engagements`. |
+| `file_name` | text, up to 255 characters | The file that was loaded. |
+| `row_count` | integer | Rows in the file. |
+| `status` | `loaded` or `undone` | Set to `undone` by `undo_import`. It cannot go back. |
+| `undone_at` | timestamptz | When it was undone. |
+| `created_by`, `created_at`, `updated_at`, `deleted_at` | | Standard columns. |
+
+Access: management only. Kind, file name and row count cannot change (`ECUBE_IMPORT_FIXED`). Changes are recorded in history.
+
+## import_id (migration 010)
+
+`companies`, `contacts` and `engagements` gain `import_id`, the load that added the record (empty for records added by hand). Only `import_rows` can set it, and it never changes (`ECUBE_IMPORT_ID_FIXED`).
+
+## import_list (view, migration 010)
+
+`import_batches` with `created_by_name`, `added_count` (records the load added) and `live_count` (those not archived).
+
+## Import functions (migration 010)
+
+| Function | What it does |
+|---|---|
+| `import_rows(kind, file_name, rows, dry_run)` | Management only, runs as the caller. `rows` is the cleaned rows from the import screen, each with its spreadsheet `row` number. With `dry_run` true, it returns `{errors, warnings}` and changes nothing. With `dry_run` false, it refuses if there are any errors (`ECUBE_IMPORT_HAS_ERRORS`); otherwise it adds every row in one transaction and returns `added` and `batch_id`. Up to 2,000 rows. |
+| `import_check(kind, rows)` | The database checks behind the dry run. Management only. |
+| `undo_import(batch, expected_total)` | Archives the live records of a load and marks it undone. Refused if the count has changed (`ECUBE_IMPORT_COUNT_CHANGED`), if it was already undone, or, for a companies load, while contacts or engagements under those companies are live (`ECUBE_IMPORT_HAS_CHILDREN`). |
+| `import_owner(owner_email)` | The person an email names, if they have signed in and still have access. |
+
+Codes the database check reports:
+
+| Code | Blocks the load? | Meaning |
+|---|---|---|
+| `company_exists`, `company_archived` | yes | The company is already there (name compared ignoring case and spaces). |
+| `company_missing`, `company_is_archived` | yes | A contact or engagement names a company that is not there, or is archived. |
+| `contact_exists` | yes | Same name or email at that company. |
+| `engagement_exists` | yes | Same company, pipeline and engagement name. |
+| `stage_unknown` | yes | Not an active stage of that pipeline. |
+| `owner_unknown` | yes | Not someone who can sign in, or they have not signed in yet. |
+| `company_similar` | no | A close company name is already there. |
+
+When an engagement row has `last_activity_date`, `last_touched_at` is set to the end of that day, India time.

@@ -160,3 +160,20 @@ form > .ui-message {
     grid-template-columns: 1fr;
   }
 }
+
+/* File chooser: the browser's own button, sized like other fields. */
+.ui-file {
+  padding: var(--sp-1) var(--sp-2);
+  cursor: pointer;
+}
+.ui-file::file-selector-button {
+  font: inherit;
+  font-size: var(--fs-md);
+  margin-right: var(--sp-2);
+  padding: var(--sp-1) var(--sp-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  cursor: pointer;
+}
