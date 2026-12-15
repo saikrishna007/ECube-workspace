@@ -8,6 +8,7 @@ import { AppShell, AuthLayout, ErrorMessage, Loading } from '../ui';
 import { copy } from '../copy/en';
 import { FeedbackButton } from '../modules/feedback/FeedbackButton';
 import { SearchBox } from '../modules/search/SearchBox';
+import { QuickAddButton } from '../modules/quickadd/QuickAddButton';
 
 /** Lets only signed-in users on the allowed list through, inside the app shell. */
 export function RequireAuth() {
@@ -54,6 +55,7 @@ export function RequireAuth() {
           topBar={
             <>
               <SearchBox />
+              <QuickAddButton />
               <FeedbackButton />
             </>
           }

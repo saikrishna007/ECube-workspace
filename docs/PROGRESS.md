@@ -429,6 +429,53 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
       - CSV and Excel downloads hold exactly the rows shown on all nine lists, and appear in Admin, History.
     - The earlier browser checks still pass (three needed their locators narrowed because the header now has its own search box). 46 accessibility checks pass. On a phone the Search button is hidden and the keyboard's search key submits. A page scan of Search, a filtered CB list, Admin history and Meetings at desktop and phone width found no text under 12px and no banned colours.
     - Speed with 3,000 sample rows: search answers in 0.1 s for a common word and 0.3 s for a misspelt one.
+- **Prompt 15 (15 Dec 2026): quick-add by sentence and voice, no AI.**
+  - **Choices made with the user (15 Dec):**
+    - Claude drafted the 20 example sentences and the team confirms them (`docs/reference/scheduling_examples.md`);
+    - unclear dates are read the Indian way and flagged, not blocked: 04/05 is 4 May and "next Friday" the coming Friday, with a warning and a one-click switch to the other reading;
+    - a team member with no deal of their own to link can save the sentence as a personal task;
+    - voice is on, with a note that the browser's maker turns speech into text.
+  - **Quick add** in the header on every page opens a box for one sentence, e.g. "Call with Harsh Thursday 4pm".
+    - **Dates and times:** chrono-node, Indian day/month order, India time, today as the starting point. "Day after tomorrow", "9 30", "4 p.m." and "for 30 minutes" are tidied first.
+    - **No am or pm:** 1 to 7 is taken as afternoon and 8 to 11 as morning, and the screen says so.
+    - **"Morning" or "evening":** no time is set, and the screen says so.
+    - **People:** matched against the user list, by full name or a first name only one user has. A shared first name is flagged, not guessed. Other names after "with" are kept as written and flagged.
+    - **Company:** the full name, or a distinctive word of it ("Solar" for Sample Solar Co; words like Sample, Ltd and India don't count). If several fit, none is picked and the screen lists them.
+    - **Kind:** from words such as call, meeting, review, BD call, planning, internal and investor. With no such word it is a meeting, and the screen says so.
+  - **The confirm screen always comes before saving.** It shows:
+    - the sentence;
+    - every point to check, with a button for the other reading of an unclear date;
+    - the words read as the date;
+    - the words not read as anything;
+    - every field, editable. The date shows its weekday.
+    - Save is refused without a date.
+  - **What is saved:**
+    - **Management:** a meeting or call, linked to a deal or not. The company's only open deal is picked for you.
+    - **Team:** a meeting or call on one of their own deals. With none, the screen starts on a personal task (with the time in its title). The database already refuses anything else.
+  - **After a meeting is saved,** the Add to Google Calendar link opens the person's own calendar with the date and time filled in (India time).
+  - **Voice:** a Speak button using the browser's speech recognition in English (India).
+    - It starts only when tapped and fills the same box, so the words can be corrected.
+    - A note says speech is turned into text by the browser's maker.
+    - Where the browser has no speech recognition, the button is hidden and a line says typing works everywhere. A blocked microphone, no speech, no microphone or a dropped connection each get a plain message, and typing still works.
+  - The dialog and chrono-node load only when Quick add is first opened (a 64 KB chunk). Pages load no slower.
+  - **Checks:**
+    - 272 unit tests (45 new).
+      - All 20 examples read exactly as the table says (type, date, weekday, times, people, outside names, company and warnings). The test reads the table in the examples file, so editing the file changes the test.
+      - Further rule tests: two-way dates, "next" weekdays, a weekday named on that day, time with no day, spoken times, durations, several companies, generic words, lower-case voice text, a name after each "with", odd input never failing.
+      - Save rules: who may link which deal, the team's personal-task fallback, no date never saved, investor calls never linked.
+      - Voice error messages.
+    - **Score: 20 of 20 examples are read as expected.** The 9 unclear ones are flagged on the confirm screen, and none can be saved without it.
+    - **A bug found by the browser checks and fixed:** "04/05 11am" lost its date because the "9 30" tidy-up joined "05 11". It is now a unit test.
+    - 41 browser checks.
+      - Quick add is on every page. An empty sentence is refused.
+      - The two-way date shows both weekdays, and the other reading is one click away.
+      - The meeting is saved exactly as corrected, and the calendar link has the right date, time and time zone.
+      - No date: Save is refused and nothing is written.
+      - Voice fills the box in English (India) and the text can be edited.
+      - Team: their own deal is picked; investor calls aren't offered; a meeting without their deal is refused on screen and by the database; it saves as a personal task.
+      - A blocked microphone gives a clear message and typing works. With no speech recognition the button is hidden.
+    - The earlier browser checks all still pass, and so do the 46 accessibility checks. A scan of the open quick-add box and confirm screen at desktop and phone width found no text under 12px, no banned colours and nothing spilling sideways.
+    - On a phone the header now puts the search box on its own row under Quick add and Send feedback.
 
 ## Decisions
 
@@ -506,6 +553,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Monday review:** one view per widget, management only, totals in the views. The current position (pipeline, deals, tasks, compliance) ignores the year; revenue, cash and EI follow it. A year's revenue and cash come from the newest live Financials sheet for that year.
 - **Pipeline value** counts every stage; the "open" tiles leave out Completed. A deal with no amount is counted but not valued, and the screen says how many.
 - **Search** runs with the reader's own access; there is no separate search permission to get wrong. Word similarity counts a match at 0.5 or more, so one misspelt word is found but two usually are not (kept strict to avoid noise).
+- **Quick add never saves on its own reading.** Every sentence goes through the confirm screen. Unclear dates are read the Indian way (day first; "next Friday" = the coming one) and flagged with both weekdays and a switch. Times with no am or pm: 1–7 pm, 8–11 am.
+- **Quick add for the team** saves a call only on a deal the person owns (the existing database rule), or a personal task.
 - **Export** is "management only" in the database as well as on screen. The team can still read, on screen, the rows they are allowed to see; export only stops them downloading a file of them.
 - **Next step past its date** means an open-stage deal whose next-step date is before today, snoozed or not (snoozing only quiets staleness).
 
@@ -522,7 +571,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 7. Which data may be loaded, when, and who approves each cleaned file.
 8. Who owns the admin Gmail account, who is the backup owner, and who maintains the app after handover.
 9. Data retention and what notice contacts need under the DPDP Act, 2023.
-10. Twenty real scheduling sentences for the parser tests (Prompt 15).
+10. Twenty real scheduling sentences for the parser tests. **Drafted** in Prompt 15 (`docs/reference/scheduling_examples.md`); the team to confirm or replace them (item 54).
 11. Five questions Sree and Harsh ask in the Monday review. **Still needed:** Prompt 13 was built with the eight widgets in the prompt; their answers may change or add widgets.
 
 ### Team decisions
@@ -616,6 +665,24 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 51. **The 20 likely questions** in `docs/reference/search_questions.md`: cross out, add or change, and send back.
 52. **exceljs warnings:** `npm audit` reports advisories in packages that exceljs uses for *reading* zip files (unzipper, and older uuid and glob). The Workspace only *writes* Excel files in the browser, so these code paths are not used. Recheck when exceljs releases a new version.
 53. **Exports with real data:** every export is recorded, but the file itself leaves the Workspace. Should exports of investor conversations or candidates be switched off when real data arrives?
+
+### Questions from Prompt 15 (for the team; the build works either way)
+
+54. **The 20 example sentences** in `docs/reference/scheduling_examples.md`: replace any nobody would say, add the ones you do say, and fix any expected result. The tests follow the file.
+55. **Unclear dates** are read the Indian way and flagged, not blocked (decided 15 Dec). After a week of use, is that right, or should Save wait until the person picks a reading?
+56. **Voice privacy:** Chrome sends speech to Google to turn it into text. Fine for the pilot with sample data. With real names and deals, should voice stay on, be a setting, or be turned off?
+57. **Names misheard by voice** (Indian names especially) are not matched. The text box is always there to correct them. If one name is often misheard, a list of spellings to accept could be added.
+58. **Times with no am or pm:** 1 to 7 are taken as pm and 8 to 11 as am. Does anyone schedule early-morning calls?
+
+## Check by hand (Prompt 15)
+
+On the test project, signed in through the real Google sign-in. Sample data only. Section 8e of `docs/TEST_CHECKLIST.md` has the full list; the most important:
+1. On any page press Quick add and type "Call with <a colleague's first name> Thursday 4pm". The confirm screen shows Thursday's date with its weekday and 4:00 pm; Save; open the Google Calendar link: same day and time.
+2. Type "Meeting 04/05 11am": the screen says it was read as 4 May and offers 5 April, both with weekdays. Pick 5 April and save; the meeting appears on that date.
+3. Type a sentence with no date: Save is refused.
+4. In Chrome on a laptop and on an Android phone, tap Speak, allow the microphone, and say a sentence: the box fills and can be edited. Then block the microphone in the address bar and try again: a clear message, and typing works.
+5. In Safari or Firefox: the Speak button is hidden (or explains), and typing works.
+6. As a team member: a sentence naming a company where you own a deal links that deal. One naming a company where you don't own a deal starts as a personal task and appears in Personal tasks.
 
 ## Check by hand (Prompt 14)
 

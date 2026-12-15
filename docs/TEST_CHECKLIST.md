@@ -180,6 +180,24 @@ Load the sample files on the test project first (`007_sample_engagements.sql` ag
 | 8d.11 | The team sees no CSV or Excel buttons anywhere. | — | [ ] |
 | 8d.12 | On a phone the search box fits in the header and nothing spills off the side. | [ ] | [ ] |
 
+## 8e. Quick add by sentence and voice
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8e.1 | Quick add is in the header on every page and opens a box with a sentence field. | [ ] | [ ] |
+| 8e.2 | "Call with <first name> Thursday 4pm": confirm screen shows the person ticked, Thursday's date with its weekday, 4:00 pm. | [ ] | [ ] |
+| 8e.3 | "Meeting 04/05 11am": read as 4 May with a note offering 5 April; both show weekdays; the button switches the date. | [ ] | [ ] |
+| 8e.4 | "Call next Friday at 3": the coming Friday, 3:00 pm, with notes about "next" and "no am or pm". | [ ] | [ ] |
+| 8e.5 | "Planning Friday morning": no time set, with a note. | [ ] | [ ] |
+| 8e.6 | A sentence with no date: Save is refused. "Back to the sentence" keeps the text. | [ ] | [ ] |
+| 8e.7 | After saving a meeting, Add to Google Calendar opens a new tab with the right day and time in India time. | [ ] | [ ] |
+| 8e.8 | Management can save a meeting with no deal; it appears in Meetings and the Weekly log. | [ ] | — |
+| 8e.9 | Team: a company where you own a deal → that deal is picked and the call appears on the deal's trail. A company where you don't → starts as a personal task, which appears in Personal tasks. Investor calls are not offered. | — | [ ] |
+| 8e.10 | Chrome (laptop and Android): Speak, allow the microphone, say a sentence → the box fills and can be edited. | [ ] | [ ] |
+| 8e.11 | Block the microphone and tap Speak: a plain message; typing still works. | [ ] | [ ] |
+| 8e.12 | Safari or Firefox: no Speak button (or a line saying voice works in Chrome); typing works. | [ ] | [ ] |
+| 8e.13 | On a phone the box and confirm screen fit without spilling off the side. | [ ] | [ ] |
+
 ## 9. Keyboard and screen size
 
 | # | Check | Management | Team |

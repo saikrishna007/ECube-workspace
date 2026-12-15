@@ -473,7 +473,39 @@
   .ui-searchbox .ui-searchbox__go {
     display: none;
   }
-  .ui-searchbox {
-    min-width: 0;
+  /* The search box takes its own row under the buttons. */
+  .ui-topbar__slot {
+    flex-wrap: wrap;
   }
+  .ui-searchbox {
+    order: 2;
+    flex: 1 1 100%;
+    max-width: none;
+    min-width: 0;
+    margin-right: 0;
+  }
+}
+
+/* Quick add: the microphone row, the sentence read back, and the points to check. */
+.ui-quickadd__voice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+}
+.ui-quickadd__sentence {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--fs-md);
+  color: var(--c-text-2);
+}
+.ui-quickadd__warnings {
+  margin: var(--sp-1) 0 0;
+  padding-left: var(--sp-4);
+}
+.ui-quickadd__warnings li + li {
+  margin-top: var(--sp-1);
+}
+.ui-quickadd__warnings .ui-btn {
+  margin-left: var(--sp-1);
 }
