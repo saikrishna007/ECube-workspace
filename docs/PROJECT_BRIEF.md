@@ -17,7 +17,7 @@ Two roles. **management:** Sree, Harsh. **team:** Himani, Shikha, Shankar, Devan
 - The Google OAuth consent screen is **External**, requesting only `openid`, `email`, `profile`. No other Google scopes in version 1.
 - management reads and edits everything, archives, restores, exports, and manages users and settings.
 - team reads CB and advisory BD, SEM BD and Companies (and Financials, if confirmed). Team members edit records they own and their own tasks.
-- **Leavers:** ECube cannot disable a personal Gmail account. Off-boarding is: remove from `allowed_users`, revoke the user's sessions, reassign their records. The admin screen supports all three.
+- **Leavers:** ECube cannot disable a personal Gmail account. Off-boarding is: remove from `allowed_users`, revoke the user's sessions, reassign their records. Removing and reassigning are on the admin screen; removing stops all data access at once. Ending open sessions is done in the Supabase dashboard (Authentication → Users, sign the user out; never delete the user), because only the service role key could do it from the app, and the app never holds that key (decided in the final review, Prompt 26).
 
 ## Accounts and ownership
 
@@ -101,11 +101,11 @@ A typed or spoken sentence (browser speech recognition, English (India)) is read
 
 ## Phone (PWA)
 
-The app is installable. The service worker caches the **app shell only**, not data, in version 1. Saving while offline shows a clear message and keeps the user's text in the form. All caches are cleared on sign-out.
+The app is installable. The service worker caches the **app shell only**, not data. Lists a person has opened are kept on the device for up to 24 hours so they can be read offline (decided in Prompt 16). Saving while offline shows a clear message and keeps the user's text in the form. All caches and kept lists are cleared on sign-out, when the person changes, and when their role changes or they are removed.
 
 ## Backup
 
-- **Default:** an Export all button (management) that writes every table to one Excel file, saved weekly to a Drive folder owned by the admin account. A restore test runs monthly into the test project.
+- **Default:** an Export all button (management) that writes every table to one Excel file, saved weekly to a Drive folder owned by the admin account. This is a manual step by a named person (`KNOWLEDGE_TRANSFER.md`, section 2); nothing does it automatically. A restore test runs monthly into the test project.
 - A database dump to GitHub Actions artifacts is **not** the default: it would place investor and finance data on a third-party service.
 
 ## Design

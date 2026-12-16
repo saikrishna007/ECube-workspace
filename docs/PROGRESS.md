@@ -805,6 +805,12 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - **Modules:** all 12 match the brief; gaps are brief wording that predates later decisions (backup, offline lists, ending sessions) and the open (confirm) items.
   - **Tests:** 496 unit tests, lint, build, security check, 2,425 database access checks, 28 dashboard checks and the speed checks pass. 26 browser suites: 945 checks passed; the 9 failures are test-script issues (a fixed date, an old widget title) or a slow outside site, and the rerun of the latter passed.
   - **Ranked risks:** 3 high (public repository and unlocked backup before real data; unsafe leaver step in `SETUP_SIGN_IN.md`; not yet deployed or tested by a second person), 4 medium, 6 low.
+- **After Prompt 26 (16 Dec 2026): Final review fixes, medium and low (R4 to R13).** The high items (R1 to R3) are left open, as asked.
+  - **Migration `027_tighten_grants.sql`** (R4, R8): no table or view gives signed-in or signed-out people `TRUNCATE`, `DELETE`, `REFERENCES` or `TRIGGER`, now or for tables made later. `job_runs`: everyone reads the rate job's lines; other jobs' lines (the watcher may write them) are management only.
+  - **Database checks** (`supabase/tests/rls_checks.sql`): a new 027 section (no such right on any table or view, none in the defaults, truncate and delete refused for both roles, job lines by job and role); the earlier "cannot hard delete" checks and the access matrix now expect a refusal instead of "no rows". 2,432 checks pass (was 2,425), plus the 28 dashboard checks.
+  - **Brief:** leavers (ending sessions is a dashboard step: sign out, never delete), phone (lists kept 24 hours), backup (the weekly Export all is manual, by a named person).
+  - **Docs:** `OPEN_ITEMS.md` gets a "Waiting on the SPOC" table for the four (confirm) items (R5) and migration 027; `DATA_DICTIONARY.md` gets every helper function grouped by purpose, with who may call it (R11), the 027 section and the new `job_runs` readers; `SECURITY_REVIEW.md` F2 count, D1 re-check, new T1 and T2; `ADMIN_GUIDE.md` weekly Export all; `KNOWLEDGE_TRANSFER.md` a name to fill in for the weekly export and monthly restore test, and the note that the by-hand checklist is the repeatable screen check (R13); `TEST_CHECKLIST.md` "every migration" instead of "001 to 019"; `RUNNING_MIGRATIONS.md` row for 027; `README.md` lists `FINAL_REVIEW.md`; `FINAL_REVIEW.md` gives each item's status.
+  - No package change (R12 recorded only). No app code changed.
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -872,6 +878,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Costs (Prompt 25):** free limits stated; prices marked as last known, to check on each price page.
 - **Final review scope (Prompt 26):** read only. `docs/FINAL_REVIEW.md` plus this file; findings are not fixed in the same step.
 - **Final review test depth (Prompt 26):** every suite, the browser suites included.
+- **Fixes after the final review:** medium and low items only; the high items wait for a separate decision. The four (confirm) items stay open for the SPOC. The weekly export person is a blank to fill in. `npm audit` advisories are recorded, not forced. Browser suites stay out of the repository (no new package).
+- **Table rights (migration 027):** nobody signed in or signed out holds `TRUNCATE`, `DELETE`, `REFERENCES` or `TRIGGER` on any table or view. A new table must not grant them; the checks fail if it does.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -1170,12 +1178,21 @@ See `docs/FINAL_REVIEW.md`, section 9, for the full ranked list (R1 to R13).
 
 130. **Before real data: make the repository private and set `REAL_DATA` to `true`** (or turn the weekly backup off), and delete the existing backup artifacts (R1). The brief still says a dump to GitHub is not the default; update it to the decision.
 131. **Issue 128 confirmed:** replace step 3 of "When someone leaves" in `docs/SETUP_SIGN_IN.md` with "sign them out; do not delete the user". Deleting fails for anyone who created records, and otherwise hard-deletes their profile (R2).
-132. **Revoke `TRUNCATE` and `DELETE` from the signed-in and anonymous roles** on the 19 tables that still have Supabase's default rights, in a new migration with a check (R4). Not reachable from the app today.
-133. **Brief out of date:** ending a leaver's sessions is a Supabase dashboard step, not on the admin screen (R6); lists are kept offline for 24 hours (R10); the weekly Export all to Drive is manual and needs a named person (R7).
-134. **`job_runs` is readable by every member** for every job; limit other jobs' rows to management (R8). Nothing leaks today.
-135. **Doc fixes:** `SECURITY_REVIEW.md` F2 says 18 owner-rights functions (now 30) (R9); `DATA_DICTIONARY.md` has no helper-function list (R11).
-136. **Browser suites are outside the repository** and two have a fixed date or an old title; move them in (needs `@playwright/test`, to be approved) if wanted (R13).
-137. **`npm audit`:** 3 advisories inside `exceljs`'s own packages; not reached (the app only writes Excel). Do not force the fix (R12).
+132. **Closed after Prompt 26** (migration 027). ~~Revoke `TRUNCATE` and `DELETE` from the signed-in and anonymous roles~~ on the 19 tables that still have Supabase's default rights, in a new migration with a check (R4). Not reachable from the app today.
+133. **Closed after Prompt 26** (brief, admin guide and handover updated; the export person is still a blank, see 126). ~~Brief out of date:~~ ending a leaver's sessions is a Supabase dashboard step, not on the admin screen (R6); lists are kept offline for 24 hours (R10); the weekly Export all to Drive is manual and needs a named person (R7).
+134. **Closed after Prompt 26** (migration 027). ~~`job_runs` is readable by every member~~ for every job; limit other jobs' rows to management (R8). Nothing leaks today.
+135. **Closed after Prompt 26.** ~~Doc fixes:~~ `SECURITY_REVIEW.md` F2 says 18 owner-rights functions (now 30) (R9); `DATA_DICTIONARY.md` has no helper-function list (R11).
+136. **Recorded after Prompt 26** (still open): the by-hand checklist is the repeatable screen check. **Browser suites are outside the repository** and two have a fixed date or an old title; move them in (needs `@playwright/test`, to be approved) if wanted (R13).
+137. **Recorded after Prompt 26** (`SECURITY_REVIEW.md`, D1; still open). **`npm audit`:** 3 advisories inside `exceljs`'s own packages; not reached (the app only writes Excel). Do not force the fix (R12).
+
+## Check by hand (final review fixes, R4 to R13)
+
+1. When the projects exist: apply `027_tighten_grants.sql` to ecube-test, run `supabase/tests/rls_checks.sql` in its SQL editor (every line PASS, including the 027 section), then apply it to ecube-live and compare `schema_fingerprint.sql`.
+2. On ecube-test, as a team user: the dashboard still shows the exchange rate line or warning. As management: Admin → Settings still lists the rate job's runs.
+3. Archive and restore a record as management, and as a team member on a record they own: both still work (archiving is an update, not a delete).
+4. Read the new "Helper functions" section in `docs/DATA_DICTIONARY.md` and the "Waiting on the SPOC" table in `docs/OPEN_ITEMS.md`; take the table to the SPOC.
+5. Fill in the weekly-export person in `docs/KNOWLEDGE_TRANSFER.md`, section 2.
+6. Still open and not touched: R1 (public backup), R2 (`SETUP_SIGN_IN.md` step 3; the brief now says never delete the user) and R3 (deploy and second-person test).
 
 ## Check by hand (Prompt 26)
 

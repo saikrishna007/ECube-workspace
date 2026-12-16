@@ -73,7 +73,7 @@ To give a single record to someone else, edit it and change its owner.
 ## 7. Export and backups
 
 - **Export a list:** CSV or Excel buttons on CB, SEM, Companies, Tasks, Meetings, Investors, Candidates, Compliance and the EI log. Every export is recorded in Admin history. The file then leaves the Workspace: store it in the admin Drive folder, not on a personal device.
-- **Admin → Backup → Export all:** every table in one Excel file. Do it before any big change and keep it in the admin Drive folder.
+- **Admin → Backup → Export all:** every table in one Excel file. Do it **every week** (this is the main backup; nothing does it automatically) and before any big change, and save it in the admin Drive folder. The person who does it is named in `KNOWLEDGE_TRANSFER.md`, section 2.
 - **Weekly backup:** a GitHub job saves the whole database every Sunday (about 01:47 India time) and keeps the newest 8. **Important:** the repository is public today, so these backup files can be downloaded by anyone. That is acceptable only while the data is sample data. Before real data, make the repository private (open item; the job refuses to run if `REAL_DATA` is set and the repository is public).
 - **Restoring:** [`BACKUP_RESTORE.md`](BACKUP_RESTORE.md): the monthly restore test into ecube-test, and rebuilding live from a backup.
 

@@ -40,7 +40,7 @@ Every change to the tables below is also written to `audit_log` (changed fields 
 | `ai_proposals` | AI suggestions from Paste an update, waiting for a person | This table | The person who pasted | That person; management | The app; decisions through the review screen |
 | `ai_usage` | One line per AI call (no text) | The database (automatic) | Nobody edits it | That person; management | The database |
 | `agent_accounts` | Sign-in accounts for scheduled jobs | This table | Management (Sree, Harsh) | Management | Management (SQL editor) |
-| `job_runs` | One line per run of a scheduled job | The jobs | Nobody edits it | Management | The job accounts |
+| `job_runs` | One line per run of a scheduled job | The jobs | Nobody edits it | Everyone: the rate job's lines; management: every job's (migration 027) | The job accounts |
 | `external_sources` | Official feeds the watcher reads | This table | Management (Sree, Harsh) | Management; the watcher (live, switched-on rows) | Management |
 | `source_status` | One line per source per watcher run | The watcher | Nobody edits it | Management | The watcher |
 | `watch_topics` | Topics and keywords the watcher keeps items for | This table | The topic's owner, else management | Management; the watcher | Management |
@@ -634,7 +634,7 @@ Sign-in accounts for scheduled jobs. Not people: no role, no profile, no access 
 | `ok`, `message` | Whether it worked, and what it said. |
 | `reference_date`, `rows_added` | The bank's date and how many rows the run added (rate job). |
 
-Added only by the job's own account; never changed.
+Added only by the job's own account; never changed. Since migration 027, everyone reads the `fx_rates` lines (the dashboard warning needs them) and only management reads other jobs' lines.
 
 ### fx_current (view)
 
@@ -706,3 +706,62 @@ One line per weekly look at a compliance item's source page.
 | `proposal_id` | The suggestion made, when changed. |
 
 Functions for the watcher only: `watcher_compliance_sources()` (id, link and last dates of live, unfiled items with a link) and `watcher_record_compliance_check(...)`. Views for management: `compliance_check_latest` and `outside_changes_by_week` (decisions per India week, kind and status).
+
+## Tighter table rights (migration 027)
+
+No table or view gives signed-in or signed-out people the right to empty a table (`TRUNCATE`), delete rows, or add links or triggers. Tables made later start the same way. Archiving (`deleted_at`) is the only way to remove a record. Functions that run with owner rights are not affected. `job_runs` lines from jobs other than the rate job are for management only.
+
+## Helper functions
+
+Functions used by the access rules, the screens and the jobs. **Who may call** is about the signed-in role: "Everyone" means any person on the list (each function still checks its own rules inside); "No one" means it runs only as a trigger or inside another function. Signed-out visitors may call only `health_check`. Functions marked **owner rights** run as the database owner and check the caller first.
+
+### Access checks
+
+| Function | What it answers | Who may call |
+|---|---|---|
+| `is_member()` | Is the caller on the allowed list and not archived? Owner rights. | Everyone |
+| `is_management()` | Is the caller an active management person? Owner rights. | Everyone |
+| `my_role()` | The caller's role, or nothing. Owner rights. | Everyone |
+| `is_agent_for(job)` | Is the caller the active job account for this job (`fx_rates`, `watcher`)? Owner rights. | Everyone |
+| `can_edit_company(id)`, `can_edit_engagement(id)` | May the caller change this company or engagement (management, or the record's owner)? Owner rights. | Everyone |
+
+### Dates, names and rules
+
+| Function | What it does | Who may call |
+|---|---|---|
+| `today_ist()` | Today's date in India time. | Everyone |
+| `fy_start_year(day)` | First year of the April-to-March financial year a day falls in. | Everyone |
+| `freshness_of(...)` | Fresh, Ageing, Stale or closed for one engagement. | Everyone |
+| `compliance_due_state(...)` | Overdue, due soon, later, no date or filed. | Everyone |
+| `figures_disagree(a, b)` | True when two figures differ by a rupee or more. | Everyone |
+| `snapshot_rows_problem(...)` | What is wrong with a snapshot's rows, or nothing. | Everyone |
+| `activity_starts_at(...)`, `activity_ends_at(...)` | When a meeting starts and ends, read as India time. | Everyone |
+| `company_name_key(name)`, `company_name_plain(name)` | The forms of a company name used for the unique check and for close matches. | Everyone |
+| `similar_companies(name)` | Close matches for a new company name. | Everyone |
+| `fx_job_source()` | The source text the rate job writes. | Everyone |
+| `source_quiet_allowance(...)` | How long a source may give nothing new before it counts as quiet. | Everyone |
+| `search_escape(text)`, `search_snippet(...)`, `regex_quote(text)` | Make search text safe, and cut a short extract around a match. | Everyone |
+| `health_check()` | Whether the database answers. | Everyone, and signed-out visitors |
+
+### Actions
+
+| Function | What it does | Who may call |
+|---|---|---|
+| `change_engagement_stage(...)` | Moves a stage; a backwards move needs a one-line reason. | Everyone (the usual rules apply) |
+| `reassign_counts(...)`, `reassign_owner(...)` | Counts, then moves, a person's records to someone else. Owner rights. | Management (checked inside) |
+| `import_check(...)`, `import_rows(...)`, `undo_import(...)` | The import dry run, the real run and its undo. | Management (checked inside) |
+| `export_rows(...)`, `log_export(...)` | Rows for an export, and a history line for it (owner rights). | Everyone; rules limit the rows |
+| `backup_tables()`, `backup_rows(...)` | The tables and rows for Export all. Owner rights. | Management (checked inside) |
+| `search_all(...)` | The one search box. | Everyone; rules limit the rows |
+| `note_visit(...)` | Counts the caller's visit to a module (once a day). Owner rights. | Everyone |
+| `monthly_check()` | The monthly health figures. Owner rights. | Management (checked inside) |
+| `ai_start(...)`, `ai_finish(...)` | Opens and closes one AI call within the daily allowance. Owner rights. | Everyone, and the watcher account (checked inside) |
+| `ai_day_start()` | Start of today's AI allowance. | Everyone |
+| `ai_lock_proposal(...)`, `ai_apply_group(...)`, `ai_reject_group(...)`, `ai_decided(...)`, `ai_final_status(...)` | Review a paste-to-update suggestion group by group. | The suggestion's author, or management |
+| `decide_outside_proposal(...)` | Accept, edit or reject an outside suggestion. Owner rights. | Management (checked inside) |
+| `watcher_ai_mode()` | Whether the watcher may use AI. Owner rights. | Management or the watcher account |
+| `watcher_mark_item(...)`, `watcher_housekeeping()`, `watcher_compliance_sources()`, `watcher_record_compliance_check(...)` | The watcher's own steps. Owner rights. | The watcher account (checked inside) |
+
+### Triggers and internal helpers (no one calls these directly)
+
+`set_created_by`, `set_updated_at`, `audit_row`, `audit_setting`, `handle_new_user`, `sync_profile_name`, `keep_one_manager` (at least one active manager), `profiles_guard`, `allowed_users_guard`, `settings_guard`, `feedback_guard`, `import_batches_guard`, `import_id_guard`, `import_issue`, `import_owner`, `import_touch_time`, `engagement_rules`, `log_stage_change`, `touch_engagement_from_activity`, `task_done_at`, `compliance_verify_stamp`, `sheet_snapshots_guard`, `fx_rates_guard`, `job_runs_stamp`, `agent_accounts_guard`, `ai_proposals_guard`, `external_sources_guard`, `source_status_stamp`, `watch_topics_clean`, `external_items_guard`, `external_items_match`, `watcher_match_text`, `external_proposals_guard`, `outside_note_line`, `add_standard_triggers` (used by migrations only).

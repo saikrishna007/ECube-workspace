@@ -16,7 +16,7 @@ How to read this:
 | K1 | Service role key | Not used anywhere in the app, functions, workflow or docs | — | Fixed: `npm run check:security` |
 | K2 | Database password | Held as a GitHub secret for the weekly backup | Medium | Accepted (issue 68) |
 | F1 | Public functions | Signed-out visitors could call 30 of the 56 functions and had read grants on 37 views and 19 of the 20 tables (row level security returned nothing) | Medium | **Fixed: migration 019** |
-| F2 | Security definer functions | 18 functions run with owner rights | Medium | Fixed: each checks the caller; matrix-tested |
+| F2 | Security definer functions | 30 functions run with owner rights (18 when first reviewed) | Medium | Fixed: each checks the caller; matrix-tested |
 | F3 | Helper functions | Anyone signed in, even an outsider, can call 14 pure helpers | Low | Accepted |
 | V1 | Views over management tables | 20 views read management tables | High if wrong | Fixed: all `security_invoker`; matrix-tested |
 | C1 | Offline store | Lists kept on the device for 24 hours | Medium | Fixed: cleared on sign-out, person change, **role change or removal** (new) |
@@ -28,7 +28,9 @@ How to read this:
 | B1 | Weekly backup | Public repository; the file is not locked | **High** with real data | **Accepted** while sample-only; guard added |
 | B2 | Restore into ecube-test | Live data copied to the test project | Medium | Accepted (issue 67) |
 | H1 | Browser security headers | None were set | Medium | **Fixed: `public/_headers`** |
-| D1 | Library advisories | exceljs pulls in packages with known advisories | Low | Accepted |
+| D1 | Library advisories | exceljs pulls in packages with known advisories | Low | Accepted; re-checked 16 Dec 2026 |
+| T1 | Table rights | Signed-in people held the default right to empty a table (`TRUNCATE`), which ignores row level security, and to delete | Medium | **Fixed: migration 027** |
+| T2 | Job run lines | Every member could read every job's run lines | Low | **Fixed: migration 027** |
 | S1 | Sign-in | Anyone with a Gmail account can try to sign in | Low | Fixed: gate refuses unlisted emails |
 | S2 | Voice input | The browser maker turns speech into text | Low | Accepted (Prompt 15 decision) |
 | P1 | Two people's test | No second person has yet tried to break in as a team user | High until done | **Open: before go-live** (checklist 0.1) |
@@ -60,7 +62,7 @@ How to read this:
   - the access matrix calls every function and reads every view as a signed-out visitor: all refused except the health check;
   - the Prompt 19 browser checks confirm `companies`, `investor_list`, `settings`, `search_all` and `my_role` give 401 without signing in, while `/api/health` still works.
 
-**F2. Security definer functions** run with the owner's rights, so each must check the caller itself. All 18 set `search_path = ''`, so a caller cannot swap in their own tables.
+**F2. Security definer functions** run with the owner's rights, so each must check the caller itself. All of them set `search_path = ''`, so a caller cannot swap in their own tables. There were 18 at this review; the final review (Prompt 26) counted 30. The table below lists the first 18; the later ones are covered in sections A and J, and every function is listed in `DATA_DICTIONARY.md`, Helper functions.
 
 | Function | Who may call | Guard |
 |---|---|---|
@@ -183,6 +185,8 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **Accepted**, low. Run `npm audit` again at each release.
 
+Re-checked in the final review (16 Dec 2026): still 8 advisories (2 high, 6 moderate), all in exceljs's own `glob`, `unzipper` and `uuid`. The unzip advisory is about opening zip files, which the app never does. No forced fix (it would break the exports). Check again whenever exceljs releases a new version.
+
 ## S. Sign-in and voice
 
 **S1. Sign-in.**
@@ -254,6 +258,14 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 **J16. Humans in every compliance step (Prompt 24d).** The weekly check can only record what it found and make a pending suggestion; it cannot change a compliance item. A due date changes only when management accepts, ticks "I have read the source" and types the date; the AI's or page's date words are never filled in. **Fixed** (database and browser checks).
 
 **J17. What the watcher account can see (Prompt 24d).** `watcher_compliance_sources` gives the watcher only the id, source link and last dates of live, unfiled compliance items; it cannot read titles, notes or owners, or any other table. It reads pages only where the site's robots rules allow it, and never works around a block. **Fixed** (database checks).
+
+## T. Table rights (Prompt 26)
+
+**T1. Truncate and delete rights.** Supabase gives signed-in people every table right by default. Row level security already made deletes do nothing, but `TRUNCATE` (empty a table) is not covered by row level security. The app could not send it, but nothing in the database stopped it. Migration 027 takes away `TRUNCATE`, `DELETE`, `REFERENCES` and `TRIGGER` on every table and view for signed-in and signed-out people, and for tables made later. Archiving is the only way to remove a record. **Fixed** (database checks: no such right remains; truncate and delete are refused for management and team).
+
+On Supabase, tables created later by Supabase's own admin role (not by migrations) would still get its default rights; every table in this app is made by a migration, and the check fails if any table has those rights.
+
+**T2. Job run lines.** Every member could read every job's lines in `job_runs`. Only the rate job writes there today, with no record data, but the watcher account is allowed to. Since migration 027, members read only the rate job's lines (the dashboard warning needs them); management reads all. **Fixed** (database checks).
 
 ## P. Before go-live
 

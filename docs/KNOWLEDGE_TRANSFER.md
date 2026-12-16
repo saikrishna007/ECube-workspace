@@ -68,6 +68,7 @@ All services belong to **one dedicated admin Gmail account** created for the Wor
 | Person who holds the admin account | ______________________ |
 | Second person with co-owner or recovery access | ______________________ |
 | Person who maintains the app after handover | ______________________ |
+| Person who saves the weekly Export all to the admin Drive folder, and runs the monthly restore test | ______________________ |
 
 | Service | What it holds | Owned by | Secrets kept there |
 |---|---|---|---|
@@ -123,6 +124,8 @@ New packages, a new external service, or anything touching sign-in, access rules
 | Database access checks | `npm run test:db` | Every migration applies; every table, view and function gives each role exactly what it should |
 | Speed | `npm run test:speed` | Lists and the dashboard stay fast with thousands of rows |
 | By hand | `docs/TEST_CHECKLIST.md`, `docs/PHONE_CHECKS.md` | What a real person sees, on real devices |
+
+The browser suites used while building the app are not in the repository (they needed local test helpers and a package that is not on the approved list). The by-hand checklist is the repeatable check of the screens: run it after any change to a screen, at least the section for that module, as management and as team (`FINAL_REVIEW.md`, R13).
 
 ## 6. Where to look when something breaks
 

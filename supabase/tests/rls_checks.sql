@@ -120,9 +120,9 @@ select pg_temp.check('management: adds an allowed user',
 select pg_temp.check('management: email must be lower case',
   pg_temp.refused($q$insert into public.allowed_users (email, name) values ('Upper.Sample@gmail.com', 'Upper')$q$));
 select pg_temp.check('management: cannot hard delete settings',
-  pg_temp.affected($q$delete from public.settings where key = 'ai_enabled'$q$) = 0);
+  pg_temp.refused($q$delete from public.settings where key = 'ai_enabled'$q$));
 select pg_temp.check('management: cannot hard delete allowed users',
-  pg_temp.affected($q$delete from public.allowed_users$q$) = 0);
+  pg_temp.refused($q$delete from public.allowed_users$q$));
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
@@ -206,7 +206,7 @@ select pg_temp.check('management: stage rename records only the name field',
 select pg_temp.check('management: cannot write history directly',
   pg_temp.refused($q$insert into public.audit_log (table_name, record_id, action) values ('x', gen_random_uuid(), 'update')$q$));
 select pg_temp.check('management: cannot erase history',
-  pg_temp.affected('delete from public.audit_log') = 0);
+  pg_temp.refused('delete from public.audit_log'));
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
@@ -280,7 +280,7 @@ select pg_temp.check('team: cannot archive a company someone else owns',
 select pg_temp.check('team: cannot hand their company to someone else',
   pg_temp.refused($q$update public.companies set owner_id = '00000000-0000-0000-0000-00000000000c' where id = '00000000-0000-0000-0000-0000000c0001'$q$));
 select pg_temp.check('team: cannot hard-delete a company',
-  pg_temp.affected($q$delete from public.companies where id = '00000000-0000-0000-0000-0000000c0001'$q$) = 0);
+  pg_temp.refused($q$delete from public.companies where id = '00000000-0000-0000-0000-0000000c0001'$q$));
 select pg_temp.check('team: adds a contact to their own company',
   pg_temp.affected($q$insert into public.contacts (company_id, name, email) values ('00000000-0000-0000-0000-0000000c0001', 'Contact Three Sample', 'three.sample@example.com')$q$) = 1);
 select pg_temp.check('team: cannot add a contact to someone else''s company',
@@ -290,7 +290,7 @@ select pg_temp.check('team: cannot edit a contact at someone else''s company',
 select pg_temp.check('team: cannot move their contact to someone else''s company',
   pg_temp.refused($q$update public.contacts set company_id = '00000000-0000-0000-0000-0000000c0002' where id = '00000000-0000-0000-0000-0000000d0001'$q$));
 select pg_temp.check('team: cannot hard-delete a contact',
-  pg_temp.affected($q$delete from public.contacts where id = '00000000-0000-0000-0000-0000000d0001'$q$) = 0);
+  pg_temp.refused($q$delete from public.contacts where id = '00000000-0000-0000-0000-0000000d0001'$q$));
 select pg_temp.check('team: archives a contact at their own company',
   pg_temp.affected($q$update public.contacts set deleted_at = now() where name = 'Contact Three Sample'$q$) = 1);
 select pg_temp.check('summary: contact count leaves out archived contacts',
@@ -418,7 +418,7 @@ select pg_temp.check('team: cannot edit someone else''s engagement',
 select pg_temp.check('team: cannot hand their engagement to someone else',
   pg_temp.refused($q$update public.engagements set owner_id = '00000000-0000-0000-0000-00000000000c' where id = '00000000-0000-0000-0000-0000000e0001'$q$));
 select pg_temp.check('team: cannot hard-delete an engagement',
-  pg_temp.affected($q$delete from public.engagements where id = '00000000-0000-0000-0000-0000000e0001'$q$) = 0);
+  pg_temp.refused($q$delete from public.engagements where id = '00000000-0000-0000-0000-0000000e0001'$q$));
 
 -- Stage changes
 select public.change_engagement_stage('00000000-0000-0000-0000-0000000e0001', (select id from stage_ids where track = 'cb' and name = 'Proposal'));
@@ -664,7 +664,7 @@ select pg_temp.check('team: archives and restores a task',
   pg_temp.affected($q$update public.tasks set deleted_at = now() where id = '00000000-0000-0000-0000-0000000f0003'$q$) = 1
   and pg_temp.affected($q$update public.tasks set deleted_at = null where id = '00000000-0000-0000-0000-0000000f0003'$q$) = 1);
 select pg_temp.check('team: cannot hard delete a task',
-  pg_temp.affected($q$delete from public.tasks$q$) = 0);
+  pg_temp.refused($q$delete from public.tasks$q$));
 reset role;
 
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
@@ -842,7 +842,7 @@ select pg_temp.check('feedback: the words cannot be changed',
   pg_temp.refused($q$update public.feedback set message = 'edited' where id = '00000000-0000-0000-0000-0000000fb001'$q$));
 select pg_temp.check('feedback: management archives it, and cannot hard delete',
   pg_temp.affected($q$update public.feedback set deleted_at = now() where id = '00000000-0000-0000-0000-0000000fb002'$q$) = 1
-  and pg_temp.affected($q$delete from public.feedback$q$) = 0);
+  and pg_temp.refused($q$delete from public.feedback$q$));
 reset role;
 select pg_temp.check('history: feedback changes are recorded',
   pg_temp.rows_of($q$select * from public.audit_log where table_name = 'feedback' and action in ('update', 'archive')$q$) = 2);
@@ -1007,7 +1007,7 @@ select pg_temp.check('undo: cannot be done twice',
 select pg_temp.check('import log: what was loaded cannot be changed, an undo cannot be reversed, nothing is hard deleted',
   pg_temp.refused($q$update public.import_batches set file_name = 'other.csv' where kind = 'companies'$q$)
   and pg_temp.refused($q$update public.import_batches set status = 'loaded', undone_at = null where kind = 'cb_engagements'$q$)
-  and pg_temp.affected($q$delete from public.import_batches$q$) = 0);
+  and pg_temp.refused($q$delete from public.import_batches$q$));
 reset role;
 select pg_temp.check('history: imported records and the import log are recorded',
   pg_temp.rows_of($q$select * from public.audit_log l join public.companies c on c.id = l.record_id
@@ -2184,7 +2184,7 @@ select pg_temp.check('022 rate job: refused for another date, another source, no
   and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date, deleted_at) values (%L, 'USD', 99, 'Frankfurter (frankfurter.dev)', %L, now())$q$, public.today_ist(), public.today_ist())));
 select pg_temp.check('022 rate job: cannot change or archive any rate',
   pg_temp.affected($q$update public.fx_rates set deleted_at = now()$q$) = 0
-  and pg_temp.affected($q$delete from public.fx_rates$q$) = 0);
+  and pg_temp.refused($q$delete from public.fx_rates$q$));
 select pg_temp.check('022 rate job: adds a run line; the time and the author come from the database',
   pg_temp.affected($q$insert into public.job_runs (job, ok, message, rows_added, ran_at, created_by)
     values ('fx_rates', true, 'Sample run: 2 rates added', 2, now() - interval '3 days', '00000000-0000-0000-0000-00000000000a')$q$) = 1);
@@ -2804,6 +2804,56 @@ select pg_temp.check('026 team: sees the task given to them, and nothing of the 
 reset role;
 rollback to savepoint outside_inbox;
 
+-- ================= 027 tighter table rights; job lines by job =================
+
+savepoint tighter_rights;
+
+select pg_temp.check('027 no table or view gives truncate, delete, references or trigger to signed-in or signed-out people',
+  not exists (
+    select 1 from pg_class c
+    cross join (values ('authenticated'), ('anon')) r(role)
+    cross join (values ('TRUNCATE'), ('DELETE'), ('REFERENCES'), ('TRIGGER')) p(priv)
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')
+      and has_table_privilege(r.role, c.oid, p.priv)));
+
+select pg_temp.check('027 tables made later start without those rights',
+  not exists (
+    select 1 from pg_default_acl d, aclexplode(d.defaclacl) a
+    where d.defaclnamespace = 'public'::regnamespace and d.defaclobjtype = 'r'
+      and a.grantee in ('authenticated'::regrole, 'anon'::regrole)
+      and a.privilege_type in ('TRUNCATE', 'DELETE', 'REFERENCES', 'TRIGGER')));
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('027 team: truncate and delete are refused',
+  pg_temp.refused('truncate public.tasks')
+  and pg_temp.refused('truncate public.companies')
+  and pg_temp.refused('delete from public.tasks'));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('027 management: truncate and delete are refused',
+  pg_temp.refused('truncate public.activities')
+  and pg_temp.refused('delete from public.companies'));
+reset role;
+
+-- A line from the watcher job (allowed since 023, not written today).
+insert into public.job_runs (job, ok, message) values ('fx_rates', true, 'Sample rate run'), ('watcher', true, 'Sample watcher run');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('027 team: reads the rate job''s lines, not another job''s',
+  pg_temp.rows_of($q$select * from public.job_runs where job = 'fx_rates'$q$) >= 1
+  and pg_temp.rows_of($q$select * from public.job_runs where job = 'watcher'$q$) = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('027 management: reads every job''s lines',
+  pg_temp.rows_of($q$select * from public.job_runs where job = 'fx_rates'$q$) >= 1
+  and pg_temp.rows_of($q$select * from public.job_runs where job = 'watcher'$q$) = 1);
+reset role;
+select pg_temp.act_as_anon();
+select pg_temp.check('027 signed out: reads no job lines',
+  pg_temp.rows_or_refused('select * from public.job_runs') = 0);
+reset role;
+
+rollback to savepoint tighter_rights;
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -2984,25 +3034,25 @@ end $$;
 -- Management (a)
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select pg_temp.run_matrix('management',
-  'activities:select=rows activities:insert=rows activities:update=rows activities:delete=none '
-  'allowed_users:select=rows allowed_users:insert=rows allowed_users:update=rows allowed_users:delete=none '
-  'audit_log:select=rows audit_log:insert=refused audit_log:update=none audit_log:delete=none '
-  'companies:select=rows companies:insert=rows companies:update=rows companies:delete=none '
-  'contacts:select=rows contacts:insert=rows contacts:update=rows contacts:delete=none '
-  'engagements:select=rows engagements:insert=rows engagements:update=rows engagements:delete=none '
-  'feedback:select=rows feedback:insert=rows feedback:update=rows feedback:delete=none '
-  'import_batches:select=rows import_batches:insert=rows import_batches:update=rows import_batches:delete=none '
-  'profiles:select=rows profiles:insert=refused profiles:update=rows profiles:delete=none '
-  'settings:select=rows settings:insert=rows settings:update=rows settings:delete=none '
-  'stages:select=rows stages:insert=rows stages:update=rows stages:delete=none '
-  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=none '
-  'candidates:select=rows candidates:insert=rows candidates:update=rows candidates:delete=none '
-  'compliance_items:select=rows compliance_items:insert=rows compliance_items:update=rows compliance_items:delete=none '
-  'ei_disbursements:select=rows ei_disbursements:insert=rows ei_disbursements:update=rows ei_disbursements:delete=none '
-  'investor_conversations:select=rows investor_conversations:insert=rows investor_conversations:update=rows investor_conversations:delete=none '
-  'sheet_snapshots:select=rows sheet_snapshots:insert=rows sheet_snapshots:update=rows sheet_snapshots:delete=none '
-  'fx_rates:select=rows fx_rates:insert=rows fx_rates:update=rows fx_rates:delete=none '
-  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none '
+  'activities:select=rows activities:insert=rows activities:update=rows activities:delete=refused '
+  'allowed_users:select=rows allowed_users:insert=rows allowed_users:update=rows allowed_users:delete=refused '
+  'audit_log:select=rows audit_log:insert=refused audit_log:update=none audit_log:delete=refused '
+  'companies:select=rows companies:insert=rows companies:update=rows companies:delete=refused '
+  'contacts:select=rows contacts:insert=rows contacts:update=rows contacts:delete=refused '
+  'engagements:select=rows engagements:insert=rows engagements:update=rows engagements:delete=refused '
+  'feedback:select=rows feedback:insert=rows feedback:update=rows feedback:delete=refused '
+  'import_batches:select=rows import_batches:insert=rows import_batches:update=rows import_batches:delete=refused '
+  'profiles:select=rows profiles:insert=refused profiles:update=rows profiles:delete=refused '
+  'settings:select=rows settings:insert=rows settings:update=rows settings:delete=refused '
+  'stages:select=rows stages:insert=rows stages:update=rows stages:delete=refused '
+  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=refused '
+  'candidates:select=rows candidates:insert=rows candidates:update=rows candidates:delete=refused '
+  'compliance_items:select=rows compliance_items:insert=rows compliance_items:update=rows compliance_items:delete=refused '
+  'ei_disbursements:select=rows ei_disbursements:insert=rows ei_disbursements:update=rows ei_disbursements:delete=refused '
+  'investor_conversations:select=rows investor_conversations:insert=rows investor_conversations:update=rows investor_conversations:delete=refused '
+  'sheet_snapshots:select=rows sheet_snapshots:insert=rows sheet_snapshots:update=rows sheet_snapshots:delete=refused '
+  'fx_rates:select=rows fx_rates:insert=rows fx_rates:update=rows fx_rates:delete=refused '
+  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=refused '
   'module_visits:select=rows module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked '
   'ai_proposals:select=rows ai_proposals:insert=rows ai_proposals:update=rows ai_proposals:delete=refused '
   'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused '
@@ -3021,25 +3071,25 @@ reset role;
 -- Team (b): owns company C1 and engagement E1, not E2.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select pg_temp.run_matrix('team',
-  'activities:select=rows activities:insert=rows activities:update=rows activities:delete=none '
-  'allowed_users:select=none allowed_users:insert=refused allowed_users:update=none allowed_users:delete=none '
-  'audit_log:select=none audit_log:insert=refused audit_log:update=none audit_log:delete=none '
-  'companies:select=rows companies:insert=rows companies:update=rows companies:delete=none '
-  'contacts:select=rows contacts:insert=rows contacts:update=rows contacts:delete=none '
-  'engagements:select=rows engagements:insert=rows engagements:update=rows engagements:delete=none '
-  'feedback:select=rows feedback:insert=rows feedback:update=none feedback:delete=none '
-  'import_batches:select=none import_batches:insert=refused import_batches:update=none import_batches:delete=none '
-  'profiles:select=rows profiles:insert=refused profiles:update=rows profiles:delete=none '
-  'settings:select=rows settings:insert=refused settings:update=none settings:delete=none '
-  'stages:select=rows stages:insert=refused stages:update=none stages:delete=none '
-  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=none '
-  'candidates:select=none candidates:insert=refused candidates:update=none candidates:delete=none '
-  'compliance_items:select=none compliance_items:insert=refused compliance_items:update=none compliance_items:delete=none '
-  'ei_disbursements:select=none ei_disbursements:insert=refused ei_disbursements:update=none ei_disbursements:delete=none '
-  'investor_conversations:select=none investor_conversations:insert=refused investor_conversations:update=none investor_conversations:delete=none '
-  'sheet_snapshots:select=rows sheet_snapshots:insert=refused sheet_snapshots:update=none sheet_snapshots:delete=none '
-  'fx_rates:select=rows fx_rates:insert=refused fx_rates:update=none fx_rates:delete=none '
-  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none '
+  'activities:select=rows activities:insert=rows activities:update=rows activities:delete=refused '
+  'allowed_users:select=none allowed_users:insert=refused allowed_users:update=none allowed_users:delete=refused '
+  'audit_log:select=none audit_log:insert=refused audit_log:update=none audit_log:delete=refused '
+  'companies:select=rows companies:insert=rows companies:update=rows companies:delete=refused '
+  'contacts:select=rows contacts:insert=rows contacts:update=rows contacts:delete=refused '
+  'engagements:select=rows engagements:insert=rows engagements:update=rows engagements:delete=refused '
+  'feedback:select=rows feedback:insert=rows feedback:update=none feedback:delete=refused '
+  'import_batches:select=none import_batches:insert=refused import_batches:update=none import_batches:delete=refused '
+  'profiles:select=rows profiles:insert=refused profiles:update=rows profiles:delete=refused '
+  'settings:select=rows settings:insert=refused settings:update=none settings:delete=refused '
+  'stages:select=rows stages:insert=refused stages:update=none stages:delete=refused '
+  'tasks:select=rows tasks:insert=rows tasks:update=rows tasks:delete=refused '
+  'candidates:select=none candidates:insert=refused candidates:update=none candidates:delete=refused '
+  'compliance_items:select=none compliance_items:insert=refused compliance_items:update=none compliance_items:delete=refused '
+  'ei_disbursements:select=none ei_disbursements:insert=refused ei_disbursements:update=none ei_disbursements:delete=refused '
+  'investor_conversations:select=none investor_conversations:insert=refused investor_conversations:update=none investor_conversations:delete=refused '
+  'sheet_snapshots:select=rows sheet_snapshots:insert=refused sheet_snapshots:update=none sheet_snapshots:delete=refused '
+  'fx_rates:select=rows fx_rates:insert=refused fx_rates:update=none fx_rates:delete=refused '
+  'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=refused '
   'module_visits:select=none module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked '
   'ai_proposals:select=rows ai_proposals:insert=rows ai_proposals:update=rows ai_proposals:delete=refused '
   'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused '

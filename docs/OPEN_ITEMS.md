@@ -6,7 +6,7 @@ What is not done, not decided, or not as good as it could be. Numbers in bracket
 
 | Item | Why it matters | Who |
 |---|---|---|
-| **Create ecube-test, ecube-live and Cloudflare Pages; apply migrations 001 to 026** (16, 76) | Nothing is deployed yet. Everything was tested on local copies of Supabase's database. | Maintainer, following `DEPLOYMENT.md` |
+| **Create ecube-test, ecube-live and Cloudflare Pages; apply migrations 001 to 027** (16, 76) | Nothing is deployed yet. Everything was tested on local copies of Supabase's database. | Maintainer, following `DEPLOYMENT.md` |
 | **Make the repository private and move it to the admin account** (65, 68) | The weekly backup files are public today: with real data, anyone could download every record. | Admin account holder |
 | **Second-person test** (75; `TEST_CHECKLIST.md` 0.1) | Someone other than the builder signs in as a team user and tries to see management data. Go-live waits for it. | A team member and management |
 | **Tick the hand checklist and the phone checks** (32, 59) | Automated checks used sample accounts and emulated phones. | One manager, one team member, on ecube-test |
@@ -23,6 +23,16 @@ What is not done, not decided, or not as good as it could be. Numbers in bracket
 ## 2. Decisions waiting on ECube (the app works either way)
 
 Most are settings or small changes; none blocks the pilot.
+
+**Waiting on the SPOC: the four items marked (confirm) in `PROJECT_BRIEF.md`.** Walk through these together; each was built the recommended way and is easy to change (`FINAL_REVIEW.md`, R5).
+
+| Item | Built as | To change |
+|---|---|---|
+| Users and roles (1, 74) | Management: Sree, Harsh. Team: Himani, Shikha, Shankar, Devangana, Lakshmi | Admin → People |
+| SEM stages (3, 21) | Prospect, Discussion, Active | A row in the stages table |
+| Team access to Financials (brief, module 4) | Team members read Financials | A new migration changing the snapshot read rule |
+| Compliance "due soon" (4) | Within 14 days | Setting |
+
 
 - **SEM stages** (3, 21): built as Prospect, Discussion, Active (a table row; changes without code).
 - **Day counts** (4, 19, 20, 23, 45): stale 14, ageing 7, due soon 14, contact review 6 months, snooze up to 90 days, notes window 14, finance old after 35. All settings except the snooze limit.

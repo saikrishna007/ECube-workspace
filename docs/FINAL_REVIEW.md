@@ -12,7 +12,7 @@ The main risks are about **what happens before real data goes in**, not about th
 - nothing is deployed yet, and the second-person sign-in test has not been done;
 - one setup document gives unsafe advice for leavers.
 
-The ranked list is in section 9.
+The ranked list is in section 9. After the review, the medium and low items (R4 to R13) were fixed or recorded in a follow-up change; each says its status. The high items (R1 to R3) are still open.
 
 ## 2. Scope and method
 
@@ -67,7 +67,7 @@ The ranked list is in section 9.
 | Console logging | App: one AI log line (feature, provider, model, outcome, time, attempts; no text). Jobs and scripts: counts, outcomes and item IDs. No record data is logged. |
 | Hard deletes | None in the app. Every `.delete(` match is a browser `Map`, `URLSearchParams` or cache call. No delete policies. |
 | `npm run check:security` | Passed. |
-| `npm audit` | 3 advisories, all inside `exceljs`'s own packages (`glob`, `unzipper`, `uuid`). The app only writes Excel files, so the unzip path is not reached (R12). |
+| `npm audit` | 8 advisories (2 high, 6 moderate) in 3 packages, all inside `exceljs`'s own packages (`glob`, `unzipper`, `uuid`). The app only writes Excel files, so the unzip path is not reached (R12). |
 
 ## 5. Modules against the brief
 
@@ -165,21 +165,25 @@ Out of date or incomplete:
 - Where: activities, allowed_users, audit_log, candidates, companies, compliance_items, contacts, ei_disbursements, engagements, feedback, fx_rates, import_batches, investor_conversations, profiles, saved_views, settings, sheet_snapshots, stages, tasks (Supabase's default grants). Newer tables such as `job_runs` already revoke them.
 - Why it matters: `TRUNCATE` empties a table and ignores row level security. The app's data route cannot send it, so it is not reachable today. But it is one mistake away (for example, a future function) and the access checks do not test it.
 - Fix: a new migration that revokes `truncate` (and `delete`, since nothing deletes) on all `public` tables from `authenticated` and `anon`, plus a check in `supabase/tests` that no such grant remains.
+- Status (16 Dec 2026, after the review): **Fixed** (migration 027; database checks).
 
 **R5. Open SPOC decisions still marked (confirm).**
 - Where: `docs/PROJECT_BRIEF.md` and `docs/OPEN_ITEMS.md`: user list and roles, SEM stages, Financials team access, compliance "due soon" days, and the others listed there.
 - Why it matters: the build follows the recommended choice for each. If the SPOC decides otherwise, access or screens change.
 - Fix: walk through the (confirm) items with the SPOC before go-live and record each answer in the brief.
+- Status (16 Dec 2026, after the review): **Recorded:** a "Waiting on the SPOC" table in `OPEN_ITEMS.md`, section 2. The decisions themselves stay with the SPOC.
 
 **R6. Ending a leaver's sessions is not on the admin screen.**
 - Where: admin screen; the brief's "Leavers" line.
 - Why it matters: removing access stops all data access at once, so the risk is small. But the brief promises all three steps on the admin screen, and the third needs the Supabase dashboard.
 - Fix: update the brief to say ending sessions is a dashboard step (the browser key cannot do it without the service role key, which the app must never hold).
+- Status (16 Dec 2026, after the review): **Fixed** in the brief: ending sessions is a dashboard step (sign out, never delete).
 
 **R7. The weekly Export all to Drive is manual.**
 - Where: brief, Backup; `docs/BACKUP_RESTORE.md`.
 - Why it matters: if nobody does it, the only backup is the GitHub one (R1) or Supabase's own.
 - Fix: add it to a named person's weekly routine in `docs/KNOWLEDGE_TRANSFER.md`, with the monthly restore test.
+- Status (16 Dec 2026, after the review): **Fixed** in the brief, `ADMIN_GUIDE.md` and `KNOWLEDGE_TRANSFER.md` (a name to fill in).
 
 ### Low
 
@@ -187,27 +191,33 @@ Out of date or incomplete:
 - Where: `job_runs` select policy (migration 022).
 - Why it matters: today only the exchange-rate job writes there, with no record data, so nothing leaks. A future job that logs more would be visible to the team.
 - Fix: in a new migration, let members read only the exchange-rate job's rows (the dashboard shows its warning to everyone) and keep other jobs' rows for management.
+- Status (16 Dec 2026, after the review): **Fixed** (migration 027; database checks).
 
 **R9. `docs/SECURITY_REVIEW.md` F2 count is out of date.**
 - Fix: change "18" to "30", or drop the count.
+- Status (16 Dec 2026, after the review): **Fixed.**
 
 **R10. Brief out of date on offline lists.**
 - Where: brief, Phone (PWA).
 - Fix: record the Prompt 16 decision: lists kept offline for 24 hours and cleared on sign-out.
+- Status (16 Dec 2026, after the review): **Fixed** in the brief.
 
 **R11. Helper functions missing from `docs/DATA_DICTIONARY.md`.**
 - Where: `is_member`, `my_role`, `can_edit_company`, `can_edit_engagement`, `is_agent_for`, the AI decision helpers, the watcher helpers, the search helpers and others.
 - Fix: add a short "Helper functions" table: name, what it checks, who may call it.
+- Status (16 Dec 2026, after the review): **Fixed:** "Helper functions" in `DATA_DICTIONARY.md`.
 
 **R12. `npm audit` advisories inside `exceljs`.**
 - Where: `glob`, `unzipper`, `uuid`, pulled in by `exceljs`.
 - Why it matters: the app writes Excel files and never opens uploaded ones, so the unzip advisory is not reached. The forced fix is a breaking downgrade.
 - Fix: watch for an `exceljs` release that updates them; do not force the fix.
+- Status (16 Dec 2026, after the review): **Recorded** in `SECURITY_REVIEW.md`, D1; no package change.
 
 **R13. Browser suites live outside the repository, with fixed dates and titles.**
 - Where: the 26 browser suites used during the build.
 - Why it matters: they cannot be rerun by a new maintainer, and two now fail for reasons that are not app faults (section 6a).
 - Fix: if they are wanted later, move them into the repository with `@playwright/test` (a new package, to be approved), dates computed from today and labels read from `src/copy`.
+- Status (16 Dec 2026, after the review): **Recorded:** the by-hand checklist is the repeatable screen check (`TEST_CHECKLIST.md`, `KNOWLEDGE_TRANSFER.md`, section 5); still open.
 
 ## 10. What this review did not cover
 

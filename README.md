@@ -26,6 +26,7 @@ Scope and rules: [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md). Status and de
 | [`docs/DATA_LOADING.md`](docs/DATA_LOADING.md) | Management | Loading the trackers and finance sheets |
 | [`docs/TEST_CHECKLIST.md`](docs/TEST_CHECKLIST.md) | Management, a team member | Hand checks before the pilot and go-live |
 | [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md) | Maintainer | Security findings and how each was handled |
+| [`docs/FINAL_REVIEW.md`](docs/FINAL_REVIEW.md) | Management, maintainer | The final review: checks run and risks ranked, each with a fix and its status |
 
 ## Run it on your computer
 

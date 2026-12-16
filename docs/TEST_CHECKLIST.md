@@ -7,10 +7,12 @@ Run on the **test project** with sample data only, once as a **management** user
 Tick each box when the result matches. If something does not match, write the step number, the role and what happened, and send it with **Send feedback** or to the build team.
 
 Before you start:
-- [ ] Migrations 001 to 019 are applied (see `docs/RUNNING_MIGRATIONS.md`).
+- [ ] Every migration in `supabase/migrations/` is applied, in number order (see `docs/RUNNING_MIGRATIONS.md`).
 - [ ] The sample data files in `supabase/seed/` have been run.
 - [ ] Both users have signed in at least once.
 - [ ] `supabase/tests/rls_checks.sql`, run in the SQL editor, says PASS on every line. Its last sections check every table for read, add, change and delete, and every view and function, by each role (management, team, left the company, outsider, signed out).
+
+This checklist is the repeatable check of the screens (the browser suites used during the build are not in the repository). After a change to a screen, run at least that module's section, as both roles.
 
 The **Typed address** rows mean: type the address straight into the browser's address bar and press Enter, without using the menu.
 
