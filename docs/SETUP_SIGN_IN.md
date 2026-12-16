@@ -42,4 +42,4 @@ Only people on this list can create an account. Anyone else who tries sees: "Thi
 
 1. Archive their row in `allowed_users` (set `deleted_at`). Their data access stops at once, even if they are still signed in, because every access check reads this list.
 2. Reassign their records (admin screen, Prompt 8).
-3. Optional: delete their user in **Authentication → Users** to end the session entirely.
+3. End their open sessions: in **Authentication → Users**, open their user and **sign them out** (log out of all sessions). **Never delete the user**: their profile and the records they created are linked to it, so deleting fails for anyone who created records, and otherwise removes their profile for good (the Workspace never hard-deletes).

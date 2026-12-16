@@ -4,6 +4,8 @@ What is not done, not decided, or not as good as it could be. Numbers in bracket
 
 ## 1. Before go-live (must be done before real data)
 
+The steps in order are in [`GO_LIVE.md`](GO_LIVE.md).
+
 | Item | Why it matters | Who |
 |---|---|---|
 | **Create ecube-test, ecube-live and Cloudflare Pages; apply migrations 001 to 027** (16, 76) | Nothing is deployed yet. Everything was tested on local copies of Supabase's database. | Maintainer, following `DEPLOYMENT.md` |

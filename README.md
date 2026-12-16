@@ -27,6 +27,7 @@ Scope and rules: [`docs/PROJECT_BRIEF.md`](docs/PROJECT_BRIEF.md). Status and de
 | [`docs/TEST_CHECKLIST.md`](docs/TEST_CHECKLIST.md) | Management, a team member | Hand checks before the pilot and go-live |
 | [`docs/SECURITY_REVIEW.md`](docs/SECURITY_REVIEW.md) | Maintainer | Security findings and how each was handled |
 | [`docs/FINAL_REVIEW.md`](docs/FINAL_REVIEW.md) | Management, maintainer | The final review: checks run and risks ranked, each with a fix and its status |
+| [`docs/GO_LIVE.md`](docs/GO_LIVE.md) | Management, maintainer | From no accounts to the Workspace in use: every step in order, who does it, and where the details are |
 
 ## Run it on your computer
 

@@ -9,6 +9,10 @@ Database changes live in `supabase/migrations/` as numbered SQL files. They are 
 - Then run `supabase/tests/schema_fingerprint.sql` in both projects: every line must match (see `docs/DEPLOYMENT.md`, section 2).
 - Never load real data into `ecube-test` unless ECube has approved it.
 
+## New, empty project: one paste
+
+`scripts/combine-sql.sh` writes `go-live/ecube-migrations.sql`: every migration in number order, in one transaction (if any part fails, nothing is applied). Paste it once into the SQL editor and run it. Then mark every row below as applied for that project. It also writes `go-live/ecube-test-sample-data.sql`, the sample data, for **ecube-test only**. The `go-live/` folder is not committed.
+
 ## Apply to a Supabase project (SQL editor)
 
 1. Open the project in the Supabase dashboard (test first), then **SQL Editor**, then **New query**.

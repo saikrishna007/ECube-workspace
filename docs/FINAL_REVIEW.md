@@ -12,7 +12,7 @@ The main risks are about **what happens before real data goes in**, not about th
 - nothing is deployed yet, and the second-person sign-in test has not been done;
 - one setup document gives unsafe advice for leavers.
 
-The ranked list is in section 9. After the review, the medium and low items (R4 to R13) were fixed or recorded in a follow-up change; each says its status. The high items (R1 to R3) are still open.
+The ranked list is in section 9. After the review, the medium and low items (R4 to R13) were fixed or recorded in a follow-up change; each says its status. R2 was fixed during go-live preparation; R1 (public repository, kept public until real data by decision) and R3 (deployment) are still open, with steps in `GO_LIVE.md`.
 
 ## 2. Scope and method
 
@@ -153,6 +153,7 @@ Out of date or incomplete:
 - Where: "When someone leaves", step 3 ("delete their user in Authentication → Users").
 - Why it matters: `profiles` is removed with the sign-in user, but `created_by` and `owner_id` links have no delete rule. Deleting anyone who created records fails. Where it succeeds, it hard-deletes their profile and breaks the no-hard-delete rule. The app and `docs/ADMIN_GUIDE.md` say to sign them out instead. (Open issue 128.)
 - Fix: replace step 3 with "sign them out from Authentication → Users; do not delete the user", matching the app's note.
+- Status (16 Dec 2026, go-live preparation): **Fixed:** step 3 now says sign them out, never delete the user.
 
 **R3. Not deployed, and the second-person test is not done.**
 - Where: `docs/DEPLOYMENT.md`, `docs/TEST_CHECKLIST.md`, `docs/PHONE_CHECKS.md`.

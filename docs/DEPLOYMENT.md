@@ -26,7 +26,7 @@ For each project, note two values from **Project Settings → API Keys**: the **
 ## 2. Database: migrations, test first
 
 Follow `docs/RUNNING_MIGRATIONS.md`:
-1. Apply every file in `supabase/migrations/`, in number order, to **ecube-test**. Fill in its column of the table in that file as you go.
+1. Apply every file in `supabase/migrations/`, in number order, to **ecube-test**. On a new, empty project, the quick way is one paste: `scripts/combine-sql.sh` writes `go-live/ecube-migrations.sql`, every migration in one transaction. Fill in its column of the table in that file as you go.
 2. On ecube-test, run `supabase/tests/rls_checks.sql`. Every line says PASS, and it changes nothing (it ends with a rollback). Then load the sample data from `supabase/seed/` (test only).
 3. Apply the **same files** to **ecube-live**. Do not run the seed files on live.
 4. **Check live has exactly the same migrations as test.** In the SQL editor of each project, run `supabase/tests/schema_fingerprint.sql`. It prints seven lines (tables, views, functions, policies, triggers, indexes and ALL). Every line must be identical on the two projects; data doesn't affect it. If the ALL line differs, the line that differs shows where to look.
@@ -56,7 +56,7 @@ Cloudflare dashboard → **Workers & Pages** → **Create** → **Pages** → **
 | Setting | Value |
 |---|---|
 | Project name | `ecube-workspace` |
-| Production branch | the branch ECube releases from: `main`, once the work is merged there |
+| Production branch | the branch ECube releases from. Today the only branch is `claude/stoic-bell-kkzkks`; use it until the work is merged into `main`, then change it here (Settings → Builds) |
 | Framework preset | None |
 | Build command | `npm run build` |
 | Build output directory | `dist` |
@@ -136,6 +136,8 @@ Each check also asks the database a one-line question. Supabase doesn't say whet
 ## 8. Weekly backup
 
 Add the `SUPABASE_DB_URL` secret for **ecube-live** and run the backup once, as in `docs/BACKUP_RESTORE.md`, "Setting up the weekly backup". Until then, the Sunday run fails.
+
+**Not while the repository is public.** A backup of ecube-live holds the people's Gmail addresses even before any other data. Make the repository private first (and set `REAL_DATA` to `true`), then add this secret (`docs/GO_LIVE.md`, step 9).
 
 ## 9. AI (optional)
 

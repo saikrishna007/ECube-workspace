@@ -811,6 +811,12 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - **Brief:** leavers (ending sessions is a dashboard step: sign out, never delete), phone (lists kept 24 hours), backup (the weekly Export all is manual, by a named person).
   - **Docs:** `OPEN_ITEMS.md` gets a "Waiting on the SPOC" table for the four (confirm) items (R5) and migration 027; `DATA_DICTIONARY.md` gets every helper function grouped by purpose, with who may call it (R11), the 027 section and the new `job_runs` readers; `SECURITY_REVIEW.md` F2 count, D1 re-check, new T1 and T2; `ADMIN_GUIDE.md` weekly Export all; `KNOWLEDGE_TRANSFER.md` a name to fill in for the weekly export and monthly restore test, and the note that the by-hand checklist is the repeatable screen check (R13); `TEST_CHECKLIST.md` "every migration" instead of "001 to 019"; `RUNNING_MIGRATIONS.md` row for 027; `README.md` lists `FINAL_REVIEW.md`; `FINAL_REVIEW.md` gives each item's status.
   - No package change (R12 recorded only). No app code changed.
+- **After Prompt 26 (16 Dec 2026): Go-live preparation.** No accounts exist yet; the repository stays public until real data (user's choice).
+  - **R2 fixed:** `docs/SETUP_SIGN_IN.md`, "When someone leaves", step 3 now says sign the person out and never delete the user (closes issues 128 and 131).
+  - **`scripts/combine-sql.sh`:** writes `go-live/ecube-migrations.sql` (all 27 migrations in one transaction, for a new project) and `go-live/ecube-test-sample-data.sql` (test only). The folder is not committed. Checked on a fresh local database: applies cleanly, all 2,432 access checks pass, sample data loads (10 companies, 12 deals, 10 tasks), and a second paste fails without changing anything.
+  - **`docs/GO_LIVE.md`:** 11 ordered steps from the admin Gmail account to weekly routines, each with who, how long and where the details are.
+  - **`docs/DEPLOYMENT.md`:** production branch is `claude/stoic-bell-kkzkks` until a `main` exists; the backup secret is added only after the repository is private (it would publish the people's Gmail addresses); the one-paste option. `RUNNING_MIGRATIONS.md`, `OPEN_ITEMS.md`, `README.md` and `FINAL_REVIEW.md` point to it.
+  - GitHub checked: no backup files exist (the backup never ran), so nothing to delete. Actions variables cannot be read or set from the build session, so `REAL_DATA` is set by hand (step 9).
 - **After Prompt 26 (16 Dec 2026): Clickable demo.** A build anyone can click through with no database and no sign-in (`npm run build:demo`, `dist-demo/`), published as a private Claude artifact for the user.
   - **How:** `scripts/demo/record.sh` builds a local sample database (all migrations, the sample files, four made-up people: Meera Iyer and Nikhil Rao, management; Rohan Mehta and Kavya Nair, team), runs the app against it and opens every screen as management (201 screens) and as a team member (66), saving each database answer to `src/demo/data/demo-data.json` (426 KB, sample data only). In the demo build, `src/demo/` answers the app's requests from those answers in the browser. Saving shows "Demo: changes are not saved". The clock starts at the recording time so dates match. A strip at the top says it is sample data and switches between management and team member.
   - **App changes, demo build only:** `src/lib/supabase.ts` uses the demo answers when `VITE_DEMO` is set; `src/main.tsx` uses addresses after a `#` and no service worker in the demo; `describeError` shows the demo message; a `DemoBar` in `src/ui`; a `demo` copy block. The live build contains no demo data, address or request code (checked in the built files).
@@ -883,6 +889,9 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Final review scope (Prompt 26):** read only. `docs/FINAL_REVIEW.md` plus this file; findings are not fixed in the same step.
 - **Final review test depth (Prompt 26):** every suite, the browser suites included.
 - **Fixes after the final review:** medium and low items only; the high items wait for a separate decision. The four (confirm) items stay open for the SPOC. The weekly export person is a blank to fill in. `npm audit` advisories are recorded, not forced. Browser suites stay out of the repository (no new package).
+- **Repository visibility (go-live preparation):** stays public until real data; before real data it becomes private, `REAL_DATA` is set, and only then the backup secret is added.
+- **Hosting (go-live preparation):** Cloudflare Pages connected to GitHub, deploying on each push.
+- **Migrations on a new project (go-live preparation):** one combined paste, generated, not committed.
 - **Clickable demo (after Prompt 26):** a recorded, read-only build rather than a live test site, chosen by the user for a link that works at once. Its data is sample only and is re-recorded with `scripts/demo/record.sh` after screens change. It is not a test of the access rules: those are tested by `npm run test:db` and on ecube-test.
 - **Table rights (migration 027):** nobody signed in or signed out holds `TRUNCATE`, `DELETE`, `REFERENCES` or `TRIGGER` on any table or view. A new table must not grant them; the checks fail if it does.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
@@ -1174,7 +1183,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 126. **Fill in the blanks** in `docs/KNOWLEDGE_TRANSFER.md`, section 2: the admin account address, who holds it, the recovery person and the maintainer (also item 8).
 127. **Prices in `docs/ADMIN_GUIDE.md` are last known,** not checked on the day. Check Supabase, Cloudflare and GitHub price pages before any upgrade decision.
-128. **`docs/SETUP_SIGN_IN.md` suggests deleting a leaver's sign-in user** to end their session; the app and the admin guide say to sign them out instead (deleting a user that owns records may fail or break links). Settle this in the final review (Prompt 26).
+128. **Closed in go-live preparation.** ~~`docs/SETUP_SIGN_IN.md` suggests deleting a leaver's sign-in user** to end their session; the app and the admin guide say to sign them out instead (deleting a user that owns records may fail or break links). Settle this in the final review (Prompt 26).~~ Step 3 now says sign them out, never delete the user.
 129. **Keep the handover documents current:** any change to a module, setting or table should update the user guide, glossary, data dictionary or open items in the same change (`KNOWLEDGE_TRANSFER.md`, section 4).
 
 ### Notes from Prompt 26 (final review; for the team)
@@ -1182,13 +1191,19 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 See `docs/FINAL_REVIEW.md`, section 9, for the full ranked list (R1 to R13).
 
 130. **Before real data: make the repository private and set `REAL_DATA` to `true`** (or turn the weekly backup off), and delete the existing backup artifacts (R1). The brief still says a dump to GitHub is not the default; update it to the decision.
-131. **Issue 128 confirmed:** replace step 3 of "When someone leaves" in `docs/SETUP_SIGN_IN.md` with "sign them out; do not delete the user". Deleting fails for anyone who created records, and otherwise hard-deletes their profile (R2).
+131. **Closed in go-live preparation.** ~~Issue 128 confirmed:~~ replace step 3 of "When someone leaves" in `docs/SETUP_SIGN_IN.md` with "sign them out; do not delete the user". Deleting fails for anyone who created records, and otherwise hard-deletes their profile (R2).
 132. **Closed after Prompt 26** (migration 027). ~~Revoke `TRUNCATE` and `DELETE` from the signed-in and anonymous roles~~ on the 19 tables that still have Supabase's default rights, in a new migration with a check (R4). Not reachable from the app today.
 133. **Closed after Prompt 26** (brief, admin guide and handover updated; the export person is still a blank, see 126). ~~Brief out of date:~~ ending a leaver's sessions is a Supabase dashboard step, not on the admin screen (R6); lists are kept offline for 24 hours (R10); the weekly Export all to Drive is manual and needs a named person (R7).
 134. **Closed after Prompt 26** (migration 027). ~~`job_runs` is readable by every member~~ for every job; limit other jobs' rows to management (R8). Nothing leaks today.
 135. **Closed after Prompt 26.** ~~Doc fixes:~~ `SECURITY_REVIEW.md` F2 says 18 owner-rights functions (now 30) (R9); `DATA_DICTIONARY.md` has no helper-function list (R11).
 136. **Recorded after Prompt 26** (still open): the by-hand checklist is the repeatable screen check. **Browser suites are outside the repository** and two have a fixed date or an old title; move them in (needs `@playwright/test`, to be approved) if wanted (R13).
 137. **Recorded after Prompt 26** (`SECURITY_REVIEW.md`, D1; still open). **`npm audit`:** 3 advisories inside `exceljs`'s own packages; not reached (the app only writes Excel). Do not force the fix (R12).
+
+## Check by hand (go-live preparation)
+
+1. Read `docs/GO_LIVE.md` and agree who does steps 1 to 4 (accounts) and when.
+2. Read the new step 3 of "When someone leaves" in `docs/SETUP_SIGN_IN.md`.
+3. When you create ecube-test, paste `go-live/ecube-migrations.sql` and check it says Success; then run `rls_checks.sql`.
 
 ## Check by hand (clickable demo)
 
