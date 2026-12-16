@@ -787,6 +787,18 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 496 unit tests (20 new: date finding on pages, the compliance job's messages, form defaults, accept versus edit, error messages, India-time weeks);
     - 39 browser checks running the real weekly job against the local database: planted change proposed and not applied; robots refusal left to check by hand; reject changes nothing; accept needs the tick and a typed date, then applies; a task for the team member; board, digest and widget; team cannot open the inbox or see the menu item, and the database refuses them; phone width; text 12px or more;
     - lint, build, the security check and the earlier browser suites.
+- **Prompt 25 (16 Dec 2026): Handover documents.** Documents only; no code or database change.
+  - **`README.md`** (top of the repository, chosen 16 Dec): what the app is, who sees what, a table of every handover document, how to run it, every command, the release plan (including the optional AI and watcher extras, built and off by default) and what is out of scope.
+  - **`docs/DATA_DICTIONARY.md`:** a new "Every table at a glance" table for all 30 tables: what each holds, its source of truth, its owner, who reads and who writes. Owners are roles plus names: management data is "Management (Sree, Harsh)" jointly; shared work is the record's owner (chosen 16 Dec). New sections for the tables from migrations 002 to 004 and 017 to 026 (people, settings, stages, history, visits, AI, job accounts and runs, the outside watcher, the inbox and the compliance checks).
+  - **`docs/GLOSSARY.md`:** the stages, Fresh / Ageing / Stale, Stalled (and how it differs from Stale), Snapshot, Snooze, Touch, Due soon, Verified, the finance words, search and quick add, AI and outside changes, and behind-the-scenes words.
+  - **`docs/USER_GUIDE.md`:** 16 short sections, one per module or feature, each saying what everyone and what management can do, with the quick add and voice steps, AI features and the outside changes inbox. Button names match the screens.
+  - **`docs/CHEAT_SHEET.md`:** one page: daily steps, words to know, who sees what, weekly and monthly steps for management.
+  - **`docs/ADMIN_GUIDE.md`:** people and leavers, every setting, archive and restore, reassign owner, feedback and history, import and uploads, export and backups (with the public-backup warning), monthly checks, the four scheduled jobs, and costs and the upgrade path. Costs give the free limits the app relies on; prices are marked "last known, check the price page" (chosen 16 Dec).
+  - **`docs/KNOWLEDGE_TRANSFER.md`:** how it is built (diagram and principles), where things are, accounts and owners (the admin account holder, the recovery person and the maintainer are blanks to fill in, chosen 16 Dec), every GitHub secret, deployment in short, nine habits for changing the app safely with Claude Code, and testing.
+  - **`docs/OPEN_ITEMS.md`:** every open issue from 1 to 125 (closed ones left out), grouped as before go-live, decisions waiting on ECube, deferred features and known limits, each with its issue number. A script check confirmed none was missed.
+  - No design or colour content in the new documents.
+  - **Corrected along the way:** open issue 125 (Prompt 24d) wrongly said decided outside suggestions are never archived; the daily clean-up archives them 90 days after the decision.
+  - **Checks:** every button name, setting label, job time, secret name and table column quoted was checked against the code; tests, lint, build and the security check pass (no code changed).
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -848,6 +860,10 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Rate changes (Prompt 24d):** left out for now.
 - **Where an accepted note goes (Prompt 24d):** the matched record (a compliance item's or company's notes; a log entry on a deal). With no match, the person picks a record.
 - **Task owner and date (Prompt 24d):** the person accepting picks; it starts as themselves with no due date. The AI's date words are shown beside the field, never filled in.
+- **README (Prompt 25):** the top-level README is the handover entry point, not a second one in docs.
+- **Data owners (Prompt 25):** management data is owned by Sree and Harsh jointly until ECube splits it; shared work by each record's owner.
+- **Account holders (Prompt 25):** left as blanks in `KNOWLEDGE_TRANSFER.md` for ECube to fill in, so no wrong name is recorded.
+- **Costs (Prompt 25):** free limits stated; prices marked as last known, to check on each price page.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -1131,7 +1147,23 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 122. **Only full dates are noticed** (day, month and year). "By the end of the quarter" or "30 days after" is not; a page with more than 60 dates keeps 60 of them (in alphabetical order of the words), so a change beyond those can be missed.
 123. **A page that adds an unrelated date** (a news line, a footer) also makes a suggestion. Reject it with a reason; the next check compares with the new set.
 124. **Items the AI marked not relevant** (Prompt 24c, issue 118) are not shown in the inbox yet; they can be read in the Supabase table editor. A view for them is a later step.
-125. **Suggestions are kept, not archived,** after a decision. The board shows the last 90 days; the digest any week.
+125. **Decided suggestions are archived 90 days after the decision** by the watcher's daily clean-up (their text is cleared; the decision, link and dates stay). The board and the weekly digest show only suggestions not yet archived, so the digest reaches back about 13 weeks.
+
+### Notes from Prompt 25 (handover; for the team)
+
+126. **Fill in the blanks** in `docs/KNOWLEDGE_TRANSFER.md`, section 2: the admin account address, who holds it, the recovery person and the maintainer (also item 8).
+127. **Prices in `docs/ADMIN_GUIDE.md` are last known,** not checked on the day. Check Supabase, Cloudflare and GitHub price pages before any upgrade decision.
+128. **`docs/SETUP_SIGN_IN.md` suggests deleting a leaver's sign-in user** to end their session; the app and the admin guide say to sign them out instead (deleting a user that owns records may fail or break links). Settle this in the final review (Prompt 26).
+129. **Keep the handover documents current:** any change to a module, setting or table should update the user guide, glossary, data dictionary or open items in the same change (`KNOWLEDGE_TRANSFER.md`, section 4).
+
+## Check by hand (Prompt 25)
+
+1. Give `docs/USER_GUIDE.md` and `docs/CHEAT_SHEET.md` to one team member who has not used the app. Ask them to sign in to ecube-test and do the daily steps using only those two documents; note anything unclear.
+2. Ask management to read `docs/ADMIN_GUIDE.md` and do one item from each section on ecube-test (add a sample person, change a setting and back, archive and restore a record, Export all).
+3. Ask whoever will maintain the app to follow `README.md` and `docs/KNOWLEDGE_TRANSFER.md` to run it locally against ecube-test and run the checks, without help.
+4. Read `docs/OPEN_ITEMS.md`, section 1, and agree who does each item and by when.
+5. Check the owners in the "Every table at a glance" table of `docs/DATA_DICTIONARY.md` with Sree and Harsh.
+6. Fill in the blanks in `docs/KNOWLEDGE_TRANSFER.md`, section 2.
 
 ## Check by hand (Prompt 24d)
 

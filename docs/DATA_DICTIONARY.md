@@ -11,6 +11,96 @@ What each table holds, in plain words. Every table also has the standard columns
 
 Every change to the tables below is also written to `audit_log` (changed fields only).
 
+## Every table at a glance
+
+**Source of truth** says where the real value lives. **Owner** says who keeps it right. "Management" means Sree and Harsh, jointly, until ECube splits these areas between them. "Record owner" means the person in the row's owner field (or, for tasks and saved views, the person the row belongs to).
+
+| Table | What it holds | Source of truth | Owner (keeps it right) | Who reads | Who writes |
+|---|---|---|---|---|---|
+| `allowed_users` | Who may sign in, and their role | This table | Management (Sree, Harsh) | Management | Management (Admin → People) |
+| `profiles` | Each signed-in person's name and email | Made from `allowed_users` at first sign-in | Management (Sree, Harsh) | Members | The database |
+| `settings` | Day counts, limits, AI switch, rates fallback | This table | Management (Sree, Harsh) | Members (EI commitment: management) | Management (Admin → Settings) |
+| `stages` | Stage names and order for CB and SEM | This table | Management (Sree, Harsh) | Members | Nobody in the app (a migration) |
+| `audit_log` | Every change: who, when, before and after | The database (automatic) | Nobody edits it | Management | The database |
+| `companies` | Organisations ECube works with | This table (first load from the trackers by import) | Record owner | Members | Record owner, management |
+| `contacts` | People at those companies | This table | Owner of the company | Members | Company owner, management |
+| `engagements` | CB and SEM deals | This table (first load from the trackers by import) | Record owner | Members | Record owner, management |
+| `activities` | Log entries, meetings, calls, notes, stage changes | This table | The person who logged it; the deal's owner for its trail | Engagement-linked, non-Investor rows: members; the rest: management | Deal owner or management; unlinked entries: management |
+| `tasks` | Personal tasks | This table | Record owner | Owner; management reads all | Owner only |
+| `feedback` | Messages sent with Send feedback | This table | Management (Sree, Harsh) | Sender; management | Any member adds; management marks done |
+| `import_batches` | Each CSV import: file, counts, who approved | The import screen | Management (Sree, Harsh) | Management | Management (Admin → Import) |
+| `investor_conversations` | Talks with investors and funders | This table | Management (Sree, Harsh) | Management | Management |
+| `candidates` | Hiring pipeline | This table | Management (Sree, Harsh) | Management | Management |
+| `compliance_items` | Filings and due dates | This table; the official source named in `source_url` | Management (Sree, Harsh) | Management | Management |
+| `ei_disbursements` | EI payments, actual and planned | This table | Management (Sree, Harsh) | Management | Management |
+| `sheet_snapshots` | Uploaded Financials and Statement of accounts sheets | The finance Google Sheets (uploaded as CSV) | Management (Sree, Harsh) | Financials: members; Statement of accounts: management | Management (Admin → Finance uploads) |
+| `fx_rates` | US dollar and euro to rupee rates | Frankfurter (European Central Bank) via the daily job, or typed by management | Management (Sree, Harsh) | Members | The rate job; management |
+| `saved_views` | A person's named list filters | This table | Record owner | Owner | Owner |
+| `module_visits` | Which modules each person opened each day | The app (automatic) | Nobody edits it | Management | The app, for the signed-in person |
+| `ai_proposals` | AI suggestions from Paste an update, waiting for a person | This table | The person who pasted | That person; management | The app; decisions through the review screen |
+| `ai_usage` | One line per AI call (no text) | The database (automatic) | Nobody edits it | That person; management | The database |
+| `agent_accounts` | Sign-in accounts for scheduled jobs | This table | Management (Sree, Harsh) | Management | Management (SQL editor) |
+| `job_runs` | One line per run of a scheduled job | The jobs | Nobody edits it | Management | The job accounts |
+| `external_sources` | Official feeds the watcher reads | This table | Management (Sree, Harsh) | Management; the watcher (live, switched-on rows) | Management |
+| `source_status` | One line per source per watcher run | The watcher | Nobody edits it | Management | The watcher |
+| `watch_topics` | Topics and keywords the watcher keeps items for | This table | The topic's owner, else management | Management; the watcher | Management |
+| `external_items` | Each outside item once (link, title, date, extract) | The publisher's page at the link | Nobody edits it | Management | The watcher |
+| `external_proposals` | Suggestions from outside items | This table; decided only through `decide_outside_proposal` | Management (Sree, Harsh) | Management | The watcher adds; management decides |
+| `compliance_source_checks` | Weekly look at each compliance source page | The watcher | Nobody edits it | Management | The watcher |
+
+"Members" means everyone on `allowed_users` who has not been removed. Scheduled job accounts are not members and read nothing except what is listed for them.
+
+## allowed_users, profiles, settings, stages (migrations 002 and 003)
+
+### allowed_users
+
+| Column | Meaning |
+|---|---|
+| `email` | The person's Gmail address, lower case. Cannot change after adding (archive the person and add them again). |
+| `name` | Name shown in the app. A change also updates `profiles.name`. |
+| `role` | `management` or `team`. At least one person with access must stay in management. |
+
+Removing someone sets `deleted_at`; from that moment every access check refuses them, even with a session still open.
+
+### profiles
+
+| Column | Meaning |
+|---|---|
+| `id` | The person's sign-in id (`auth.users`). Every owner field points here. |
+| `email`, `name` | Copied from `allowed_users` when the person first signs in. |
+
+The sign-in gate (migration 005) refuses any email that is not live on `allowed_users` (or on `agent_accounts`, for job accounts, which get no profile).
+
+### settings
+
+| Column | Meaning |
+|---|---|
+| `key` | The setting's name. |
+| `value` | Its value (JSON). Checked by the database: day counts 1 to 365, Ageing fewer days than Stale, the dollar rate 0 to 1,000, AI limits 1 to 1,000 per person and up to 10,000 in all, known AI providers only. |
+| `description` | What it does, in words. |
+
+Keys: `stale_days` (14), `ageing_days` (7), `due_soon_days` (14), `contact_review_months` (6), `meeting_notes_days` (14), `snapshot_stale_days` (35), `usd_inr`, `ei_annual_commitment`, `ai_enabled` (false), `ai_provider`, `ai_model`, `ai_ollama_url`, `ai_daily_limit_per_user` (30), `ai_daily_limit_total` (300), `ai_daily_limit_watcher` (50), `ai_watcher_mode` (single), `ai_watcher_triage_model`.
+
+### stages
+
+| Column | Meaning |
+|---|---|
+| `track` | `cb` or `sem`. |
+| `name`, `position` | Stage name and its order. CB: Prospect, Discussion, Proposal, Active, Completed. SEM: Prospect, Discussion, Active (to be confirmed). |
+| `is_terminal` | Finished stage (Completed): not counted as open, never stale. |
+| `active` | Offered in forms. |
+
+### audit_log (migration 004)
+
+| Column | Meaning |
+|---|---|
+| `table_name`, `record_id` | Which row changed. Also `reassign` and `export` for those actions. |
+| `action` | `insert`, `update`, `archive`, `restore`, `reassign`, `export`. |
+| `changed_by`, `changed_at` | Who and when, set by the database. |
+| `changed_fields`, `old_values`, `new_values` | Only the fields that changed, before and after. |
+
+Nobody can change or remove a history row.
+
 ## companies (migration 006)
 
 One row per organisation ECube works with or is talking to.
@@ -468,3 +558,151 @@ A person's named set of list filters. Each person sees and changes only their ow
 
 Trigram indexes support the search on company, contact, deal, activity, investor, candidate and compliance names and text.
 
+## Export all (migration 017)
+
+No table. `backup_tables()` lists every table with its row count and columns; `backup_rows(table, from, size)` returns one page of a real table (at most 1,000 rows). Management only. Used by Admin → Backup → Export all.
+
+## Health and visits (migration 018)
+
+### module_visits
+
+One row per person, module and day. Person, module and day only; never what was looked at.
+
+| Column | Meaning |
+|---|---|
+| `user_id` | The person (always the signed-in person). |
+| `module` | One of: today, search, admin, cb, sem, companies, financials, dashboard, weekly, meetings, accounts, investors, compliance, candidates, ei, tasks. |
+| `day` | The India date. |
+
+Functions: `health_check()` (returns true; the only thing a signed-out visitor may call), `note_visit(module)` (members, own visit for today), `monthly_check()` (management: database size, largest tables, last sign-in and last visit per person). View `usage_weekly`: visits per module per week (weeks start Monday).
+
+## Signed-out access (migration 019)
+
+No table. The signed-out role holds no grant except `health_check()`, now and for anything made later.
+
+## AI (migrations 020, 021 and 025)
+
+### ai_proposals
+
+What the AI suggested from a pasted note, waiting for a person. AI never changes a record itself.
+
+| Column | Meaning |
+|---|---|
+| `type` | The kind of suggestion (for example `paste_update`). |
+| `target_record` | The deal it is about, if known. |
+| `payload` | The suggested parts (log entry, next action, stage change, contacts), checked before saving. |
+| `source_text`, `source_hash` | The pasted text (up to 20,000 characters) and its fingerprint, so the same note for the same record is proposed once. |
+| `model` | The model that made it. |
+| `status` | `pending`, `accepted`, `edited`, `rejected` (the overall result). |
+| `decisions` | Each part's own decision, made once (migration 021). |
+| `reviewed_by`, `reviewed_at` | Who decided and when, set by the database. |
+
+The suggestion and its source cannot change once saved. Accepting a part writes it through `ai_apply_group`, as the person, with their own access rules.
+
+### ai_usage
+
+One row per AI call. Never the text.
+
+| Column | Meaning |
+|---|---|
+| `user_id` | The person (empty for the watcher's calls). |
+| `job` | `watcher` for the outside watcher's calls (migration 025). |
+| `feature` | For example `paste_update`, `ai_search`, `ai_ask`, `ai_draft`, `watcher_summary`, `watcher_triage`. |
+| `model`, `started_at`, `duration_ms`, `attempts` | Which model, when, how long, how many tries. |
+| `outcome` | `started`, `ok`, `invalid_reply`, `timeout`, `failed`. |
+
+`ai_start(feature)` checks the AI switch and the daily limits and records the call; `ai_finish(...)` records how it ended. A day starts at midnight UTC (05:30 India time), when Cloudflare's free allowance resets.
+
+## Scheduled jobs (migrations 022 and 023)
+
+### agent_accounts
+
+Sign-in accounts for scheduled jobs. Not people: no role, no profile, no access to ECube's records.
+
+| Column | Meaning |
+|---|---|
+| `email` | The job account's sign-in email (lower case). |
+| `job` | `fx_rates` (daily exchange rates) or `watcher` (outside watcher and weekly compliance check). Each account does one job only. |
+| `note` | What it is for. |
+
+### job_runs
+
+| Column | Meaning |
+|---|---|
+| `job` | `fx_rates` or `watcher`. |
+| `ran_at` | When (set by the database). |
+| `ok`, `message` | Whether it worked, and what it said. |
+| `reference_date`, `rows_added` | The bank's date and how many rows the run added (rate job). |
+
+Added only by the job's own account; never changed.
+
+### fx_current (view)
+
+The rate in use: the newest US dollar rate while it is at most two days old; otherwise the `usd_inr` setting (or the old rate), marked stale. Also gives the rate's date, source and bank date.
+
+## Outside watcher (migrations 023 to 026)
+
+### external_sources
+
+| Column | Meaning |
+|---|---|
+| `name`, `area` | Source name; area `regulation`, `finance`, `companies` or `funding`. |
+| `url` | The feed address (https only, unique). |
+| `kind`, `frequency` | `rss` or `api` (only RSS and Atom are read today); `daily` or `weekly`. |
+| `enabled` | Switched on. Needs `terms_checked_on`. |
+| `terms_checked_on`, `notes` | When someone at ECube checked the publisher's terms, and what they say. |
+
+### source_status
+
+One line per source per run: `ran_at`, `last_success_at`, `last_error`, `items_last_run`, `entries_seen`, `newest_entry_at`, `robots_blocked`, `outcome` (`ok`, `quiet`, `blocked`, `fetch_failed`, `bad_feed`). The view `source_health` gives the state per source: Failing, Quiet, Working, Not run yet or Off.
+
+### watch_topics
+
+| Column | Meaning |
+|---|---|
+| `topic`, `area` | What ECube cares about, and its area. |
+| `keywords` | 1 to 30 words or phrases; an item is kept when one appears as a whole word in its title or description. |
+| `owner_id`, `notes` | Who follows the topic (optional). |
+
+### external_items
+
+Each outside item once. The link is unique for ever, archived rows included, so it is never fetched twice.
+
+| Column | Meaning |
+|---|---|
+| `source_id` | The feed it came from (empty for a compliance check item). |
+| `compliance_item_id` | The compliance item whose page changed (weekly compliance check, migration 026). |
+| `link`, `title`, `published_at`, `fetched_at` | Where it is, its title, the publisher's date, when it was read. |
+| `summary` | At most 300 characters of the feed's own text. Never the whole article. |
+| `relevant` | Set by the AI step: true, false or empty (not judged). |
+| `matched_record` | The compliance item, deal or company it was matched to by rules (a short code, authority or company name as a whole word). |
+
+### external_proposals
+
+Suggestions from outside items. Nothing is applied until management decides.
+
+| Column | Meaning |
+|---|---|
+| `item_id` | The outside item. |
+| `kind` | `note`, `task`, `date_change` or `rate_change` (rate changes are not applied for now). |
+| `payload` | What the inbox shows: the label, the AI summary and its fields, or the dates added and removed on a compliance page. |
+| `status` | `pending`, `accepted`, `edited` (accepted with changes), `rejected`. |
+| `reviewed_by`, `reviewed_at` | Who decided and when, set by the database. |
+| `decision_note` | The reason given when rejecting (up to 500 characters). |
+| `applied_record` | What the decision changed or created (a compliance item, company, investor conversation, log entry or task). |
+
+The status changes only through `decide_outside_proposal(proposal_id, decision, details)` (management only, once). Decided suggestions are archived 90 days after the decision by `watcher_housekeeping()`, which also archives items marked not relevant after 30 days; their text is cleared, links and decisions stay.
+
+### compliance_source_checks
+
+One line per weekly look at a compliance item's source page.
+
+| Column | Meaning |
+|---|---|
+| `compliance_item_id`, `checked_at` | Which item, and when. At most one check per item per hour. |
+| `outcome` | `first`, `same`, `changed` (a suggestion was made), `blocked` (robots rules refuse: check by hand), `failed` (not read). |
+| `dates_found` | Full dates written on the page, as written (at most 60). |
+| `error` | Why, when blocked or failed. |
+| `proposal_id` | The suggestion made, when changed. |
+
+Functions for the watcher only: `watcher_compliance_sources()` (id, link and last dates of live, unfiled items with a link) and `watcher_record_compliance_check(...)`. Views for management: `compliance_check_latest` and `outside_changes_by_week` (decisions per India week, kind and status).
