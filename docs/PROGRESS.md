@@ -799,6 +799,12 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - No design or colour content in the new documents.
   - **Corrected along the way:** open issue 125 (Prompt 24d) wrongly said decided outside suggestions are never archived; the daily clean-up archives them 90 days after the decision.
   - **Checks:** every button name, setting label, job time, secret name and table column quoted was checked against the code; tests, lint, build and the security check pass (no code changed).
+- **Prompt 26 (16 Dec 2026): Final review.** Read only: `docs/FINAL_REVIEW.md` and this file are the only files changed. Nothing found was fixed here; each finding has a suggested fix for a later task.
+  - **Access rules:** 30 tables, all with row level security and 1 to 4 policies, none allowing deletes; 40 views, all `security_invoker`; 30 owner-rights functions, each checking the caller, all with an empty `search_path`; the anonymous role can run only `health_check`. Policies match the brief, including the per-row `activities` rule.
+  - **Secrets and logging:** no service role key, `.env` file, key, token or Cloudflare account ID in the code or its history; no record data logged; no hard deletes.
+  - **Modules:** all 12 match the brief; gaps are brief wording that predates later decisions (backup, offline lists, ending sessions) and the open (confirm) items.
+  - **Tests:** 496 unit tests, lint, build, security check, 2,425 database access checks, 28 dashboard checks and the speed checks pass. 26 browser suites: 945 checks passed; the 9 failures are test-script issues (a fixed date, an old widget title) or a slow outside site, and the rerun of the latter passed.
+  - **Ranked risks:** 3 high (public repository and unlocked backup before real data; unsafe leaver step in `SETUP_SIGN_IN.md`; not yet deployed or tested by a second person), 4 medium, 6 low.
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -864,6 +870,8 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Data owners (Prompt 25):** management data is owned by Sree and Harsh jointly until ECube splits it; shared work by each record's owner.
 - **Account holders (Prompt 25):** left as blanks in `KNOWLEDGE_TRANSFER.md` for ECube to fill in, so no wrong name is recorded.
 - **Costs (Prompt 25):** free limits stated; prices marked as last known, to check on each price page.
+- **Final review scope (Prompt 26):** read only. `docs/FINAL_REVIEW.md` plus this file; findings are not fixed in the same step.
+- **Final review test depth (Prompt 26):** every suite, the browser suites included.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -1155,6 +1163,27 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 127. **Prices in `docs/ADMIN_GUIDE.md` are last known,** not checked on the day. Check Supabase, Cloudflare and GitHub price pages before any upgrade decision.
 128. **`docs/SETUP_SIGN_IN.md` suggests deleting a leaver's sign-in user** to end their session; the app and the admin guide say to sign them out instead (deleting a user that owns records may fail or break links). Settle this in the final review (Prompt 26).
 129. **Keep the handover documents current:** any change to a module, setting or table should update the user guide, glossary, data dictionary or open items in the same change (`KNOWLEDGE_TRANSFER.md`, section 4).
+
+### Notes from Prompt 26 (final review; for the team)
+
+See `docs/FINAL_REVIEW.md`, section 9, for the full ranked list (R1 to R13).
+
+130. **Before real data: make the repository private and set `REAL_DATA` to `true`** (or turn the weekly backup off), and delete the existing backup artifacts (R1). The brief still says a dump to GitHub is not the default; update it to the decision.
+131. **Issue 128 confirmed:** replace step 3 of "When someone leaves" in `docs/SETUP_SIGN_IN.md` with "sign them out; do not delete the user". Deleting fails for anyone who created records, and otherwise hard-deletes their profile (R2).
+132. **Revoke `TRUNCATE` and `DELETE` from the signed-in and anonymous roles** on the 19 tables that still have Supabase's default rights, in a new migration with a check (R4). Not reachable from the app today.
+133. **Brief out of date:** ending a leaver's sessions is a Supabase dashboard step, not on the admin screen (R6); lists are kept offline for 24 hours (R10); the weekly Export all to Drive is manual and needs a named person (R7).
+134. **`job_runs` is readable by every member** for every job; limit other jobs' rows to management (R8). Nothing leaks today.
+135. **Doc fixes:** `SECURITY_REVIEW.md` F2 says 18 owner-rights functions (now 30) (R9); `DATA_DICTIONARY.md` has no helper-function list (R11).
+136. **Browser suites are outside the repository** and two have a fixed date or an old title; move them in (needs `@playwright/test`, to be approved) if wanted (R13).
+137. **`npm audit`:** 3 advisories inside `exceljs`'s own packages; not reached (the app only writes Excel). Do not force the fix (R12).
+
+## Check by hand (Prompt 26)
+
+1. Read `docs/FINAL_REVIEW.md`, section 9, and agree who fixes each high and medium item, and by when.
+2. On GitHub, open Settings → General and confirm whether the repository is still public; open Actions → Weekly backup and see which backup artifacts exist (R1).
+3. On GitHub, open Settings → Secrets and variables → Actions → Variables and check whether `REAL_DATA` exists (R1).
+4. Read "When someone leaves" in `docs/SETUP_SIGN_IN.md` and do not follow step 3 until it is corrected (R2).
+5. Go through the (confirm) items in `docs/PROJECT_BRIEF.md` with the SPOC (R5).
 
 ## Check by hand (Prompt 25)
 
