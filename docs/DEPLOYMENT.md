@@ -187,6 +187,22 @@ If the job is red, the last line of its log says why in plain words ("Not set up
 
 To stop the job, disable the workflow in the Actions tab, or archive the job account (`update public.agent_accounts set deleted_at = now() where job = 'fx_rates';`).
 
+## 11. Outside watcher (later phase)
+
+Migration 023 adds the watcher's tables, three official feeds (switched off) and eight starter topics. Nothing runs yet: the fetching job comes in Prompt 24b. Until then:
+
+1. With ECube, read the terms of use of each listed feed (SEBI, RBI). In Admin → Outside watcher, edit the source, fill **Terms checked on**, and note what the terms say.
+2. Review the starter topics and their keywords with the SPOC.
+
+When 24b is built, the watcher gets its **own** job account, made the same way as the exchange rate job's (section 10, steps 3 and 4) but with job `watcher`:
+
+```sql
+insert into public.agent_accounts (email, job, note)
+values ('ecube.admin+watcher@gmail.com', 'watcher', 'Outside watcher');
+```
+
+Never reuse the exchange rate job's account or password for it.
+
 ## Done when
 
 - [ ] The live address opens, and both roles sign in (section 6).

@@ -11,11 +11,12 @@ import { FinanceUploadTab } from '../finance/FinanceUploadTab';
 import { ReassignTab } from './ReassignTab';
 import { SettingsTab } from './SettingsTab';
 import { UsersTab } from './UsersTab';
+import { WatcherTab } from '../watcher/WatcherTab';
 
 const t = copy.admin;
-const TABS = ['users', 'settings', 'import', 'finance', 'archived', 'reassign', 'feedback', 'history', 'backup', 'monthly'] as const;
+const TABS = ['users', 'settings', 'import', 'finance', 'archived', 'reassign', 'feedback', 'history', 'backup', 'monthly', 'watcher'] as const;
 
-/** Management only: people, settings, import, finance uploads, archived records, reassign, feedback, admin history, backup and the monthly check. */
+/** Management only: people, settings, import, finance uploads, archived records, reassign, feedback, admin history, backup, the monthly check and the outside watcher. */
 export function AdminPage() {
   const location = useLocation();
   const current = location.pathname.split('/')[2] ?? 'users';
@@ -34,6 +35,7 @@ export function AdminPage() {
         <Route path="history" element={<AdminHistoryTab />} />
         <Route path="backup" element={<BackupTab />} />
         <Route path="monthly" element={<MonthlyTab />} />
+        <Route path="watcher" element={<WatcherTab />} />
         <Route path="*" element={<Navigate to="users" replace />} />
       </Routes>
     </Page>

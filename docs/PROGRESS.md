@@ -727,6 +727,18 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 34 browser checks, running the real job script against the local database with a stand-in sign-in and the real Frankfurter: today's rates appear, a forced failure keeps yesterday's rate and shows the warning, the job account reads no engagements, stopped and stale warnings, fonts and phone width;
     - lint, build, the security check and the earlier browser suites.
   - **Not done:** creating the job account and the GitHub secrets on the live project, and the first live run, are hand work (below).
+- **Prompt 24a (16 Dec 2026): Outside watcher: tables, job account and source list.** Structure only: nothing is fetched and no AI runs. Migration 023.
+  - **Tables:** `external_sources` (name, area, https address, RSS or API, daily or weekly, on/off, date the terms were checked, notes), `source_status` (one line per source per run; the `source_health` view shows the newest), `watch_topics` (topic, keywords, area, owner), `external_items` (link unique for ever, title, dates, short extract, relevant, matched record) and `external_proposals` (item, kind note/task/date change/rate change, payload, status, who decided and when). `compliance_items` already had `source_url`, `last_checked_at`, `last_verified_by` and `last_verified_at`.
+  - **Access:** management manages sources and topics, reads everything and decides proposals (any management user, once; the database records who and when; the content cannot change). The team has no access. The watcher signs in as its own job account (job "watcher" in `agent_accounts`, separate from the exchange rate job): it reads live sources and topics and adds items, proposals and status lines; it reads nothing back, changes nothing, and cannot read engagements, investors, finance or compliance. A link already stored is refused as a duplicate, which the watcher will treat as already seen.
+  - **Clean-up without deleting:** `watcher_housekeeping()` archives items marked not relevant after 30 days and decided proposals after 90 days, clearing their text; links, dates and decisions stay, so an item is never fetched twice. Management (Clean up now button) and the watcher may run it.
+  - **Starting list:** three official feeds whose addresses answered on 16 Dec 2026 (SEBI `sebirss.xml`, RBI `notifications_rss.xml`, RBI `pressreleases_rss.xml`), switched off until someone records the terms check. MCA (feed page refuses automated requests) and NSE (feeds could not be reached) are not listed. Eight starter topics from the AI plan.
+  - **Screen:** Admin → Outside watcher (management only): sources with on/off, terms date and last run; topics with keywords (typed as a comma list, cleaned) and owner; Show archived; Clean up now.
+  - **Checks:**
+    - 2,251 database checks (422 new: the watcher across the whole access matrix of tables, views and functions; every table and view it may not read; duplicates; pending proposals; the rate job and the watcher cannot act as each other; team refused; decided once; clean-up both rules and what it keeps);
+    - 431 unit tests (7 new: source and topic forms, keywords, messages);
+    - 37 browser checks (the watcher account against the database API before any code uses it; switching on needs a terms date; https only; duplicates; archive and Show archived; topics with owner; history; clean-up; team refused; phone width and fonts);
+    - lint, build, the security check and the earlier browser suites.
+  - **Not done:** the watcher's job account on live is created in 24b, when there is a job to use it.
 
 ## Decisions
 
@@ -773,6 +785,10 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Two dates per row (Prompt 23):** `rate_date` is the day the job fetched it (India time); `reference_date` is the bank's date (Friday's at weekends). So "older than two days" means the job has stopped, not that it is a weekend.
 - **Morning run (Prompt 23):** about 06:43 India time, so today's date is in place before the working day.
 - **Jobs sign in as job accounts (Prompt 23):** an email in `agent_accounts` with one job, no role and no profile, allowed only the inserts its job needs. Never the service role key. Later jobs (the outside watcher) use the same pattern.
+- **One job account per job (Prompt 24a):** the watcher has its own account (job "watcher"), separate from the exchange rate job, so a leaked password reaches one job only.
+- **Watcher sources (Prompt 24a):** only official feeds whose address was confirmed on the publisher's own feeds page; nothing guessed. A source is switched on only after someone records the date its terms were checked.
+- **Watcher clean-up keeps the no-delete rule (Prompt 24a):** archive and clear text after 30 days (items marked not relevant) and 90 days (decided proposals), instead of deleting. Chosen by the team on 16 Dec 2026.
+- **Compliance proposals (Prompt 24a):** any management user may accept or reject them; never applied automatically.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -1025,6 +1041,27 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 103. **GitHub stops scheduled jobs after 60 days with no commit to the repository,** and can start them late. The dashboard warns after 26 hours without a run; re-enable the job in the Actions tab if GitHub turned it off.
 104. **The ECB rate is not the RBI/FBIL reference rate.** It differs slightly (a few paise). If finance needs the RBI rate for a figure, type it by hand for that day; it wins over the job's.
 105. **Euro rates are stored but not used** until amounts can be in euros (today only rupees and US dollars).
+
+### Notes from Prompt 24a (outside watcher; for the team)
+
+106. **Terms of each feed.** Before switching a source on, someone at ECube reads the publisher's terms (SEBI, RBI) and records the date in Admin → Outside watcher. The AI plan's "Before you run" asks for this; it is not done yet.
+107. **MCA and NSE are missing.** MCA's feeds page refused automated requests (403) and NSE's feed address moved to a site that could not be checked. Find an official address both sites allow, or keep checking them by hand.
+108. **Mauritius (SEM, FSC) and GST/TDS/ROC portals have no confirmed feed** (AI plan section 7). The compliance calendar stays manual for these.
+109. **Starter topics are the builder's guess from the AI plan.** The SPOC should review the keywords: too broad ("esg", "sem") brings noise; too narrow misses items.
+110. **Archived items keep their link for ever** so they are never fetched twice. At a few hundred bytes each this stays small, but check the database size in the monthly check.
+
+## Check by hand (Prompt 24a)
+
+1. Run migration 023 on ecube-test, then ecube-live (`docs/RUNNING_MIGRATIONS.md`).
+2. As management, Admin → Outside watcher (the last tab; the tab row scrolls): three sources (SEBI, RBI notifications, RBI press releases), all Off, terms Not checked; eight topics.
+3. Press Switch on for a source: it says to note the terms date first. Edit it, fill "Terms checked on" with the day ECube read the terms, tick Switched on, save: it shows On.
+4. Add a source with an `http://` address: refused. With an address already listed: refused.
+5. Add a topic with keywords "Blended Finance, guarantee, blended finance": saved as "blended finance, guarantee". Pick an owner.
+6. Archive a topic; tick Show archived; Restore it.
+7. Press Clean up now: "Nothing to clean up."
+8. Sign in as team: there is no Admin menu, and typing `/admin/watcher` sends you home.
+9. In the Supabase SQL editor on ecube-test, run `supabase/tests/rls_checks.sql`: every line PASS, including the "watch job" lines (it cannot read engagements, investors, finance or compliance).
+10. With ECube, read the SEBI and RBI terms of use and record the dates (open issue 106); ask the SPOC to review the topics (open issue 109).
 
 ## Check by hand (Prompt 23)
 

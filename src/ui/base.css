@@ -194,3 +194,8 @@ textarea {
   display: flex;
   gap: var(--sp-2);
 }
+
+/* Long unbroken text (addresses, links) wraps instead of widening the page. */
+.ui-break {
+  overflow-wrap: anywhere;
+}

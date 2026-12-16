@@ -215,6 +215,19 @@ Across modules:
 | 8l.5 | Typing today's US dollar rate by hand when the job already added one says a rate for this date is already stored. | [ ] | — |
 | 8l.6 | The "rate job" lines of `rls_checks.sql` all PASS on ecube-test (the job account cannot read engagements). | [ ] | — |
 
+## 8m. Outside watcher: sources and topics (management only)
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8m.1 | Admin → Outside watcher lists the three official feeds, Off, terms Not checked, and eight topics. | [ ] | — |
+| 8m.2 | Switching a source on without a terms date is refused in plain words; with a date it switches on. | [ ] | — |
+| 8m.3 | An `http://` address or one already listed is refused. | [ ] | — |
+| 8m.4 | A topic's keywords are saved trimmed, lower case and without repeats; an owner can be chosen. | [ ] | — |
+| 8m.5 | Archive and restore a source and a topic with Show archived. | [ ] | — |
+| 8m.6 | Clean up now reports what it archived ("Nothing to clean up." on a new database). | [ ] | — |
+| 8m.7 | Team: no Admin menu; `/admin/watcher` sends you home. | — | [ ] |
+| 8m.8 | The "watch job" lines of `rls_checks.sql` all PASS on ecube-test. | [ ] | — |
+
 ## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
 
 Load `supabase/seed/013_sample_management.sql` on the test project first.

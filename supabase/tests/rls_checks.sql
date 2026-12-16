@@ -2244,6 +2244,199 @@ select pg_temp.check('022 rate in use: older than two days with no setting, the 
 reset role;
 rollback to savepoint fx_age;
 
+-- ================= 023 outside watcher =================
+-- The watcher signs in as its own job account (...10): it reads sources and
+-- topics and adds items, proposals and status lines, nothing else.
+-- Fixed ids for the matrix: source ...5a1, item ...1e1, proposal ...9a1.
+insert into public.agent_accounts (email, job, note) values ('watch.job.sample@gmail.com', 'watcher', 'Sample watcher account');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000010', 'watch.job.sample@gmail.com');
+insert into public.external_sources (id, name, area, url) values
+  ('00000000-0000-0000-0000-0000000005a1', 'Sample feed', 'regulation', 'https://example.org/sample-feed.xml');
+insert into public.external_items (id, source_id, link, title) values
+  ('00000000-0000-0000-0000-0000000001e1', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/sample-item-1', 'Sample item one');
+insert into public.external_proposals (id, item_id, kind, payload) values
+  ('00000000-0000-0000-0000-0000000009a1', '00000000-0000-0000-0000-0000000001e1', 'note', '{"text": "Sample note"}');
+insert into public.source_status (source_id, last_success_at, items_last_run) values ('00000000-0000-0000-0000-0000000005a1', now(), 1);
+
+select pg_temp.check('023 starting list: the three checked feeds, switched off, terms not checked; eight topics',
+  (select count(*) from public.external_sources where url in ('https://www.sebi.gov.in/sebirss.xml', 'https://rbi.org.in/notifications_rss.xml',
+     'https://rbi.org.in/pressreleases_rss.xml') and not enabled and terms_checked_on is null) = 3
+  and (select count(*) from public.watch_topics where deleted_at is null) = 8);
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('023 management: adds a source; it cannot be switched on before the terms are checked',
+  pg_temp.affected($q$insert into public.external_sources (name, area, url, kind, frequency) values ('Sample API', 'finance', 'https://example.org/api', 'api', 'weekly')$q$) = 1
+  and pg_temp.refused($q$update public.external_sources set enabled = true where name = 'Sample API'$q$)
+  and pg_temp.message_of($q$update public.external_sources set terms_checked_on = public.today_ist() + 1 where name = 'Sample API'$q$) = 'ECUBE_TERMS_FUTURE'
+  and pg_temp.affected($q$update public.external_sources set terms_checked_on = public.today_ist(), enabled = true where name = 'Sample API'$q$) = 1);
+select pg_temp.check('023 management: only https addresses, one row per address or name, known areas, kinds and frequencies',
+  pg_temp.refused($q$insert into public.external_sources (name, area, url) values ('Plain web', 'finance', 'http://example.org/feed')$q$)
+  and pg_temp.fails($q$insert into public.external_sources (name, area, url) values ('Other name', 'finance', 'HTTPS://EXAMPLE.ORG/API')$q$)
+  and pg_temp.fails($q$insert into public.external_sources (name, area, url) values ('sample api', 'finance', 'https://example.org/other')$q$)
+  and pg_temp.refused($q$insert into public.external_sources (name, area, url) values ('Bad area', 'gossip', 'https://example.org/x')$q$)
+  and pg_temp.refused($q$insert into public.external_sources (name, area, url, frequency) values ('Bad freq', 'finance', 'https://example.org/y', 'hourly')$q$));
+select pg_temp.check('023 management: archiving a source switches it off; nothing is deleted',
+  pg_temp.affected($q$update public.external_sources set deleted_at = now() where name = 'Sample API'$q$) = 1
+  and pg_temp.refused($q$delete from public.external_sources$q$)
+  and pg_temp.refused($q$delete from public.watch_topics$q$));
+select pg_temp.check('023 management: the archived source is switched off',
+  (select not enabled from public.external_sources where name = 'Sample API'));
+select pg_temp.check('023 management: topic keywords are cleaned (trimmed, lower case, no repeats); one letter is refused',
+  pg_temp.affected($q$insert into public.watch_topics (topic, keywords, area) values ('Sample topic', array[' Green  Bond ', 'green bond', 'Loans', ''], 'funding')$q$) = 1
+  and pg_temp.message_of($q$insert into public.watch_topics (topic, keywords, area) values ('Other topic', array['x'], 'funding')$q$) = 'ECUBE_TOPIC_KEYWORD'
+  and pg_temp.refused($q$insert into public.watch_topics (topic, keywords, area) values ('Empty topic', array[]::text[], 'funding')$q$));
+select pg_temp.check('023 management: the keywords were stored cleaned',
+  (select keywords = array['green bond', 'loans'] from public.watch_topics where topic = 'Sample topic'));
+select pg_temp.check('023 management: reads items, proposals and source health; cannot add items, proposals or status lines',
+  pg_temp.rows_of('select * from public.external_items') = 1
+  and pg_temp.rows_of('select * from public.external_proposals') = 1
+  and (select items_last_run = 1 and last_error is null from public.source_health where name = 'Sample feed')
+  and pg_temp.refused($q$insert into public.external_items (source_id, link) values ('00000000-0000-0000-0000-0000000005a1', 'https://example.org/m')$q$)
+  and pg_temp.refused($q$insert into public.external_proposals (item_id, kind) values ('00000000-0000-0000-0000-0000000001e1', 'note')$q$)
+  and pg_temp.refused($q$insert into public.source_status (source_id) values ('00000000-0000-0000-0000-0000000005a1')$q$)
+  and pg_temp.refused($q$update public.external_items set relevant = true$q$));
+reset role;
+
+-- The watcher account
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('023 watcher: no role, not a member, allowed the watcher job only',
+  public.my_role() is null and not public.is_member() and public.is_agent_for('watcher') and not public.is_agent_for('fx_rates'));
+select pg_temp.check('023 watcher: reads live sources and topics only (no archived ones)',
+  pg_temp.rows_of('select * from public.external_sources') = 4
+  and pg_temp.rows_of('select * from public.external_sources where deleted_at is not null or name = ''Sample API''') = 0
+  and pg_temp.rows_of('select * from public.watch_topics') = 9);
+select pg_temp.check('023 watcher: cannot read engagements, investors, finance or compliance',
+  pg_temp.rows_or_refused('select * from public.engagements') = 0
+  and pg_temp.rows_or_refused('select * from public.engagement_list') = 0
+  and pg_temp.rows_or_refused('select * from public.companies') = 0
+  and pg_temp.rows_or_refused('select * from public.investor_conversations') = 0
+  and pg_temp.rows_or_refused('select * from public.compliance_items') = 0
+  and pg_temp.rows_or_refused('select * from public.ei_disbursements') = 0
+  and pg_temp.rows_or_refused('select * from public.sheet_snapshots') = 0
+  and pg_temp.rows_or_refused('select * from public.financials_summary') = 0
+  and pg_temp.rows_or_refused('select * from public.fx_rates') = 0);
+select pg_temp.check('023 watcher: reads nothing back: no items, proposals, status lines, job accounts or run lines',
+  pg_temp.rows_or_refused('select * from public.external_items') = 0
+  and pg_temp.rows_or_refused('select * from public.external_proposals') = 0
+  and pg_temp.rows_or_refused('select * from public.source_status') = 0
+  and pg_temp.rows_or_refused('select * from public.agent_accounts') = 0
+  and pg_temp.rows_or_refused('select * from public.job_runs') = 0);
+select pg_temp.check('023 watcher: reads no row of any table or view except sources, topics and source health',
+  not exists (
+    select 1 from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm')
+      and c.relname not in ('external_sources', 'watch_topics', 'source_health')
+      and pg_temp.rows_or_refused(format('select * from public.%I', c.relname)
+        || case when c.relname = 'fx_current' then ' where rate is not null' else '' end) > 0));
+select pg_temp.check('023 watcher: adds an item with its own id; the same link again is a duplicate (23505)',
+  pg_temp.affected($q$insert into public.external_items (id, source_id, link, title, published_at, summary, relevant)
+    values ('00000000-0000-0000-0000-0000000001e2', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/sample-item-2', 'Sample item two', now(), 'Short extract', true)$q$) = 1
+  and pg_temp.state_of($q$insert into public.external_items (source_id, link) values ('00000000-0000-0000-0000-0000000005a1', 'https://example.org/sample-item-1')$q$) = '23505');
+select pg_temp.check('023 watcher: adds a proposal (always pending) and a status line (time from the database)',
+  pg_temp.affected($q$insert into public.external_proposals (item_id, kind, payload, status, reviewed_by, reviewed_at)
+    values ('00000000-0000-0000-0000-0000000001e2', 'date_change', '{"date_text": "effective 1 April"}', 'accepted', '00000000-0000-0000-0000-00000000000a', now())$q$) = 1
+  and pg_temp.affected($q$insert into public.source_status (source_id, last_success_at, last_error, items_last_run, ran_at)
+    values ('00000000-0000-0000-0000-0000000005a1', now() + interval '5 days', 'Sample error', 2, now() - interval '5 days')$q$) = 1);
+select pg_temp.check('023 watcher: cannot change items, proposals, sources or topics, or add sources or topics',
+  pg_temp.refused($q$update public.external_items set relevant = false$q$)
+  and pg_temp.affected($q$update public.external_proposals set status = 'accepted'$q$) = 0
+  and pg_temp.affected($q$update public.external_sources set enabled = true$q$) = 0
+  and pg_temp.affected($q$update public.watch_topics set notes = 'x'$q$) = 0
+  and pg_temp.refused($q$insert into public.external_sources (name, area, url) values ('W', 'finance', 'https://example.org/w')$q$)
+  and pg_temp.refused($q$insert into public.watch_topics (topic, keywords, area) values ('W', array['w1'], 'finance')$q$)
+  and pg_temp.refused($q$delete from public.external_items$q$));
+select pg_temp.check('023 watcher: cannot add an exchange rate or act as the rate job',
+  pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'EUR', 99, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist(), public.today_ist()))
+  and pg_temp.refused($q$insert into public.job_runs (job, ok, message) values ('fx_rates', true, 'x')$q$));
+select pg_temp.check('023 watcher: may run the clean-up',
+  (select public.watcher_housekeeping() ? 'items'));
+reset role;
+select pg_temp.check('023 watcher rows: the proposal is pending with no reviewer; the status line is stamped by the database',
+  (select status = 'pending' and reviewed_by is null and created_by = '00000000-0000-0000-0000-000000000010'
+   from public.external_proposals where item_id = '00000000-0000-0000-0000-0000000001e2')
+  and (select ran_at > now() - interval '1 minute' and last_success_at <= now() and last_error = 'Sample error'
+       from public.source_status where items_last_run = 2));
+
+-- The rate job cannot act as the watcher.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check('023 rate job: cannot read sources or topics, or add items',
+  pg_temp.rows_of('select * from public.external_sources') = 0
+  and pg_temp.rows_of('select * from public.watch_topics') = 0
+  and pg_temp.refused($q$insert into public.external_items (source_id, link) values ('00000000-0000-0000-0000-0000000005a1', 'https://example.org/r')$q$)
+  and pg_temp.refused('select public.watcher_housekeeping()'));
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('023 team: nothing in the watcher tables; cannot run the clean-up',
+  pg_temp.rows_of('select * from public.external_sources') = 0
+  and pg_temp.rows_of('select * from public.watch_topics') = 0
+  and pg_temp.rows_of('select * from public.external_items') = 0
+  and pg_temp.rows_of('select * from public.external_proposals') = 0
+  and pg_temp.rows_of('select * from public.source_status') = 0
+  and pg_temp.rows_of('select * from public.source_health') = 0
+  and pg_temp.refused($q$insert into public.watch_topics (topic, keywords, area) values ('T', array['t1'], 'finance')$q$)
+  and pg_temp.affected($q$update public.external_proposals set status = 'rejected'$q$) = 0
+  and pg_temp.refused('select public.watcher_housekeeping()'));
+reset role;
+
+-- Deciding proposals
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('023 management: content of a proposal is fixed',
+  pg_temp.message_of($q$update public.external_proposals set payload = '{"text": "changed"}' where id = '00000000-0000-0000-0000-0000000009a1'$q$) = 'ECUBE_PROPOSAL_FIXED'
+  and pg_temp.message_of($q$update public.external_proposals set kind = 'task' where id = '00000000-0000-0000-0000-0000000009a1'$q$) = 'ECUBE_PROPOSAL_FIXED');
+select pg_temp.check('023 management: decides a pending proposal',
+  pg_temp.affected($q$update public.external_proposals set status = 'rejected', reviewed_by = '00000000-0000-0000-0000-00000000000b', reviewed_at = now() - interval '9 days'
+    where item_id = '00000000-0000-0000-0000-0000000001e2'$q$) = 1);
+select pg_temp.check('023 management: the reviewer and time are the database''s, not the ones sent',
+  (select reviewed_by = '00000000-0000-0000-0000-00000000000a' and reviewed_at > now() - interval '1 minute'
+       from public.external_proposals where item_id = '00000000-0000-0000-0000-0000000001e2'));
+select pg_temp.check('023 management: a decided proposal cannot be decided again; the decision is in the history',
+  pg_temp.message_of($q$update public.external_proposals set status = 'accepted' where item_id = '00000000-0000-0000-0000-0000000001e2'$q$) = 'ECUBE_PROPOSAL_DECIDED'
+  and exists (select 1 from public.audit_log where table_name = 'external_proposals' and changed_fields @> array['status']));
+reset role;
+
+-- Clean-up: archive and empty after 30 days (not relevant items) and 90 days (decided proposals).
+savepoint housekeeping;
+insert into public.external_items (id, source_id, link, title, summary, relevant) values
+  ('00000000-0000-0000-0000-0000000001ea', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/old-not-relevant', 'Old', 'Old extract', false),
+  ('00000000-0000-0000-0000-0000000001eb', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/new-not-relevant', 'New', 'New extract', false),
+  ('00000000-0000-0000-0000-0000000001ec', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/old-relevant', 'Kept', 'Kept extract', true);
+insert into public.external_proposals (id, item_id, kind, payload) values
+  ('00000000-0000-0000-0000-0000000009aa', '00000000-0000-0000-0000-0000000001ec', 'note', '{"text": "old decided"}'),
+  ('00000000-0000-0000-0000-0000000009ab', '00000000-0000-0000-0000-0000000001ec', 'note', '{"text": "recent decided"}'),
+  ('00000000-0000-0000-0000-0000000009ac', '00000000-0000-0000-0000-0000000001ec', 'note', '{"text": "old pending"}');
+alter table public.external_items disable trigger external_items_guard;
+alter table public.external_proposals disable trigger external_proposals_guard;
+update public.external_items set fetched_at = now() - interval '31 days' where id in ('00000000-0000-0000-0000-0000000001ea', '00000000-0000-0000-0000-0000000001ec');
+update public.external_items set fetched_at = now() - interval '29 days' where id = '00000000-0000-0000-0000-0000000001eb';
+update public.external_proposals set status = 'rejected', reviewed_by = '00000000-0000-0000-0000-00000000000a', reviewed_at = now() - interval '91 days' where id = '00000000-0000-0000-0000-0000000009aa';
+update public.external_proposals set status = 'accepted', reviewed_by = '00000000-0000-0000-0000-00000000000a', reviewed_at = now() - interval '89 days' where id = '00000000-0000-0000-0000-0000000009ab';
+update public.external_proposals set created_at = now() - interval '200 days' where id = '00000000-0000-0000-0000-0000000009ac';
+alter table public.external_items enable trigger external_items_guard;
+alter table public.external_proposals enable trigger external_proposals_guard;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('023 clean-up: archives one old item and one old decided proposal',
+  (select public.watcher_housekeeping() = '{"items": 1, "proposals": 1}'::jsonb));
+select pg_temp.check('023 clean-up: the old item keeps its link and dates, loses its text; the others are untouched',
+  (select deleted_at is not null and title is null and summary is null and link = 'https://example.org/old-not-relevant'
+   from public.external_items where id = '00000000-0000-0000-0000-0000000001ea')
+  and (select deleted_at is null and summary = 'New extract' from public.external_items where id = '00000000-0000-0000-0000-0000000001eb')
+  and (select deleted_at is null and summary = 'Kept extract' from public.external_items where id = '00000000-0000-0000-0000-0000000001ec'));
+select pg_temp.check('023 clean-up: the old decided proposal keeps its decision, loses its content; recent and pending ones stay',
+  (select deleted_at is not null and payload = '{}'::jsonb and status = 'rejected' from public.external_proposals where id = '00000000-0000-0000-0000-0000000009aa')
+  and (select deleted_at is null and payload ->> 'text' = 'recent decided' from public.external_proposals where id = '00000000-0000-0000-0000-0000000009ab')
+  and (select deleted_at is null and status = 'pending' from public.external_proposals where id = '00000000-0000-0000-0000-0000000009ac'));
+select pg_temp.check('023 clean-up: a second run finds nothing more',
+  (select public.watcher_housekeeping() = '{"items": 0, "proposals": 0}'::jsonb));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('023 clean-up: an archived item is still recognised; the watcher cannot add it again',
+  pg_temp.state_of($q$insert into public.external_items (source_id, link) values ('00000000-0000-0000-0000-0000000005a1', 'https://example.org/old-not-relevant')$q$) = '23505');
+reset role;
+select pg_temp.check('023 clean-up: outside the clean-up, an item cannot be changed even by the owner role''s session setting',
+  pg_temp.message_of($q$update public.external_items set title = 'x' where id = '00000000-0000-0000-0000-0000000001eb'$q$) = 'ECUBE_ITEM_FIXED');
+rollback to savepoint housekeeping;
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -2382,7 +2575,27 @@ insert into matrix_sql values
   ('job_runs', 'select', $q$select * from public.job_runs$q$),
   ('job_runs', 'insert', $q$insert into public.job_runs (job, ok, message) values ('fx_rates', true, 'Matrix run')$q$),
   ('job_runs', 'update', $q$update public.job_runs set message = 'Matrix'$q$),
-  ('job_runs', 'delete', $q$delete from public.job_runs$q$);
+  ('job_runs', 'delete', $q$delete from public.job_runs$q$),
+  ('external_sources', 'select', $q$select * from public.external_sources$q$),
+  ('external_sources', 'insert', $q$insert into public.external_sources (name, area, url) values ('Matrix source', 'regulation', 'https://example.org/matrix.xml')$q$),
+  ('external_sources', 'update', $q$update public.external_sources set notes = 'Matrix'$q$),
+  ('external_sources', 'delete', $q$delete from public.external_sources$q$),
+  ('source_status', 'select', $q$select * from public.source_status$q$),
+  ('source_status', 'insert', $q$insert into public.source_status (source_id, items_last_run) values ('00000000-0000-0000-0000-0000000005a1', 1)$q$),
+  ('source_status', 'update', $q$update public.source_status set items_last_run = 2$q$),
+  ('source_status', 'delete', $q$delete from public.source_status$q$),
+  ('watch_topics', 'select', $q$select * from public.watch_topics$q$),
+  ('watch_topics', 'insert', $q$insert into public.watch_topics (topic, keywords, area) values ('Matrix topic', array['matrix'], 'finance')$q$),
+  ('watch_topics', 'update', $q$update public.watch_topics set notes = 'Matrix'$q$),
+  ('watch_topics', 'delete', $q$delete from public.watch_topics$q$),
+  ('external_items', 'select', $q$select * from public.external_items$q$),
+  ('external_items', 'insert', $q$insert into public.external_items (source_id, link, title) values ('00000000-0000-0000-0000-0000000005a1', 'https://example.org/matrix-item', 'Matrix item')$q$),
+  ('external_items', 'update', $q$update public.external_items set relevant = true$q$),
+  ('external_items', 'delete', $q$delete from public.external_items$q$),
+  ('external_proposals', 'select', $q$select * from public.external_proposals$q$),
+  ('external_proposals', 'insert', $q$insert into public.external_proposals (item_id, kind) values ('00000000-0000-0000-0000-0000000001e1', 'note')$q$),
+  ('external_proposals', 'update', $q$update public.external_proposals set status = 'rejected' where status = 'pending'$q$),
+  ('external_proposals', 'delete', $q$delete from public.external_proposals$q$);
 update matrix_sql set q = replace(replace(q, '''E1''', '''00000000-0000-0000-0000-0000000e0001'''), '''C1''', '''00000000-0000-0000-0000-0000000c0001''');
 
 -- Runs one role's row of the matrix. expects: 'table:op=result,...'.
@@ -2422,7 +2635,12 @@ select pg_temp.run_matrix('management',
   'ai_proposals:select=rows ai_proposals:insert=rows ai_proposals:update=rows ai_proposals:delete=refused '
   'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused '
   'agent_accounts:select=rows agent_accounts:insert=rows agent_accounts:update=rows agent_accounts:delete=refused '
-  'job_runs:select=rows job_runs:insert=refused job_runs:update=refused job_runs:delete=refused');
+  'job_runs:select=rows job_runs:insert=refused job_runs:update=refused job_runs:delete=refused '
+  'external_sources:select=rows external_sources:insert=rows external_sources:update=rows external_sources:delete=refused '
+  'source_status:select=rows source_status:insert=refused source_status:update=refused source_status:delete=refused '
+  'watch_topics:select=rows watch_topics:insert=rows watch_topics:update=rows watch_topics:delete=refused '
+  'external_items:select=rows external_items:insert=refused external_items:update=refused external_items:delete=refused '
+  'external_proposals:select=rows external_proposals:insert=refused external_proposals:update=rows external_proposals:delete=refused');
 -- Management can read everyone's tasks but not change them.
 select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
 reset role;
@@ -2453,7 +2671,12 @@ select pg_temp.run_matrix('team',
   'ai_proposals:select=rows ai_proposals:insert=rows ai_proposals:update=rows ai_proposals:delete=refused '
   'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused '
   'agent_accounts:select=none agent_accounts:insert=refused agent_accounts:update=none agent_accounts:delete=refused '
-  'job_runs:select=rows job_runs:insert=refused job_runs:update=refused job_runs:delete=refused');
+  'job_runs:select=rows job_runs:insert=refused job_runs:update=refused job_runs:delete=refused '
+  'external_sources:select=none external_sources:insert=refused external_sources:update=none external_sources:delete=refused '
+  'source_status:select=none source_status:insert=refused source_status:update=refused source_status:delete=refused '
+  'watch_topics:select=none watch_topics:insert=refused watch_topics:update=none watch_topics:delete=refused '
+  'external_items:select=none external_items:insert=refused external_items:update=refused external_items:delete=refused '
+  'external_proposals:select=none external_proposals:insert=refused external_proposals:update=none external_proposals:delete=refused');
 -- What the team cannot touch: other people's records.
 select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
 select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');
@@ -2501,12 +2724,25 @@ end $$;
 select pg_temp.m('fx_rates', 'rate job', 'insert', format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date)
   values (%L, 'EUR', 98, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist(), public.today_ist()), 'rows');
 reset role;
+-- The watcher (...10): reads sources and topics, adds items, proposals and
+-- status lines; blocked everywhere else.
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+do $$
+declare r record;
+begin
+  for r in select * from matrix_sql order by tbl, op loop
+    perform pg_temp.m(r.tbl, 'watch job', r.op, r.q,
+      case when (r.tbl, r.op) in (('external_sources', 'select'), ('watch_topics', 'select'), ('source_status', 'insert'),
+                                  ('external_items', 'insert'), ('external_proposals', 'insert')) then 'rows' else 'blocked' end);
+  end loop;
+end $$;
+reset role;
 
 select pg_temp.check('matrix: every table is checked for read, insert, update and delete by every role',
   not exists (
     select 1
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job')) w(who)
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job'), ('watch job')) w(who)
     cross join (values ('select'), ('insert'), ('update'), ('delete')) o(op)
     where n.nspname = 'public' and c.relkind = 'r'
       and not exists (select 1 from matrix_seen m where m.tbl = c.relname and m.who = w.who and m.op = o.op)));
@@ -2559,7 +2795,7 @@ end $$;
 
 -- name, query, then the expected result for management, team, left the
 -- company, outsider, signed out.
-create temp table vf_sql (kind text, name text, q text, mg text, tm text, lv text, os text, an text, rj text);
+create temp table vf_sql (kind text, name text, q text, mg text, tm text, lv text, os text, an text, rj text, wj text);
 grant select on vf_sql to public;
 insert into vf_sql (kind, name, q) select 'view', c.relname, format('select * from public.%I', c.relname)
   from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm');
@@ -2612,7 +2848,8 @@ insert into vf_sql (kind, name, q) values
   ('function', 'ai_apply_group', $q$select * from public.ai_apply_group(gen_random_uuid(), 'activity', '{}')$q$),
   ('function', 'ai_reject_group', $q$select * from public.ai_reject_group(gen_random_uuid())$q$),
   ('function', 'is_agent_for', $q$select 1 where public.is_agent_for('fx_rates')$q$),
-  ('function', 'fx_job_source', $q$select x from public.fx_job_source() x where x is not null$q$);
+  ('function', 'fx_job_source', $q$select x from public.fx_job_source() x where x is not null$q$),
+  ('function', 'watcher_housekeeping', $q$select * from public.watcher_housekeeping()$q$);
 -- Trigger functions can only run as triggers: nobody can call one directly.
 insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
 select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
@@ -2667,8 +2904,14 @@ update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'rows
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied' where name = 'fx_job_source';
 update vf_sql set mg = 'none', tm = 'none', lv = 'none', os = 'none', an = 'denied' where name = 'is_agent_for';
 -- The rate job (f) is an outsider everywhere, except that it is the rate job.
+-- 023: the clean-up is for management and the watcher only.
+update vf_sql set mg = 'rows', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied' where name = 'watcher_housekeeping';
 update vf_sql set rj = os;
 update vf_sql set rj = 'rows' where name = 'is_agent_for';
+-- The watcher (...10) is an outsider too, except for its job: it reads
+-- sources (so source_health has rows for it) and may run the clean-up.
+update vf_sql set wj = os;
+update vf_sql set wj = 'rows' where name in ('source_health', 'watcher_housekeeping');
 
 create function pg_temp.run_vf(who text, col text) returns void language plpgsql as $$
 declare r record; e text;
@@ -2698,17 +2941,20 @@ reset role;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.run_vf('rate job', 'rj');
 reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.run_vf('watch job', 'wj');
+reset role;
 
 select pg_temp.check('matrix: every view is read by every role',
   not exists (
     select 1 from pg_class c
-    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job')) w(who)
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job'), ('watch job')) w(who)
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm')
       and not exists (select 1 from vf_seen s where s.kind = 'view' and s.name = c.relname and s.who = w.who)));
 select pg_temp.check('matrix: every function is called by every role',
   not exists (
     select 1 from pg_proc p
-    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job')) w(who)
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job'), ('watch job')) w(who)
     where p.pronamespace = 'public'::regnamespace
       and not exists (select 1 from vf_seen s where s.kind = 'function' and s.name = p.proname and s.who = w.who)));
 select pg_temp.check('matrix: views and functions changed nothing',

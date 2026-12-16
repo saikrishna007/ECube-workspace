@@ -229,6 +229,14 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **J4. What the job sends out.** Only a request for the day's public rates to api.frankfurter.dev; no ECube data. The app itself calls no new address. **Fixed.**
 
+**J5. The watcher's login (Prompt 24a).** Its own job account (job "watcher"), not the exchange rate job's. It reads live sources and topics, and adds items, proposals and status lines; it reads nothing back, changes nothing and cannot read engagements, investors, finance or compliance. Tested before any code uses it: database checks "023 …" and "matrix: watch job …", and browser checks against the local API. If its password leaks, the worst is junk items and suggestions, which management reviews. **Fixed.**
+
+**J6. Proposals are never applied by themselves (Prompt 24a).** A proposal is always added as pending; only management can decide it, once; who and when are recorded by the database and the content cannot change. Applying an accepted proposal comes in 24d. **Fixed** (for this step).
+
+**J7. Outside text is data (Prompt 24a).** Items keep the link, title, date and a short extract (at most 1,000 characters), never whole articles. The text is shown as plain text, never as HTML. **Fixed** (by design; fetching comes in 24b).
+
+**J8. Sources' terms (Prompt 24a).** A source cannot be switched on until someone records when its terms were checked. Not yet done for the three listed feeds. **Open** (PROGRESS issue 106).
+
 ## P. Before go-live
 
 **P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.
