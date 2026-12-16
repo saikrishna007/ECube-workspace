@@ -756,6 +756,21 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 26 browser checks running the real job against the local database: items appear once, malformed feed records an error and saves nothing, silent source and stopped job warn, team sees nothing, phone width;
     - the real SEBI and RBI feeds (downloaded 16 Dec 2026, not stored) parse fully with correct dates and extracts under 300 characters;
     - lint, build (the XML reader is not in the app bundle), the security check and the earlier browser suites.
+- **Prompt 24c (16 Dec 2026): Outside watcher: AI summary and suggestions.** Migration 025; no new package.
+  - **What happens to a new item:** after the daily job stores a new item (24b), it asks the model about it, through the same door as every AI call (the AI switch in Settings, the daily limits and a usage line for each call). The reply must be JSON: relevant, topic, a summary of one or two plain sentences, the areas it affects (from a fixed list of eight), a suggested step, the date words as written, confidence and up to three questions to check. The reply is checked before anything is saved:
+    - a summary, suggested step or date words holding a number or month that the item does not have are refused; the model gets one more try;
+    - date words not found in the item are dropped, with a note to read the source;
+    - the model is told to state no date, time limit or rule that is not in the item, and never what anyone must do or whether anything is legal.
+  - **Result:** a relevant item gets one **pending** suggestion labelled "AI summary: check the source." (a task when there is a suggested step, else a note), and the item is marked relevant. An item that is not relevant is marked so and gets no suggestion. When AI is off, not set up, over the watcher's daily limit, or fails twice, the item still gets a pending suggestion with only its title and link ("Not summarised: read the source."). Once AI is off or over the limit, no more calls are made in that run. Nothing is ever applied: management checks each suggestion (screen in 24d).
+  - **Matching by rules, not by the model:** when an item is stored, the database links it to a compliance item whose short code (such as TDS) or authority appears as a whole word in it, or else to a company named in it (its newest live deal, else the company).
+  - **Two modes:** "One model" (the main model reads every item) or "Cheap model first" (a small model drops items that clearly do not matter; the main model summarises the rest). Admin → Settings → AI has a new **Outside watcher** part: watcher calls per day (starting at 50, counting towards the calls for everyone), the mode, and the cheap model's name. The watcher's calls are logged without a person (job "watcher") and can only use the two watcher features.
+  - **Evaluation:** `docs/reference/outside_examples.md` holds 30 real public SEBI and RBI items (notices naming private individuals left out) with draft answers, **to be checked by ECube**. `npm run eval:outside` runs both modes against the real models and writes `docs/AI_EVAL.md`. After one change to the prompt (what usually matters and what does not), both modes handled 29 of 30 acceptably in two runs (target 25), and no summary stated a number, date or month the item does not have. One model was kept as the starting mode: same score, fewer calls.
+  - **The GitHub job** now also checks out the AI files and installs zod (at the lockfile version), and reads two new secrets, CF_ACCOUNT_ID and CF_AI_TOKEN. Without them it still runs and makes title-and-link suggestions.
+  - **Checks:**
+    - 2,329 database checks (56 new: the watcher's AI calls with its own limit and models, refused features, usage lines with no person, finishing only its own calls, marking an item once and only its own recent items, matching by compliance code, authority and company, team and rate job refused);
+    - 476 unit tests (19 new: the reply checks against the item, the messages and markers, suggestions, the job with AI on, off, not set up, over the limit, a reply with an invented date, cheap model first, the settings form);
+    - 28 browser checks running the real job against the local database with a fake model: AI off, a summary, a not-relevant item, an invented date refused, the limit, nothing applied, the team sees no suggestions, the settings part (desktop and phone), cheap model first;
+    - the evaluation above against the real Cloudflare models; lint, build (no watcher AI code in the app bundle), the security check and the earlier browser suites.
 
 ## Decisions
 
@@ -810,6 +825,10 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **XML reader (Prompt 24b):** fast-xml-parser 5.x (MIT; brings six small helper packages). Used only by the GitHub job, never in the app.
 - **Quiet (Prompt 24b):** judged by the newest entry date: daily sources after 4 days, weekly after 10. A failed fetch is an error at once; no run for 26 hours is Failing.
 - **Matching (Prompt 24b):** whole words or phrases, any case, plain plurals included, in the title and the feed's description; extract at most 300 characters.
+- **Watcher test items (Prompt 24c):** 30 real public SEBI and RBI items with answers drafted by the developer; they count once ECube corrects them. Chosen by the team on 16 Dec 2026.
+- **Watcher models (Prompt 24c):** both modes built and tested; one model is the starting mode (same result, fewer calls); cheap model first can be chosen in Settings.
+- **Watcher areas (Prompt 24c):** the starter list of eight: BRSR and ESG clients; green and sustainable finance mandates; SEM and Mauritius listings; fund raising and investors; foreign investment (FEMA) clients; CSR advisory; ECube's own filings (GST, TDS, ROC); exchange rates and lending.
+- **When AI cannot summarise (Prompt 24c):** the item still gets a pending suggestion with its title and link, so nothing is lost.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -1078,6 +1097,25 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 113. **Keyword noise.** On 16 Dec 2026 the real SEBI feed (30 entries) matched once and the RBI feeds not at all with a test list; the starter topics need the SPOC's review (issue 109) once the job runs.
 114. **"API" sources are not read yet;** only RSS and Atom. An API source shows Failing with that reason.
 115. **GitHub stops scheduled jobs after 60 days without a commit.** The Workspace shows Failing ("No run since …") after 26 hours, as for the rate job.
+
+### Notes from Prompt 24c (outside watcher AI; for the team)
+
+116. **The test answers are a draft.** ECube should correct `docs/reference/outside_examples.md` (relevant or not, and the areas allowed), then run `npm run eval:outside` again. The 29 of 30 result counts only after that.
+117. **The prompt was tuned on the same 30 items** it was measured on, so expect a lower figure on new items. Add 10 to 20 fresh items, ideally ESG and BRSR ones; the feeds on 16 Dec 2026 had none.
+118. **Long notices are read from their opening only** (the first 3,000 characters of the feed text). The monetary policy press conference was missed because its text opens with the list of participants. Such items are stored and marked not relevant; the Watcher screen (24d) should let management see items marked not relevant.
+119. **The AI must be switched on** in Admin → Settings for the watcher to summarise; until then every new item gets a title-and-link suggestion. A Cloudflare token that can only run Workers AI is needed as a GitHub secret.
+120. **The watcher's calls count towards the calls for everyone** (300 a day). At 50 watcher calls a day, the team keeps at least 250.
+
+## Check by hand (Prompt 24c)
+
+1. Run migration 025 on ecube-test, then ecube-live.
+2. In Cloudflare, make a token that can only use Workers AI. Add two GitHub secrets: CF_ACCOUNT_ID and CF_AI_TOKEN (`docs/DEPLOYMENT.md`, section 11).
+3. With AI still **off**, run **Outside watcher** from the Actions tab. In the Supabase table editor, `external_proposals` has one pending row per new item, labelled "Not summarised: read the source."
+4. Admin → Settings → AI: switch AI on. Check the **Outside watcher** part shows 50 calls a day and "One model".
+5. Run the job again on a day with new items. Each relevant item has a pending suggestion labelled "AI summary: check the source."; open the source link and check the summary says nothing the source does not (dates, numbers, rules).
+6. Set watcher calls per day to 1 and run the job on a day with two or more new items: the second gets a title-and-link suggestion and the run says the limit was reached. Set it back to 50.
+7. Sign in as team: Admin → Settings does not open, and no suggestion is visible anywhere.
+8. ECube: correct the answers in `docs/reference/outside_examples.md`, then ask the developer to run `npm run eval:outside`.
 
 ## Check by hand (Prompt 24b)
 

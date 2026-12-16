@@ -239,6 +239,18 @@ Across modules:
 | 8n.5 | The board shows only switched-on sources, in columns Failing, Quiet, Working, Not run yet, with a lane per area; switched-off ones are in the table. | [ ] | — |
 | 8n.6 | Team: no watcher warning on any page; no Admin. | — | [ ] |
 
+## 8o. Outside watcher: AI summary and suggestions
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8o.1 | With AI off, a run of **Outside watcher** gives each new item one pending suggestion labelled "Not summarised: read the source." (in `external_proposals`). | [ ] | — |
+| 8o.2 | With AI on, a relevant item gets one pending suggestion labelled "AI summary: check the source."; the item is marked relevant. An item that is not relevant is marked so and gets none. | [ ] | — |
+| 8o.3 | Open the source of three summarised items: no summary states a date, number or rule the source does not have; date words are copied as written. | [ ] | — |
+| 8o.4 | An item naming a compliance item's code or authority (for example TDS) is linked to that compliance item; nothing on the compliance item changes. | [ ] | — |
+| 8o.5 | Admin → Settings → AI → Outside watcher: change calls per day and the mode, save, reload: the values stay. 2000 is refused with a plain message. | [ ] | — |
+| 8o.6 | With watcher calls per day at 1 and two new items, the second gets a title-and-link suggestion and the job's message says the limit was reached. | [ ] | — |
+| 8o.7 | Team: Admin → Settings does not open; no suggestion is visible. | — | [ ] |
+
 ## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
 
 Load `supabase/seed/013_sample_management.sql` on the test project first.

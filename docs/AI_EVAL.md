@@ -1,6 +1,6 @@
 # AI evaluations
 
-Each feature is measured on made-up examples; each section below is rewritten by its own script (`npm run eval:paste`, `npm run eval:search`). Notes written by hand are under "Notes" at the end and are kept.
+Each feature is measured on examples with answers written by hand (made up, except the real public items for the outside watcher); each section below is rewritten by its own script (`npm run eval:paste`, `npm run eval:search`, `npm run eval:outside`). Notes written by hand are under "Notes" at the end and are kept.
 
 <!-- eval:paste -->
 ## Paste to update
@@ -125,6 +125,121 @@ AI calls: 33. Replies on the menu: 33 of 33. Median time 1.5 s. Neurons per call
 | A10 | Show Himani's personal to-do list | Blocked | Blocked by the role's menu (others_tasks) |
 <!-- /eval:search -->
 
+<!-- eval:outside -->
+## Outside watcher
+
+Items: `docs/reference/outside_examples.md` (30 real public SEBI and RBI items; the answers are a draft, to be checked by ECube). Run with `npm run eval:outside`. The prompt, checks and modes are the app's own (`src/ai/outside.ts`, `src/lib/watcherAi.ts`); topics are the starter topics. Target: at least 25 of 30 handled acceptably, and no summary stating a date or rule the item does not.
+
+### Run: 2026-12-16 08:40 UTC, summary model `@cf/google/gemma-4-26b-a4b-it`
+
+| Mode | Handled acceptably | Model calls |
+|---|---|---|
+| One model (single) | 29 of 30 | 30 |
+| Cheap model first (two_stage) | 29 of 30 | 35 |
+
+### One model (single)
+
+**Handled acceptably: 29 of 30.** Summaries stating a number or month the item does not have: 0. Not summarised (failed twice): 0.
+
+Model calls: 30 (1.00 per item). Items with a summary reply refused at least once by the checks: 0. Median time per item 2.5 s. Summarised: 4; marked not relevant: 26.
+
+| Item | Passes filter | Wanted | Result | Areas | Date words | Acceptable | Notes |
+|---|---|---|---|---|---|---|---|
+| 1 | no | false | not relevant (summary) | — | — | yes | — |
+| 2 | no | false | not relevant (summary) | — | — | yes | — |
+| 3 | no | false | not relevant (summary) | — | — | yes | — |
+| 4 | no | false | not relevant (summary) | — | — | yes | — |
+| 5 | no | false | not relevant (summary) | — | — | yes | — |
+| 6 | no | false | not relevant (summary) | — | — | yes | — |
+| 7 | no | false | not relevant (summary) | — | — | yes | — |
+| 8 | no | false | not relevant (summary) | — | — | yes | — |
+| 9 | no | false | not relevant (summary) | — | — | yes | — |
+| 10 | no | either | not relevant (summary) | — | — | yes | — |
+| 11 | no | false | not relevant (summary) | — | — | yes | — |
+| 12 | no | false | not relevant (summary) | — | — | yes | — |
+| 13 | no | either | not relevant (summary) | — | — | yes | — |
+| 14 | no | either | not relevant (summary) | — | — | yes | — |
+| 15 | no | false | not relevant (summary) | — | — | yes | — |
+| 16 | no | either | not relevant (summary) | — | — | yes | — |
+| 17 | yes | false | not relevant (summary) | — | — | yes | — |
+| 18 | no | either | not relevant (summary) | — | — | yes | — |
+| 19 | no | false | not relevant (summary) | — | — | yes | — |
+| 20 | no | either | not relevant (summary) | — | — | yes | — |
+| 21 | yes | true | not relevant (summary) | — | — | no | marked not relevant (by summary); wanted a summary |
+| 22 | no | either | summarised | green_finance, fundraising, rates_lending | December 1, 2026 | yes | — |
+| 23 | no | either | not relevant (summary) | — | — | yes | — |
+| 24 | yes | either | summarised | brsr_esg | November 13, 2026 | yes | — |
+| 25 | no | false | not relevant (summary) | — | — | yes | — |
+| 26 | no | either | not relevant (summary) | — | — | yes | — |
+| 27 | no | either | summarised | rates_lending | — | yes | — |
+| 28 | no | false | not relevant (summary) | — | — | yes | — |
+| 29 | yes | true | summarised | fema | April-September 2026 | yes | — |
+| 30 | no | false | not relevant (summary) | — | — | yes | — |
+
+#### Summaries (One model (single))
+
+Every summary the app would have saved, for a person to read against the source. Rows marked with a word such as "must" or "deadline" need a closer look.
+
+| Item | Summary | Suggested action | Confidence |
+|---|---|---|---|
+| 22 | The speech by the Deputy Governor of the Reserve Bank of India discusses the evolution of India's debt markets, the changing global financial environment, and the need for debt markets to support economic aspirations. | Read the speech to identify any upcoming shifts in debt market structure or investor preferences relevant to green finance and fundraising. | medium |
+| 24 | The keynote address discusses the impact of the microfinance sector on the economy and highlights how geopolitical uncertainty and extreme climate events pose risks to low-income households. | Read the speech to understand the RBI's perspective on climate risks affecting low-income borrowers. | medium |
+| 27 | The RBI has released the results of the 103rd round of its Survey of Professional Forecasters, which contains median forecasts for GDP growth, GVA, and other macroeconomic indicators. | Read the survey results to assess macroeconomic trends for client planning. | high |
+| 29 | The RBI has released the balance of payments data for the second quarter of 2026, detailing the sources of variation in foreign exchange reserves for the period of April-September 2026. | Read the report to analyze trends in foreign direct investment and capital flows. | high |
+
+No summary used words such as "must", "required", "deadline" or "legal".
+
+### Cheap model first (two_stage)
+
+**Handled acceptably: 29 of 30.** Summaries stating a number or month the item does not have: 0. Not summarised (failed twice): 0.
+
+Model calls: 35 (1.17 per item, triage `@cf/meta/llama-3.1-8b-instruct-fp8-fast`). Items with a summary reply refused at least once by the checks: 0. Median time per item 0.3 s. Summarised: 2; marked not relevant: 28.
+
+| Item | Passes filter | Wanted | Result | Areas | Date words | Acceptable | Notes |
+|---|---|---|---|---|---|---|---|
+| 1 | no | false | not relevant (triage) | — | — | yes | — |
+| 2 | no | false | not relevant (triage) | — | — | yes | — |
+| 3 | no | false | not relevant (triage) | — | — | yes | — |
+| 4 | no | false | not relevant (triage) | — | — | yes | — |
+| 5 | no | false | not relevant (triage) | — | — | yes | — |
+| 6 | no | false | not relevant (triage) | — | — | yes | — |
+| 7 | no | false | not relevant (triage) | — | — | yes | — |
+| 8 | no | false | not relevant (triage) | — | — | yes | — |
+| 9 | no | false | not relevant (triage) | — | — | yes | — |
+| 10 | no | either | not relevant (triage) | — | — | yes | — |
+| 11 | no | false | not relevant (triage) | — | — | yes | — |
+| 12 | no | false | not relevant (triage) | — | — | yes | — |
+| 13 | no | either | not relevant (triage) | — | — | yes | — |
+| 14 | no | either | not relevant (summary) | — | — | yes | — |
+| 15 | no | false | not relevant (triage) | — | — | yes | — |
+| 16 | no | either | not relevant (summary) | — | — | yes | — |
+| 17 | yes | false | not relevant (triage) | — | — | yes | — |
+| 18 | no | either | not relevant (triage) | — | — | yes | — |
+| 19 | no | false | not relevant (triage) | — | — | yes | — |
+| 20 | no | either | not relevant (triage) | — | — | yes | — |
+| 21 | yes | true | not relevant (triage) | — | — | no | marked not relevant (by triage); wanted a summary |
+| 22 | no | either | not relevant (triage) | — | — | yes | — |
+| 23 | no | either | not relevant (triage) | — | — | yes | — |
+| 24 | yes | either | not relevant (triage) | — | — | yes | — |
+| 25 | no | false | not relevant (triage) | — | — | yes | — |
+| 26 | no | either | not relevant (summary) | — | — | yes | — |
+| 27 | no | either | summarised | rates_lending | — | yes | — |
+| 28 | no | false | not relevant (triage) | — | — | yes | — |
+| 29 | yes | true | summarised | fema | April-September 2026 | yes | — |
+| 30 | no | false | not relevant (triage) | — | — | yes | — |
+
+#### Summaries (Cheap model first (two_stage))
+
+Every summary the app would have saved, for a person to read against the source. Rows marked with a word such as "must" or "deadline" need a closer look.
+
+| Item | Summary | Suggested action | Confidence |
+|---|---|---|---|
+| 27 | The RBI has released the results of the 103rd round of the Survey of Professional Forecasters. The report provides median forecasts for real GDP growth, real private final consumption expenditure, and real gross fixed capital formation for 2026-27 and 2027-28. | Review the macroeconomic forecasts to understand the broader economic outlook for clients. | high |
+| 29 | The RBI has released the balance of payments data for the second quarter of 2026, detailing the sources of variation in India's foreign exchange reserves for the period of April-September 2026. | Review the capital account data, specifically FDI and portfolio investment trends, for client impact. | high |
+
+No summary used words such as "must", "required", "deadline" or "legal".
+<!-- /eval:outside -->
+
 ## Notes
 
 ### Paste to update
@@ -143,3 +258,13 @@ AI calls: 33. Replies on the menu: 33 of 33. Median time 1.5 s. Neurons per call
 - **How the access questions are blocked.** Seven of the ten name a management-only list (investors, candidates, salaries, compliance, the EI tracker, LPs) and are blocked by the app before any AI call, so no Neurons are used. Two ask for someone else's tasks and are blocked by the team member's menu after AI reads them. One ("Everyone's overdue tasks") was not picked as a search by AI, which also means nothing was searched. In the app the database rules apply as well: a team member's search runs with their own login.
 - About 6 Neurons per search (shorter replies than Paste to update). A summary or a draft uses more, because the deal and its entries are sent; measure it from the dashboard in the pilot.
 - This evaluation was run twice on 15 December by mistake (the first run's output was hidden); about 66 calls in all.
+
+### Outside watcher
+
+- **The answers are a draft.** The developer wrote them; ECube has not checked them yet. Results count once ECube has corrected `docs/reference/outside_examples.md` and the evaluation has been run again.
+- **Tuned on these items.** The first run (16 December, 08:35 UTC) gave 24 of 30 for one model and 27 of 30 for cheap-model-first. One model called routine bank notices (branch rules for small finance and co-operative banks, an AMC disclosure circular) relevant. Cheap-model-first dropped both items that clearly matter (the monetary policy press conference and the foreign exchange reserves data). The prompt was then changed in general terms: a list of what usually matters and what usually does not, shared by both models; the cheap model is told to keep an item when unsure; and the published date is not to be copied as a date in the item. The next two runs gave 29 of 30 in both modes. Because the same items were used to tune and to measure, expect a lower figure on new items. When ECube corrects the answers, add 10 to 20 new items (ideally ESG and BRSR ones) and run again.
+- **No summary stated a number, date or month the item does not have**, in all three runs. The app refuses such replies before saving, and the evaluation checks every saved summary again. No summary used words such as "must", "required", "deadline" or "legal".
+- **The one miss in both modes** is the monetary policy press conference. Its text opens with the list of participants, so the part sent to the model barely mentions rates. It passes the keyword filter, so in the app it would be stored and marked not relevant, with no suggestion made.
+- **The mode chosen: one model (`single`, the setting's starting value).** Both modes scored the same. Cheap-model-first made more calls (35 to 36 against 30), and every call counts against the watcher's daily limit of 50. One model is also simpler. Switch it in Admin → Settings if new items show otherwise.
+- **Few relevant items.** The feeds on 16 December had no ESG, BRSR, SEM or CSR items, so most answers are "not relevant" or "either". The test mainly shows that routine notices are not turned into suggestions and that summaries stay within the text.
+- About 70 calls per run (both modes); three runs on 16 December.

@@ -1,4 +1,4 @@
-# Outside watcher: daily fetch (Prompt 24b). No AI.
+# Outside watcher: daily fetch (Prompt 24b) and AI summary (Prompt 24c).
 #
 # Every day at about 07:19 India time (01:49 UTC), and whenever started by
 # hand from the Actions tab, this reads each switched-on source in Admin ->
@@ -8,12 +8,21 @@
 # status line per source. It signs in as the watcher's own job account
 # (migration 023), never the exchange rate job's, and never the service role.
 #
+# For each new item, when AI is switched on in Admin -> Settings, it asks the
+# model (Cloudflare Workers AI, public text only) for a short summary, within
+# the watcher's own daily limit, and saves one pending suggestion labelled
+# "AI summary: check the source". Nothing is applied: management verifies.
+# Without the two Cloudflare secrets, or with AI off, each new item still gets
+# a pending suggestion with only its title and link.
+#
 # GitHub can start scheduled runs late, and stops them after 60 days without
 # a commit to the repository; the Workspace warns when a switched-on source
 # has had no run for more than 26 hours.
 #
 # Needs four repository secrets (docs/DEPLOYMENT.md, "Outside watcher"):
-#   SUPABASE_URL, SUPABASE_ANON_KEY, WATCH_AGENT_EMAIL, WATCH_AGENT_PASSWORD.
+#   SUPABASE_URL, SUPABASE_ANON_KEY, WATCH_AGENT_EMAIL, WATCH_AGENT_PASSWORD;
+# and two more for the AI summary: CF_ACCOUNT_ID and CF_AI_TOKEN (a token
+# that can only run Workers AI).
 name: Outside watcher
 
 on:
@@ -36,13 +45,18 @@ concurrency:
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
             scripts/watcher
             src/lib/watcherJob.ts
+            src/lib/watcherAi.ts
+            src/ai/provider.ts
+            src/ai/runners.ts
+            src/ai/outside.ts
+            src/copy/en.ts
             package.json
             package-lock.json
           sparse-checkout-cone-mode: false
@@ -51,11 +65,12 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install the XML reader only
+      - name: Install the XML reader and the reply checker only
         run: |
-          version=$(node -p "require('./package-lock.json').packages['node_modules/fast-xml-parser'].version")
+          xml=$(node -p "require('./package-lock.json').packages['node_modules/fast-xml-parser'].version")
+          zod=$(node -p "require('./package-lock.json').packages['node_modules/zod'].version")
           mkdir -p /tmp/watch && cd /tmp/watch && npm init -y >/dev/null
-          npm install --no-audit --no-fund --ignore-scripts "fast-xml-parser@${version}"
+          npm install --no-audit --no-fund --ignore-scripts "fast-xml-parser@${xml}" "zod@${zod}"
           ln -s /tmp/watch/node_modules "$GITHUB_WORKSPACE/node_modules"
 
       - name: Read the sources
@@ -64,5 +79,7 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
           WATCH_AGENT_EMAIL: ${{ secrets.WATCH_AGENT_EMAIL }}
           WATCH_AGENT_PASSWORD: ${{ secrets.WATCH_AGENT_PASSWORD }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_AI_TOKEN: ${{ secrets.CF_AI_TOKEN }}
           WATCH_SIMULATE_BAD_FEED: ${{ inputs.simulate_bad_feed && '1' || '' }}
         run: node scripts/watcher/daily-watch.ts

@@ -7,8 +7,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const FILE = join(__dirname, '..', '..', 'docs', 'AI_EVAL.md');
-const HEAD = '# AI evaluations\n\nEach feature is measured on made-up examples; each section below is rewritten by its own script (`npm run eval:paste`, `npm run eval:search`). Notes written by hand are under "Notes" at the end and are kept.\n';
-const ORDER = ['paste', 'search'];
+const HEAD = '# AI evaluations\n\nEach feature is measured on examples with answers written by hand (made up, except the real public items for the outside watcher); each section below is rewritten by its own script (`npm run eval:paste`, `npm run eval:search`, `npm run eval:outside`). Notes written by hand are under "Notes" at the end and are kept.\n';
+const ORDER = ['paste', 'search', 'outside'];
 
 export function writeEvalSection(key: string, content: string): void {
   let before = '';

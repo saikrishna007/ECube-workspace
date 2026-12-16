@@ -3,11 +3,13 @@ import { copy } from "../../copy/en";
 import { sendAiTest, type AiTestReply } from "../../ai/client";
 import { PROVIDERS, type Provider } from "../../ai/provider";
 import {
+  WATCHER_MODES,
   parseAiForm,
   toForm,
   type AiForm,
   type AiFormErrors,
   type AiSettings,
+  type WatcherMode,
 } from "../../ai/settings";
 import {
   ErrorMessage,
@@ -75,6 +77,9 @@ function AiForm({ saved }: { saved: AiSettings }) {
       perUser: "ai_daily_limit_per_user",
       total: "ai_daily_limit_total",
       ollamaUrl: "ai_ollama_url",
+      watcherLimit: "ai_daily_limit_watcher",
+      triageModel: "ai_watcher_triage_model",
+      watcherMode: "ai_watcher_mode",
     };
     const changes = Object.fromEntries(
       (Object.keys(keyOf) as (keyof AiForm)[])
@@ -157,6 +162,44 @@ function AiForm({ saved }: { saved: AiSettings }) {
           />
         </FormField>
       </div>
+      <Section title={t.watcherTitle}>
+        <p className="ui-muted">{t.watcherIntro}</p>
+        <div className="ui-form-grid">
+          <FormField
+            label={t.watcherLimit}
+            hint={t.watcherLimitHint}
+            error={errors.watcherLimit}
+          >
+            <TextInput
+              inputMode="numeric"
+              value={form.watcherLimit}
+              onChange={(e) => set("watcherLimit", e.target.value)}
+            />
+          </FormField>
+          <FormField label={t.watcherMode} hint={t.watcherModeHint}>
+            <SegmentedControl
+              label={t.watcherMode}
+              options={WATCHER_MODES.map((m) => ({
+                value: m,
+                label: t.watcherModes[m],
+              }))}
+              value={form.watcherMode}
+              onChange={(v) => set("watcherMode", v as WatcherMode)}
+            />
+          </FormField>
+          <FormField
+            label={t.triageModel}
+            hint={t.triageModelHint}
+            error={errors.triageModel}
+          >
+            <TextInput
+              value={form.triageModel}
+              onChange={(e) => set("triageModel", e.target.value)}
+              spellCheck={false}
+            />
+          </FormField>
+        </div>
+      </Section>
       {saveError && (
         <p className="ui-message ui-message--error" role="alert">
           {saveError}

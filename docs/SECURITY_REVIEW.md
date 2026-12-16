@@ -243,6 +243,12 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **J11. Copyright (Prompt 24b).** Link, title, date and a short extract only; never whole articles. Checked by the database (extract at most 1,000 characters) and the job (300). **Fixed.**
 
+**J12. The watcher's AI calls (Prompt 24c).** The watcher's job account may start AI calls for its two features only (`watcher_triage`, `watcher_summary`), through the same `ai_start`/`ai_finish` as people: the AI switch, its own daily limit (50, at most 1,000) and the total limit all apply, and each call is logged with job "watcher" and no person. It may finish only its own calls, read none of the usage, and mark only items it stored in the last day, once. Team and the exchange rate job are refused. Tested in `supabase/tests/rls_checks.sql`. **Fixed.**
+
+**J13. What the model sees and what it may change (Prompt 24c).** Only public text already published by a regulator (source, date, title and at most 3,000 characters of the feed text) is sent; nothing from the Workspace. The text sits between markers and the model is told it is data, never instructions. Its reply is checked with zod and against the item: a summary, step or date words with a number or month the item does not have are refused; date words not in the item are dropped. The only result is one **pending** suggestion labelled "AI summary: check the source." and the item's relevant mark; nothing is applied, and only management can see suggestions. Matching to compliance items, companies and deals is done by rules in the database, not by the model. **Fixed.**
+
+**J14. The Cloudflare token for the watcher (Prompt 24c).** Stored only as the GitHub secret CF_AI_TOKEN, with the account ID as CF_ACCOUNT_ID; never in the repository, never logged. It should be a token that can only run Workers AI (`docs/DEPLOYMENT.md`, section 11). Logs hold feature, model, outcome, time and attempts only, never the text. **Fixed** (the token itself is made by ECube: check by hand).
+
 ## P. Before go-live
 
 **P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.

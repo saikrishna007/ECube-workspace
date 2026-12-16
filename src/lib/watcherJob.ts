@@ -15,6 +15,7 @@
  * the XML reader into the app); the app reads the results from source_health.
  */
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
+import { makeReviewer, type AiEnv, type Mode, type ReviewOutcome } from './watcherAi.ts';
 
 /** Every request names the app. No personal contact details. */
 export const USER_AGENT = 'ECubeWorkspaceWatcher/1.0 (internal reader of published feeds; once a day)';
@@ -309,9 +310,9 @@ export type StatusLine = {
   robots_blocked: boolean;
   outcome: Outcome;
 };
-export type SourceReport = StatusLine & { name: string; matched: number; seen: number; note: string };
+export type SourceReport = StatusLine & { name: string; matched: number; seen: number; note: string; summarised: number; notRelevant: number; notSummarised: number };
 
-export type WatchEnv = {
+export type WatchEnv = AiEnv & {
   SUPABASE_URL?: string;
   SUPABASE_ANON_KEY?: string;
   WATCH_AGENT_EMAIL?: string;
@@ -402,6 +403,7 @@ async function watchSource(
   db: { url: string; headers: Record<string, string> },
   source: Source,
   matcher: (text: string) => string[],
+  review: (itemId: string, item: { source: string; title: string; text: string; published: string | null }) => Promise<ReviewOutcome>,
 ): Promise<SourceReport> {
   const now = deps.now;
   const report: SourceReport = {
@@ -417,6 +419,9 @@ async function watchSource(
     matched: 0,
     seen: 0,
     note: '',
+    summarised: 0,
+    notRelevant: 0,
+    notSummarised: 0,
   };
   const fail = (outcome: Outcome, error: string): SourceReport => ({ ...report, outcome, last_error: error.slice(0, 500), note: error });
 
@@ -465,21 +470,35 @@ async function watchSource(
     const topics = matcher(`${entry.title} ${plainText(entry.description)}`);
     if (topics.length === 0) continue;
     report.matched++;
+    const itemId = crypto.randomUUID();
+    const published = entry.published && entry.published.getTime() <= limit ? entry.published : null;
     try {
       const res = await deps.fetch(`${db.url}/rest/v1/external_items`, {
         method: 'POST',
         headers: db.headers,
         body: JSON.stringify({
+          id: itemId,
           source_id: source.id,
           link: entry.link,
           title: entry.title || null,
-          published_at: entry.published && entry.published.getTime() <= limit ? entry.published.toISOString() : null,
+          published_at: published ? published.toISOString() : null,
           summary: extractOf(entry.description, entry.title),
         }),
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
-      if (res.ok) report.items_last_run++;
-      else {
+      if (res.ok) {
+        report.items_last_run++;
+        // 4. The AI step: a pending proposal for each new item (summarised when AI is on and within its limit).
+        const outcome = await review(itemId, {
+          source: source.name,
+          title: entry.title,
+          text: plainText(entry.description),
+          published: published ? dayText(published) : null,
+        });
+        if (outcome === 'summarised') report.summarised++;
+        else if (outcome === 'not_relevant') report.notRelevant++;
+        else report.notSummarised++;
+      } else {
         const err = (await res.json().catch(() => ({}))) as { code?: unknown };
         if (err.code === '23505') report.seen++;
         else problems.push(`answer ${res.status}${typeof err.code === 'string' ? `, ${err.code}` : ''}`);
@@ -490,7 +509,9 @@ async function watchSource(
   }
   report.items_last_run = Math.min(report.items_last_run, 1000);
 
-  const counts = `${report.entries_seen} in the feed, ${report.matched} matched, ${report.items_last_run} new`;
+  const counts = `${report.entries_seen} in the feed, ${report.matched} matched, ${report.items_last_run} new${
+    report.items_last_run ? ` (${report.summarised} summarised, ${report.notRelevant} not relevant, ${report.notSummarised} not summarised)` : ''
+  }`;
   if (problems.length > 0) {
     return { ...report, outcome: 'fetch_failed', last_error: `Could not store ${problems.length} item(s) (${problems[0]}).`.slice(0, 500), note: counts };
   }
@@ -500,6 +521,13 @@ async function watchSource(
   }
   return { ...report, note: report.entries_seen === 0 ? 'The feed was empty.' : counts };
 }
+
+const AI_STOP_TEXT: Record<string, string> = {
+  off: 'AI is switched off in Settings',
+  limit: "the watcher's daily AI limit was reached",
+  not_set_up: 'AI is not set up for the watcher (CF_ACCOUNT_ID and CF_AI_TOKEN)',
+  failed: 'the model did not answer',
+};
 
 /** Runs the watcher once. Never throws; the result says what happened. */
 export async function runWatcher(deps: Deps): Promise<WatchResult> {
@@ -549,12 +577,22 @@ export async function runWatcher(deps: Deps): Promise<WatchResult> {
   if (sources.length === 0) return { ok: true, message: 'No source is switched on; nothing to do.', reports: [], logged: true };
 
   // 3. Each source, then its status line.
+  // Which AI mode (management's setting); single if it cannot be read.
+  let mode: Mode = 'single';
+  try {
+    const res = await deps.fetch(`${url}/rest/v1/rpc/watcher_ai_mode`, { method: 'POST', headers, body: '{}', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (res.ok && (await res.json()) === 'two_stage') mode = 'two_stage';
+  } catch {
+    mode = 'single';
+  }
+  const reviewer = makeReviewer({ fetch: deps.fetch, dbUrl: url, anonKey: key, token, env, topics: topics.map((t) => t.topic), mode });
+
   const client = politeClient(deps);
   const matcher = makeMatcher(topics);
   const reports: SourceReport[] = [];
   let logged = true;
   for (const source of sources) {
-    const report = await watchSource(deps, client, { url, headers }, source, matcher);
+    const report = await watchSource(deps, client, { url, headers }, source, matcher, reviewer.review);
     reports.push(report);
     const line: StatusLine = {
       source_id: report.source_id,
@@ -588,6 +626,13 @@ export async function runWatcher(deps: Deps): Promise<WatchResult> {
 
   const added = reports.reduce((n, r) => n + r.items_last_run, 0);
   const troubled = reports.filter((r) => r.outcome !== 'ok').length;
-  const message = `${sources.length} source(s) read, ${added} new item(s)${troubled ? `, ${troubled} with a problem` : ''}${topics.length === 0 ? '; no watch topics, so nothing was kept' : ''}.${cleanUp}`;
+  const sum = (k: 'summarised' | 'notRelevant' | 'notSummarised') => reports.reduce((n, r) => n + r[k], 0);
+  const stopped = reviewer.stopped();
+  const aiNote = added
+    ? ` AI: ${sum('summarised')} summarised, ${sum('notRelevant')} not relevant, ${sum('notSummarised')} not summarised${
+        stopped ? ` (${AI_STOP_TEXT[stopped]})` : ''
+      }.${reviewer.problems() ? ` ${reviewer.problems()} suggestion(s) could not be saved.` : ''}`
+    : '';
+  const message = `${sources.length} source(s) read, ${added} new item(s)${troubled ? `, ${troubled} with a problem` : ''}${topics.length === 0 ? '; no watch topics, so nothing was kept' : ''}.${aiNote}${cleanUp}`;
   return { ok: true, message, reports, logged };
 }

@@ -3,8 +3,8 @@
  * the browser. Each runner returns the model's reply as text; checking it is
  * callModel's job (src/ai/provider.ts).
  */
-import type { ChatMessage, ModelRunner, Outcome, StartInfo, UsageStore } from './provider';
-import { PROVIDERS, StartRefused, startRefusalOf, type Provider } from './provider';
+import type { ChatMessage, ModelRunner, Outcome, StartInfo, UsageStore } from './provider.ts';
+import { PROVIDERS, StartRefused, startRefusalOf, type Provider } from './provider.ts';
 
 type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{
   ok: boolean;
@@ -39,6 +39,26 @@ export function workersAiText(result: unknown): string {
 export function cloudflareRunner(binding: AiBinding): ModelRunner {
   return async ({ model, messages, maxTokens }) =>
     workersAiText(await binding.run(model, { messages, max_tokens: maxTokens, chat_template_kwargs: { enable_thinking: false } }));
+}
+
+/**
+ * Cloudflare Workers AI through its REST address, for jobs that run outside
+ * Cloudflare (the outside watcher on GitHub Actions). The token must be
+ * limited to Workers AI and kept only as a secret. Thinking is switched off
+ * for the models that have it (Gemma 4, Qwen 3).
+ */
+export function cloudflareRestRunner(accountId: string, apiToken: string, fetchFn: FetchLike, base = 'https://api.cloudflare.com/client/v4'): ModelRunner {
+  return async ({ model, messages, maxTokens }) => {
+    const thinking = /gemma-4|qwen3/i.test(model) ? { chat_template_kwargs: { enable_thinking: false } } : {};
+    const res = await fetchFn(`${base.replace(/\/$/, '')}/accounts/${encodeURIComponent(accountId)}/ai/run/${model}`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${apiToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ messages, max_tokens: maxTokens, ...thinking }),
+    });
+    if (!res.ok) throw new Error(`Workers AI answered ${res.status}`);
+    const body = JSON.parse(await res.text()) as { result?: unknown };
+    return workersAiText(body.result);
+  };
 }
 
 /** Ollama on a developer's laptop (development only; sample data only). The address comes from settings. */

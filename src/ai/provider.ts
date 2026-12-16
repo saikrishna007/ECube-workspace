@@ -43,8 +43,11 @@ export type Outcome = 'ok' | 'invalid_reply' | 'timeout' | 'failed';
 export type StartRefusal = 'off' | 'limit_user' | 'limit_total' | 'not_allowed' | 'failed';
 
 export class StartRefused extends Error {
-  constructor(public readonly reason: StartRefusal) {
+  // A plain field (not a constructor shorthand), so Node can run this file as it is (the watcher job).
+  readonly reason: StartRefusal;
+  constructor(reason: StartRefusal) {
     super(reason);
+    this.reason = reason;
   }
 }
 

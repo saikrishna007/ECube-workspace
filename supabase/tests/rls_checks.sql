@@ -1155,7 +1155,8 @@ select pg_temp.check('every function that mentions the four tables has been revi
     select 1 from pg_proc p
     where p.pronamespace = 'public'::regnamespace
       and p.prosrc ~ '(investor_conversations|candidates|compliance_items|ei_disbursements)'
-      and p.proname not in ('reassign_counts', 'reassign_owner', 'search_all', 'export_rows')));
+      -- watcher_match_text (025): nobody signed in may call it; it only runs inside the items trigger.
+      and p.proname not in ('reassign_counts', 'reassign_owner', 'search_all', 'export_rows', 'watcher_match_text')));
 
 create function pg_temp.team_sees_nothing(who text) returns void language plpgsql as $$
 declare v text;
@@ -2526,6 +2527,121 @@ select pg_temp.check('024 rate job: cannot add status lines or read source healt
 reset role;
 rollback to savepoint fetch_health;
 
+-- ================= 025 watcher AI calls, marking items, matching by rules =================
+savepoint watcher_ai;
+select pg_temp.check('025 settings: watcher limit 50, cheap model, mode single',
+  (select value from public.settings where key = 'ai_daily_limit_watcher') = '50'::jsonb
+  and (select value #>> '{}' from public.settings where key = 'ai_watcher_triage_model') = '@cf/meta/llama-3.1-8b-instruct-fp8-fast'
+  and (select value #>> '{}' from public.settings where key = 'ai_watcher_mode') = 'single');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('025 settings: management may change them within limits only',
+  pg_temp.affected($q$update public.settings set value = '2' where key = 'ai_daily_limit_watcher'$q$) = 1
+  and pg_temp.affected($q$update public.settings set value = '"two_stage"' where key = 'ai_watcher_mode'$q$) = 1
+  and pg_temp.message_of($q$update public.settings set value = '0' where key = 'ai_daily_limit_watcher'$q$) = 'ECUBE_SETTING_VALUE'
+  and pg_temp.message_of($q$update public.settings set value = '"three_stage"' where key = 'ai_watcher_mode'$q$) = 'ECUBE_SETTING_VALUE'
+  and pg_temp.message_of($q$update public.settings set value = '"bad model!"' where key = 'ai_watcher_triage_model'$q$) = 'ECUBE_SETTING_VALUE');
+select pg_temp.check('025 settings: the mode now reads two_stage', public.watcher_ai_mode() = 'two_stage');
+reset role;
+
+update public.settings set value = 'false' where key = 'ai_enabled';
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('025 watcher: AI off means no call',
+  pg_temp.message_of($q$select public.ai_start('watcher_summary')$q$) = 'ECUBE_AI_OFF');
+reset role;
+update public.settings set value = 'true' where key = 'ai_enabled';
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('025 watcher: the cheap model sorts, the main model summarises; other features are refused',
+  (select public.ai_start('watcher_triage') ->> 'model') = '@cf/meta/llama-3.1-8b-instruct-fp8-fast'
+  and (select public.ai_start('watcher_summary') ->> 'model') = '@cf/google/gemma-4-26b-a4b-it'
+  and pg_temp.message_of($q$select public.ai_start('paste_update')$q$) = 'NOT_PERMITTED');
+select pg_temp.check('025 watcher: its daily limit (2) stops the third call',
+  pg_temp.message_of($q$select public.ai_start('watcher_summary')$q$) = 'ECUBE_AI_LIMIT_USER');
+select pg_temp.check('025 watcher: reads no usage rows back; knows its mode',
+  pg_temp.rows_or_refused('select * from public.ai_usage') = 0 and public.watcher_ai_mode() = 'two_stage');
+reset role;
+select pg_temp.check('025 the watcher''s calls are recorded with no person and job watcher',
+  (select count(*) from public.ai_usage where job = 'watcher' and user_id is null and started_at >= public.ai_day_start()) = 2);
+create temp table w_call as select id from public.ai_usage where job = 'watcher' order by started_at limit 1;
+grant select on w_call to public;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('025 watcher: finishes its own call',
+  pg_temp.message_of(format($q$select public.ai_finish(%L, 1200, 'ok', 1)$q$, (select id from w_call))) = 'ok');
+reset role;
+insert into public.ai_usage (id, user_id, feature, model) values ('00000000-0000-0000-0000-0000000a1001', '00000000-0000-0000-0000-00000000000b', 'paste_update', 'm');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('025 watcher: cannot finish a person''s call',
+  pg_temp.message_of($q$select public.ai_finish('00000000-0000-0000-0000-0000000a1001', 1, 'ok', 1)$q$) = 'ECUBE_AI_USAGE_NOT_FOUND');
+reset role;
+create temp table team_left as
+  select least(30 - count(*) filter (where user_id = '00000000-0000-0000-0000-00000000000b'), 300 - count(*))::int - 1 as expected
+  from public.ai_usage where started_at >= public.ai_day_start() and deleted_at is null;
+grant select on team_left to public;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('025 team: the watcher''s calls count only towards the total; cannot ask for watcher features or the mode',
+  (select (public.ai_start('paste_update') ->> 'left_today')::int) = (select expected from team_left)
+  and pg_temp.message_of($q$select public.watcher_ai_mode()$q$) = 'NOT_PERMITTED'
+  and pg_temp.message_of($q$select public.watcher_mark_item(gen_random_uuid(), true)$q$) = 'NOT_PERMITTED');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check('025 rate job: no AI, no mode, cannot mark items',
+  pg_temp.message_of($q$select public.ai_start('watcher_summary')$q$) = 'NOT_PERMITTED'
+  and pg_temp.message_of($q$select public.watcher_ai_mode()$q$) = 'NOT_PERMITTED'
+  and pg_temp.message_of($q$select public.watcher_mark_item(gen_random_uuid(), true)$q$) = 'NOT_PERMITTED');
+reset role;
+select pg_temp.check('025 the total limit counts the watcher too',
+  (select count(*) from public.ai_usage where started_at >= public.ai_day_start()) >= 3);
+
+-- Marking items once
+insert into public.compliance_items (id, title, authority, due_date, owner_id) values
+  ('00000000-0000-0000-0000-00000000c025', 'Quarterly TDS return', 'Income Tax Department', current_date, '00000000-0000-0000-0000-00000000000a');
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('025 watcher: adds items; whatever match it sends is replaced by the rules',
+  pg_temp.affected($q$insert into public.external_items (id, source_id, link, title, summary, matched_record) values
+    ('00000000-0000-0000-0000-0000000001f1', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/m-1', 'TDS: revised rates for professional fees', null,
+     '{"table": "companies", "id": "00000000-0000-0000-0000-0000000c0002"}'),
+    ('00000000-0000-0000-0000-0000000001f2', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/m-2', 'Circular by the Income Tax Department on refunds', null, null),
+    ('00000000-0000-0000-0000-0000000001f3', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/m-3', 'Green bond listed by Sample Solar Co', null, null),
+    ('00000000-0000-0000-0000-0000000001f4', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/m-4', 'Notes on monetary policy', 'Nothing about anyone we know; tdsx and gstr only.', null)$q$) = 4);
+select pg_temp.check('025 watcher: marks its new item relevant once',
+  public.watcher_mark_item('00000000-0000-0000-0000-0000000001f1', true)
+  and not public.watcher_mark_item('00000000-0000-0000-0000-0000000001f1', false)
+  and public.watcher_mark_item('00000000-0000-0000-0000-0000000001f4', false));
+select pg_temp.check('025 watcher: cannot mark someone else''s item or an unknown one; still cannot change items directly',
+  not public.watcher_mark_item('00000000-0000-0000-0000-0000000001e1', true)
+  and not public.watcher_mark_item(gen_random_uuid(), true)
+  and pg_temp.message_of($q$select public.watcher_mark_item('00000000-0000-0000-0000-0000000001f2', null)$q$) = 'ECUBE_ITEM_RELEVANT'
+  and pg_temp.refused($q$update public.external_items set relevant = false$q$));
+reset role;
+select pg_temp.check('025 marks: set once; the item''s text is unchanged; the clean-up switch is off again',
+  (select relevant from public.external_items where id = '00000000-0000-0000-0000-0000000001f1')
+  and (select not relevant from public.external_items where id = '00000000-0000-0000-0000-0000000001f4')
+  and (select relevant is null from public.external_items where id = '00000000-0000-0000-0000-0000000001e1')
+  and (select title = 'TDS: revised rates for professional fees' from public.external_items where id = '00000000-0000-0000-0000-0000000001f1')
+  and coalesce(current_setting('ecube.housekeeping', true), '') <> 'on');
+select pg_temp.check('025 matching: a short name in capitals finds the compliance item; so does its authority',
+  (select matched_record = '{"table": "compliance_items", "id": "00000000-0000-0000-0000-00000000c025"}'::jsonb from public.external_items where id = '00000000-0000-0000-0000-0000000001f1')
+  and (select matched_record ->> 'id' = '00000000-0000-0000-0000-00000000c025' from public.external_items where id = '00000000-0000-0000-0000-0000000001f2'));
+select pg_temp.check('025 matching: a company name finds its newest engagement; part of a word finds nothing',
+  (select i.matched_record ->> 'table' = 'engagements' and e.company_id = '00000000-0000-0000-0000-0000000c0001'
+     and e.updated_at = (select max(updated_at) from public.engagements where company_id = e.company_id and deleted_at is null)
+   from public.external_items i join public.engagements e on e.id = (i.matched_record ->> 'id')::uuid
+   where i.id = '00000000-0000-0000-0000-0000000001f3')
+  and (select matched_record is null from public.external_items where id = '00000000-0000-0000-0000-0000000001f4'));
+-- An item older than a day cannot be marked.
+alter table public.external_items disable trigger external_items_guard;
+update public.external_items set fetched_at = now() - interval '2 days' where id = '00000000-0000-0000-0000-0000000001f2';
+alter table public.external_items enable trigger external_items_guard;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('025 watcher: cannot mark an item older than a day',
+  not public.watcher_mark_item('00000000-0000-0000-0000-0000000001f2', true));
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('025 management: sees the watcher''s calls; cannot mark items (that is the watcher''s job)',
+  pg_temp.rows_of('select * from public.ai_usage where job = ''watcher''') = 2
+  and pg_temp.message_of($q$select public.watcher_mark_item('00000000-0000-0000-0000-0000000001f3', true)$q$) = 'NOT_PERMITTED');
+reset role;
+rollback to savepoint watcher_ai;
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -2939,7 +3055,11 @@ insert into vf_sql (kind, name, q) values
   ('function', 'is_agent_for', $q$select 1 where public.is_agent_for('fx_rates')$q$),
   ('function', 'fx_job_source', $q$select x from public.fx_job_source() x where x is not null$q$),
   ('function', 'watcher_housekeeping', $q$select * from public.watcher_housekeeping()$q$),
-  ('function', 'source_quiet_allowance', $q$select x from public.source_quiet_allowance('daily') x where x is not null$q$);
+  ('function', 'source_quiet_allowance', $q$select x from public.source_quiet_allowance('daily') x where x is not null$q$),
+  ('function', 'watcher_ai_mode', $q$select x from public.watcher_ai_mode() x where x is not null$q$),
+  ('function', 'watcher_mark_item', $q$select x from public.watcher_mark_item(gen_random_uuid(), true) x where x is not null$q$),
+  ('function', 'regex_quote', $q$select x from public.regex_quote('a.b') x where x is not null$q$),
+  ('function', 'watcher_match_text', $q$select x from public.watcher_match_text('GST') x$q$);
 -- Trigger functions can only run as triggers: nobody can call one directly.
 insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
 select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
@@ -3002,6 +3122,14 @@ update vf_sql set rj = 'rows' where name = 'is_agent_for';
 -- sources (so source_health has rows for it) and may run the clean-up.
 update vf_sql set wj = os;
 update vf_sql set wj = 'rows' where name in ('source_health', 'watcher_housekeeping');
+-- 025: the watcher's AI mode (management and the watcher), marking its own items (watcher only),
+-- finishing an AI call (the watcher is told an unknown call is not found), a pure helper, and the
+-- matching rules (nobody: they run only inside the items trigger).
+update vf_sql set mg = 'rows', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied', rj = 'denied', wj = 'rows' where name = 'watcher_ai_mode';
+update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied', rj = 'denied', wj = 'rows' where name = 'watcher_mark_item';
+update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied', rj = 'rows', wj = 'rows' where name = 'regex_quote';
+update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied', rj = 'denied', wj = 'denied' where name = 'watcher_match_text';
+update vf_sql set wj = 'error' where name = 'ai_finish';
 
 create function pg_temp.run_vf(who text, col text) returns void language plpgsql as $$
 declare r record; e text;

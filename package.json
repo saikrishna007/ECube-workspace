@@ -17,7 +17,8 @@
     "check:security": "scripts/security-check.sh",
     "test:speed": "scripts/db-speed.sh",
     "eval:paste": "vitest run --config scripts/ai-eval/vitest.config.ts scripts/ai-eval/paste.eval.ts",
-    "eval:search": "vitest run --config scripts/ai-eval/vitest.config.ts scripts/ai-eval/search.eval.ts"
+    "eval:search": "vitest run --config scripts/ai-eval/vitest.config.ts scripts/ai-eval/search.eval.ts",
+    "eval:outside": "vitest run --config scripts/ai-eval/vitest.config.ts scripts/ai-eval/outside.eval.ts"
   },
   "repository": {
     "type": "git",

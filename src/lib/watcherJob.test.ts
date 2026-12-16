@@ -147,11 +147,17 @@ const SOURCES = [
   { id: 's2', name: 'Bank', url: 'https://bank.sample.test/notifications_rss.xml', kind: 'rss', frequency: 'daily', terms_checked_on: '2026-12-16' },
 ];
 
-function fakeWorld(opts: { feeds: Record<string, string | number>; robots?: Record<string, string | number>; sources?: unknown[] }) {
+type AiOpts = { off?: boolean; limit?: number; mode?: 'single' | 'two_stage'; model?: (model: string, user: string) => string };
+function fakeWorld(opts: { feeds: Record<string, string | number>; robots?: Record<string, string | number>; sources?: unknown[]; ai?: AiOpts }) {
   const calls: Call[] = [];
   const stored = new Set<string>();
   const items: Record<string, unknown>[] = [];
   const statuses: Record<string, unknown>[] = [];
+  const proposals: Record<string, unknown>[] = [];
+  const marks: Record<string, unknown>[] = [];
+  const aiStarts: string[] = [];
+  const aiFinishes: Record<string, unknown>[] = [];
+  const modelCalls: { model: string; user: string }[] = [];
   const reply = (status: number, body: unknown, type = 'application/json') =>
     new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers: { 'content-type': type } });
   const fetch = async (url: string, init?: RequestInit) => {
@@ -167,6 +173,33 @@ function fakeWorld(opts: { feeds: Record<string, string | number>; robots?: Reco
       return reply(201, '');
     }
     if (url === 'https://db.test/rest/v1/rpc/watcher_housekeeping') return reply(200, { items: 0, proposals: 0 });
+    if (url === 'https://db.test/rest/v1/rpc/watcher_ai_mode') return reply(200, JSON.stringify(opts.ai?.mode ?? 'single'));
+    if (url === 'https://db.test/rest/v1/rpc/ai_start') {
+      const feature = (JSON.parse(String(init?.body)) as { feature: string }).feature;
+      aiStarts.push(feature);
+      if (opts.ai?.off) return reply(400, { message: 'ECUBE_AI_OFF' });
+      if (opts.ai?.limit !== undefined && aiStarts.length > opts.ai.limit) return reply(400, { message: 'ECUBE_AI_LIMIT_USER' });
+      return reply(200, { id: `u${aiStarts.length}`, provider: 'cloudflare', model: feature === 'watcher_triage' ? 'cheap-model' : 'main-model', left_today: 9 });
+    }
+    if (url === 'https://db.test/rest/v1/rpc/ai_finish') {
+      aiFinishes.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return reply(204, '');
+    }
+    if (url === 'https://db.test/rest/v1/rpc/watcher_mark_item') {
+      marks.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return reply(200, true);
+    }
+    if (url === 'https://db.test/rest/v1/external_proposals') {
+      proposals.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return reply(201, '');
+    }
+    if (url.startsWith('https://cf.test/client/v4/accounts/acc/ai/run/')) {
+      const model = url.slice('https://cf.test/client/v4/accounts/acc/ai/run/'.length);
+      const body = JSON.parse(String(init?.body)) as { messages: { role: string; content: string }[] };
+      const user = body.messages.find((m) => m.role === 'user')?.content ?? '';
+      modelCalls.push({ model, user });
+      return reply(200, { result: { response: opts.ai?.model?.(model, user) ?? '{}' } });
+    }
     if (url === 'https://db.test/rest/v1/source_status') {
       statuses.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
       return reply(201, '');
@@ -180,7 +213,7 @@ function fakeWorld(opts: { feeds: Record<string, string | number>; robots?: Reco
     if (f === undefined) return reply(404, 'not found', 'text/html');
     return typeof f === 'number' ? reply(f, 'error', 'text/html') : reply(200, f, 'application/xml');
   };
-  return { fetch, calls, items, statuses };
+  return { fetch, calls, items, statuses, proposals, marks, aiStarts, aiFinishes, modelCalls };
 }
 
 const ENV = { SUPABASE_URL: 'https://db.test', SUPABASE_ANON_KEY: 'anon', WATCH_AGENT_EMAIL: 'watch@sample.test', WATCH_AGENT_PASSWORD: 'pw' };
@@ -203,7 +236,7 @@ describe('runWatcher', () => {
       'https://bank.sample.test/scripts/Notification.aspx?Id=102&Mode=0',
     ]);
     for (const item of world.items) {
-      expect(Object.keys(item).sort()).toEqual(['link', 'published_at', 'source_id', 'summary', 'title']);
+      expect(Object.keys(item).sort()).toEqual(['id', 'link', 'published_at', 'source_id', 'summary', 'title']);
       expect(String(item.summary ?? '').length).toBeLessThanOrEqual(EXTRACT_MAX);
     }
     expect(world.items[0].summary).toBeNull(); // the regulator repeats the title
@@ -274,5 +307,98 @@ describe('runWatcher', () => {
     expect(missing).toMatchObject({ ok: false, message: expect.stringContaining('WATCH_AGENT_EMAIL') });
     const none = await runWatcher({ fetch: fakeWorld({ feeds: {}, sources: [] }).fetch, env: ENV, now: NOW });
     expect(none).toMatchObject({ ok: true, message: 'No source is switched on; nothing to do.' });
+  });
+});
+
+// ---------------------------------------------------------------- the AI step (Prompt 24c)
+
+const AI_ENV = { ...ENV, CF_ACCOUNT_ID: 'acc', CF_AI_TOKEN: 'token', CF_API_BASE: 'https://cf.test/client/v4' };
+const ONE_FEED = { [SOURCES[0].url]: fixture('regulator-rss.xml'), [SOURCES[1].url]: fixture('empty.xml') };
+const good = (relevant = true, extra: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    relevant,
+    topic: 'Green bonds',
+    summary: 'The circular revises the framework for green bonds.',
+    affects: ['green_finance', 'Advisory: BRSR and ESG clients', 'made_up'],
+    suggested_action: 'Read the circular and check whether it applies to green bond clients.',
+    date_mentioned: null,
+    confidence: 'medium',
+    unclear: [],
+    ...extra,
+  });
+
+describe('runWatcher with AI', () => {
+  it('summarises each new item once, marks it relevant and saves a pending proposal labelled for checking', async () => {
+    const world = fakeWorld({ feeds: ONE_FEED, ai: { model: () => good() } });
+    const result = await runWatcher({ fetch: world.fetch, env: AI_ENV, now: NOW, sleep: noWait });
+    expect(world.items).toHaveLength(2);
+    expect(world.aiStarts).toEqual(['watcher_summary', 'watcher_summary']);
+    expect(world.marks).toEqual(world.items.map((i) => ({ item_id: i.id, is_relevant: true })));
+    expect(world.proposals).toHaveLength(2);
+    expect(world.proposals[0]).toMatchObject({
+      item_id: world.items[0].id,
+      kind: 'task',
+      payload: { summarised: true, label: 'AI summary: check the source.', affects: ['green_finance', 'brsr_esg'], model: 'main-model', triage_model: null },
+    });
+    expect(world.modelCalls[0].user).toMatch(/^<<<ITEM\nSource: Regulator\nPublished: 15 Dec 2026\nTitle: Revised framework for green bonds/);
+    expect(world.aiFinishes.map((f) => f.outcome)).toEqual(['ok', 'ok']);
+    expect(result.message).toContain('AI: 2 summarised, 0 not relevant, 0 not summarised.');
+
+    // A second run asks the model nothing: the items are already stored.
+    await runWatcher({ fetch: world.fetch, env: AI_ENV, now: NOW, sleep: noWait });
+    expect(world.aiStarts).toHaveLength(2);
+  });
+
+  it('refuses a reply that brings a date the item does not have; after the retry the item keeps title and link only', async () => {
+    const world = fakeWorld({ feeds: ONE_FEED, ai: { model: () => good(true, { summary: 'Firms must comply by 31 March 2027.' }) } });
+    const result = await runWatcher({ fetch: world.fetch, env: AI_ENV, now: NOW, sleep: noWait });
+    expect(world.modelCalls).toHaveLength(4); // two items, two tries each
+    expect(world.aiFinishes.map((f) => [f.outcome, f.attempts])).toEqual([['invalid_reply', 2], ['invalid_reply', 2]]);
+    expect(world.marks).toEqual([]);
+    expect(world.proposals.map((p) => p.payload)).toEqual([
+      { summarised: false, label: 'Not summarised: read the source.', reason: 'failed' },
+      { summarised: false, label: 'Not summarised: read the source.', reason: 'failed' },
+    ]);
+    expect(result.message).toContain('AI: 0 summarised, 0 not relevant, 2 not summarised.');
+  });
+
+  it('marks items the model finds not relevant, with no proposal', async () => {
+    const world = fakeWorld({ feeds: ONE_FEED, ai: { model: (_, user) => good(!user.includes('BRSR')) } });
+    await runWatcher({ fetch: world.fetch, env: AI_ENV, now: NOW, sleep: noWait });
+    expect(world.marks.map((m) => m.is_relevant)).toEqual([true, false]);
+    expect(world.proposals).toHaveLength(1);
+  });
+
+  it('two-stage: the cheap model sorts first; only relevant items reach the main model', async () => {
+    const world = fakeWorld({
+      feeds: ONE_FEED,
+      ai: { mode: 'two_stage', model: (model, user) => (model === 'cheap-model' ? JSON.stringify({ relevant: !user.includes('BRSR') }) : good()) },
+    });
+    await runWatcher({ fetch: world.fetch, env: AI_ENV, now: NOW, sleep: noWait });
+    expect(world.aiStarts).toEqual(['watcher_triage', 'watcher_summary', 'watcher_triage']);
+    expect(world.modelCalls.map((c) => c.model)).toEqual(['cheap-model', 'main-model', 'cheap-model']);
+    expect(world.marks.map((m) => m.is_relevant)).toEqual([true, false]);
+    expect(world.proposals[0]).toMatchObject({ payload: { model: 'main-model', triage_model: 'cheap-model' } });
+  });
+
+  it('stops calling at the daily limit; the rest keep title and link in a pending proposal', async () => {
+    const world = fakeWorld({ feeds: ONE_FEED, ai: { limit: 1, model: () => good() } });
+    const result = await runWatcher({ fetch: world.fetch, env: AI_ENV, now: NOW, sleep: noWait });
+    expect(world.aiStarts).toHaveLength(2); // the second start is refused, then no more
+    expect(world.proposals.map((p) => (p.payload as { summarised: boolean }).summarised)).toEqual([true, false]);
+    expect(world.proposals[1].payload).toMatchObject({ reason: 'limit' });
+    expect(result.message).toContain("the watcher's daily AI limit was reached");
+  });
+
+  it('with AI switched off, or not set up, items still get pending proposals with title and link', async () => {
+    const off = fakeWorld({ feeds: ONE_FEED, ai: { off: true } });
+    await runWatcher({ fetch: off.fetch, env: AI_ENV, now: NOW, sleep: noWait });
+    expect(off.aiStarts).toHaveLength(1);
+    expect(off.proposals.map((p) => (p.payload as { reason: string }).reason)).toEqual(['off', 'off']);
+    const none = fakeWorld({ feeds: ONE_FEED });
+    const result = await runWatcher({ fetch: none.fetch, env: ENV, now: NOW, sleep: noWait });
+    expect(none.aiStarts).toEqual([]);
+    expect(none.proposals.map((p) => [p.kind, (p.payload as { reason: string }).reason])).toEqual([['note', 'not_set_up'], ['note', 'not_set_up']]);
+    expect(result.message).toContain('AI is not set up for the watcher');
   });
 });
