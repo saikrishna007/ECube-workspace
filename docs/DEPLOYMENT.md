@@ -187,21 +187,25 @@ If the job is red, the last line of its log says why in plain words ("Not set up
 
 To stop the job, disable the workflow in the Actions tab, or archive the job account (`update public.agent_accounts set deleted_at = now() where job = 'fx_rates';`).
 
-## 11. Outside watcher (later phase)
+## 11. Outside watcher
 
-Migration 023 adds the watcher's tables, three official feeds (switched off) and eight starter topics. Nothing runs yet: the fetching job comes in Prompt 24b. Until then:
+A GitHub Actions job (`.github/workflows/daily-watch.yml`) reads each **switched-on** source every morning at about 07:19 India time, keeps entries that mention a watch topic, and adds them (link, title, date, short extract) to the database. No AI yet. It signs in as the watcher's **own** job account, never the exchange rate job's, and never the service role key. Do these steps on ecube-test first, then on ecube-live.
 
-1. With ECube, read the terms of use of each listed feed (SEBI, RBI). In Admin → Outside watcher, edit the source, fill **Terms checked on**, and note what the terms say.
-2. Review the starter topics and their keywords with the SPOC.
+1. **Migrations 023 and 024** must be applied (section 2).
+2. **Check each feed's terms** with ECube (SEBI, RBI). In Admin → Outside watcher, edit the source, fill **Terms checked on**, note what the terms say, and tick **Switched on**. Until then the job reads nothing.
+3. **Name the watcher account** (email sign-in is already on from section 10). Use another address you control, for example `ecube.admin+watcher@gmail.com`. In the SQL editor (as the project owner):
 
-When 24b is built, the watcher gets its **own** job account, made the same way as the exchange rate job's (section 10, steps 3 and 4) but with job `watcher`:
+   ```sql
+   insert into public.agent_accounts (email, job, note)
+   values ('ecube.admin+watcher@gmail.com', 'watcher', 'Outside watcher');
+   ```
 
-```sql
-insert into public.agent_accounts (email, job, note)
-values ('ecube.admin+watcher@gmail.com', 'watcher', 'Outside watcher');
-```
+4. **Create the account:** **Authentication**, **Users**, **Add user**, **Create new user**: that email, a new long random password (not the rate job's), **Auto Confirm User** ticked.
+5. **GitHub secrets:** add `WATCH_AGENT_EMAIL` and `WATCH_AGENT_PASSWORD`. `SUPABASE_URL` and `SUPABASE_ANON_KEY` are shared with section 10.
+6. **First run:** **Actions**, **Outside watcher**, **Run workflow**. It turns green; the log has one line per source ("SEBI…: ok. 30 in the feed, 2 matched, 2 new") and notes "robots rules file blocked by the site" where a site blocks its rules file. Admin → Outside watcher → Sources health shows each switched-on source as **Working**.
+7. **Test the warning:** run it with **simulate bad feed** ticked (no site is asked for its feed). Each source shows **Failing** with "The feed is not readable XML", and the Monday review warns. Run it normally once more.
 
-Never reuse the exchange rate job's account or password for it.
+If a site starts refusing the job (answers 403 or 418), the source shows Failing with "The site answered …". Do not work around a block: switch the source off and check the site's terms again. GitHub turns off scheduled jobs after 60 days with no commit; re-enable it in the Actions tab. To stop the watcher, disable the workflow, or archive its account (`update public.agent_accounts set deleted_at = now() where job = 'watcher';`).
 
 ## Done when
 

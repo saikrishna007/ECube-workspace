@@ -1,0 +1,68 @@
+# Outside watcher: daily fetch (Prompt 24b). No AI.
+#
+# Every day at about 07:19 India time (01:49 UTC), and whenever started by
+# hand from the Actions tab, this reads each switched-on source in Admin ->
+# Outside watcher: it obeys the site's robots rules, fetches the published
+# feed once, keeps only entries that match a watch topic, and adds new ones
+# (link, title, date and a short extract) to external_items. It writes one
+# status line per source. It signs in as the watcher's own job account
+# (migration 023), never the exchange rate job's, and never the service role.
+#
+# GitHub can start scheduled runs late, and stops them after 60 days without
+# a commit to the repository; the Workspace warns when a switched-on source
+# has had no run for more than 26 hours.
+#
+# Needs four repository secrets (docs/DEPLOYMENT.md, "Outside watcher"):
+#   SUPABASE_URL, SUPABASE_ANON_KEY, WATCH_AGENT_EMAIL, WATCH_AGENT_PASSWORD.
+name: Outside watcher
+
+on:
+  schedule:
+    - cron: '49 1 * * *'
+  workflow_dispatch:
+    inputs:
+      simulate_bad_feed:
+        description: 'Test the warning: treat every feed as malformed (no site is asked for its feed)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/watcher
+            src/lib/watcherJob.ts
+            package.json
+            package-lock.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the XML reader only
+        run: |
+          version=$(node -p "require('./package-lock.json').packages['node_modules/fast-xml-parser'].version")
+          mkdir -p /tmp/watch && cd /tmp/watch && npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts "fast-xml-parser@${version}"
+          ln -s /tmp/watch/node_modules "$GITHUB_WORKSPACE/node_modules"
+
+      - name: Read the sources
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          WATCH_AGENT_EMAIL: ${{ secrets.WATCH_AGENT_EMAIL }}
+          WATCH_AGENT_PASSWORD: ${{ secrets.WATCH_AGENT_PASSWORD }}
+          WATCH_SIMULATE_BAD_FEED: ${{ inputs.simulate_bad_feed && '1' || '' }}
+        run: node scripts/watcher/daily-watch.ts

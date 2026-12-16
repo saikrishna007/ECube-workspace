@@ -16,6 +16,7 @@ import { DataTable, ErrorMessage, Loading, Page, PrintOnly, Select, StatTiles, W
 import { BarChart } from '../../ui/BarChart';
 import { copy } from '../../copy/en';
 import { RateHealth, useRateSourceLine } from '../rates/RateHealth';
+import { WatcherHealth } from '../watcher/WatcherHealth';
 import {
   useCash,
   useCompliance,
@@ -81,6 +82,7 @@ export function DashboardPage() {
       <PrintOnly>{t.printed(formatDateTime(new Date()), fyLabel)}</PrintOnly>
       <p className="ui-muted">{t.fyHint}</p>
       <RateHealth />
+      <WatcherHealth />
       <WidgetGrid>
         <PipelineWidget />
         <DealsWidget />

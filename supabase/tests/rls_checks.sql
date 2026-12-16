@@ -2437,6 +2437,95 @@ select pg_temp.check('023 clean-up: outside the clean-up, an item cannot be chan
   pg_temp.message_of($q$update public.external_items set title = 'x' where id = '00000000-0000-0000-0000-0000000001eb'$q$) = 'ECUBE_ITEM_FIXED');
 rollback to savepoint housekeeping;
 
+-- ================= 024 watcher fetch results and source health =================
+-- What each run records, and the plain state management sees. All inside a
+-- savepoint, so the access matrix below sees the 023 fixtures unchanged.
+savepoint fetch_health;
+insert into public.external_sources (id, name, area, url, frequency, enabled, terms_checked_on) values
+  ('00000000-0000-0000-0000-0000000005b1', 'Health daily', 'regulation', 'https://example.org/h-daily.xml', 'daily', true, current_date),
+  ('00000000-0000-0000-0000-0000000005b2', 'Health weekly', 'finance', 'https://example.org/h-weekly.xml', 'weekly', true, current_date),
+  ('00000000-0000-0000-0000-0000000005b3', 'Health empty', 'finance', 'https://example.org/h-empty.xml', 'daily', true, current_date),
+  ('00000000-0000-0000-0000-0000000005b4', 'Health never', 'funding', 'https://example.org/h-never.xml', 'daily', true, current_date),
+  ('00000000-0000-0000-0000-0000000005b5', 'Health late', 'companies', 'https://example.org/h-late.xml', 'daily', true, current_date),
+  ('00000000-0000-0000-0000-0000000005b6', 'Health off', 'companies', 'https://example.org/h-off.xml', 'daily', false, null);
+
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('024 watcher: adds a run line with entries, newest date, rules-file note and outcome',
+  pg_temp.affected($q$insert into public.source_status (source_id, last_success_at, items_last_run, entries_seen, newest_entry_at, robots_blocked, outcome)
+    values ('00000000-0000-0000-0000-0000000005b1', now(), 2, 10, now() - interval '1 day', true, 'ok')$q$) = 1);
+select pg_temp.check('024 watcher: the outcome must agree with the error; unknown outcomes are refused',
+  pg_temp.refused($q$insert into public.source_status (source_id, outcome, last_error) values ('00000000-0000-0000-0000-0000000005b1', 'ok', 'x')$q$)
+  and pg_temp.refused($q$insert into public.source_status (source_id, outcome) values ('00000000-0000-0000-0000-0000000005b1', 'bad_feed')$q$)
+  and pg_temp.refused($q$insert into public.source_status (source_id, outcome, last_error) values ('00000000-0000-0000-0000-0000000005b1', 'great', 'x')$q$)
+  and pg_temp.refused($q$insert into public.source_status (source_id, outcome, entries_seen) values ('00000000-0000-0000-0000-0000000005b1', 'ok', -1)$q$));
+select pg_temp.check('024 watcher: an entry dated in the future is not believed',
+  pg_temp.affected($q$insert into public.source_status (source_id, last_success_at, entries_seen, newest_entry_at, outcome)
+    values ('00000000-0000-0000-0000-0000000005b2', now(), 3, now() + interval '30 days', 'ok')$q$) = 1);
+select pg_temp.check('024 watcher: still reads no status line back, and sees no run in source health',
+  pg_temp.rows_or_refused('select * from public.source_status') = 0
+  and pg_temp.rows_of('select * from public.source_health where ran_at is not null or last_success_at is not null or state not in (''off'', ''not_run'')') = 0);
+reset role;
+select pg_temp.check('024 the future entry date was dropped',
+  (select newest_entry_at is null from public.source_status where source_id = '00000000-0000-0000-0000-0000000005b2'));
+
+-- Backdate runs (the stamp trigger always writes now()).
+alter table public.source_status disable trigger source_status_stamp;
+-- weekly: one run 6 days ago, newest entry 6 days ago, then today's run with the dropped date.
+insert into public.source_status (source_id, ran_at, last_success_at, entries_seen, newest_entry_at, outcome, created_by)
+  values ('00000000-0000-0000-0000-0000000005b2', now() - interval '6 days', now() - interval '6 days', 3, now() - interval '6 days', 'ok', '00000000-0000-0000-0000-000000000010');
+-- empty: first run 5 days ago, every run empty since.
+insert into public.source_status (source_id, ran_at, last_success_at, entries_seen, outcome, created_by) values
+  ('00000000-0000-0000-0000-0000000005b3', now() - interval '5 days', now() - interval '5 days', 0, 'ok', '00000000-0000-0000-0000-000000000010'),
+  ('00000000-0000-0000-0000-0000000005b3', now() - interval '1 hour', now() - interval '1 hour', 0, 'ok', '00000000-0000-0000-0000-000000000010');
+-- late: the last run was 27 hours ago.
+insert into public.source_status (source_id, ran_at, last_success_at, entries_seen, newest_entry_at, outcome, created_by)
+  values ('00000000-0000-0000-0000-0000000005b5', now() - interval '27 hours', now() - interval '27 hours', 5, now() - interval '28 hours', 'ok', '00000000-0000-0000-0000-000000000010');
+alter table public.source_status enable trigger source_status_stamp;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('024 management: a fresh source is working, with its rules-file note and last success',
+  (select state = 'working' and robots_blocked and entries_seen = 10 and items_last_run = 2 and last_success_at is not null and not quiet and not late
+   from public.source_health where name = 'Health daily'));
+select pg_temp.check('024 management: weekly source 6 days without news is still working (allowance 10 days)',
+  (select state = 'working' and newest_entry_at::date = (now() - interval '6 days')::date from public.source_health where name = 'Health weekly'));
+select pg_temp.check('024 management: a feed empty for 5 days is quiet (daily allowance 4 days)',
+  (select state = 'quiet' and quiet from public.source_health where name = 'Health empty'));
+select pg_temp.check('024 management: no run for 27 hours is failing (late); never run and switched off say so',
+  (select state = 'failing' and late from public.source_health where name = 'Health late')
+  and (select state = 'not_run' and ran_at is null from public.source_health where name = 'Health never')
+  and (select state = 'off' and not quiet and not late from public.source_health where name = 'Health off'));
+select pg_temp.check('024 the allowance: daily 4 days, weekly 10 days',
+  public.source_quiet_allowance('daily') = interval '4 days' and public.source_quiet_allowance('weekly') = interval '10 days');
+reset role;
+
+-- A failed run after a success: failing, and the last success is kept.
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('024 watcher: records a malformed feed as bad_feed with an error and no items',
+  pg_temp.affected($q$insert into public.source_status (source_id, last_error, outcome) values ('00000000-0000-0000-0000-0000000005b1', 'The feed is not readable XML.', 'bad_feed')$q$) = 1);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('024 management: after a failed run the source is failing, but its last success still shows',
+  (select state = 'failing' and last_error = 'The feed is not readable XML.' and items_last_run = 0 and last_success_at is not null
+   from public.source_health where name = 'Health daily'));
+reset role;
+
+-- A quiet run recorded by the watcher itself.
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('024 watcher: records a quiet run with its reason',
+  pg_temp.affected($q$insert into public.source_status (source_id, last_success_at, entries_seen, newest_entry_at, outcome, last_error)
+    values ('00000000-0000-0000-0000-0000000005b1', now(), 10, now() - interval '1 day', 'quiet', 'Nothing new since 1 Dec 2026.')$q$) = 1);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('024 team: no source health and no status lines',
+  pg_temp.rows_of('select * from public.source_health') = 0 and pg_temp.rows_of('select * from public.source_status') = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check('024 rate job: cannot add status lines or read source health',
+  pg_temp.refused($q$insert into public.source_status (source_id, outcome) values ('00000000-0000-0000-0000-0000000005b1', 'ok')$q$)
+  and pg_temp.rows_of('select * from public.source_health') = 0);
+reset role;
+rollback to savepoint fetch_health;
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -2849,7 +2938,8 @@ insert into vf_sql (kind, name, q) values
   ('function', 'ai_reject_group', $q$select * from public.ai_reject_group(gen_random_uuid())$q$),
   ('function', 'is_agent_for', $q$select 1 where public.is_agent_for('fx_rates')$q$),
   ('function', 'fx_job_source', $q$select x from public.fx_job_source() x where x is not null$q$),
-  ('function', 'watcher_housekeeping', $q$select * from public.watcher_housekeeping()$q$);
+  ('function', 'watcher_housekeeping', $q$select * from public.watcher_housekeeping()$q$),
+  ('function', 'source_quiet_allowance', $q$select x from public.source_quiet_allowance('daily') x where x is not null$q$);
 -- Trigger functions can only run as triggers: nobody can call one directly.
 insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
 select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
@@ -2901,7 +2991,7 @@ update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an
 -- The health check is open to everyone, signed out included.
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'rows' where name = 'health_check';
 -- 022: the job's source text reads nothing; is_agent_for answers about the caller.
-update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied' where name = 'fx_job_source';
+update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied' where name in ('fx_job_source', 'source_quiet_allowance');
 update vf_sql set mg = 'none', tm = 'none', lv = 'none', os = 'none', an = 'denied' where name = 'is_agent_for';
 -- The rate job (f) is an outsider everywhere, except that it is the rate job.
 -- 023: the clean-up is for management and the watcher only.

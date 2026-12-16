@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Broken sample feed</title>
+<item><title>Green bonds framework</title><link>https://feeds.sample.test/broken-1.html</link>
+<item><title>Second item without closing the first</title></item>
+</channel></rss>

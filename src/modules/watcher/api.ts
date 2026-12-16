@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { requireSupabase } from '../../lib/supabase';
 import { archiveRecord, restoreRecord } from '../../lib/records';
-import { AREAS, FREQUENCIES, KINDS, type SourceInput, type TopicInput } from './rules';
+import { AREAS, FREQUENCIES, HEALTH_STATES, KINDS, type SourceInput, type TopicInput } from './rules';
 
 /** Outside watcher sources and topics. Management only (database rules, migration 023). */
 
@@ -22,12 +22,22 @@ export type SourceRow = z.infer<typeof sourceRow>;
 
 const healthRow = z.object({
   source_id: z.string(),
+  name: z.string(),
+  enabled: z.boolean(),
+  state: z.enum(HEALTH_STATES),
   ran_at: z.string().nullable(),
   last_success_at: z.string().nullable(),
   last_error: z.string().nullable(),
   items_last_run: z.coerce.number().nullable(),
+  entries_seen: z.coerce.number().nullable(),
+  newest_entry_at: z.string().nullable(),
+  robots_blocked: z.boolean().nullable(),
+  outcome: z.string().nullable(),
+  late: z.boolean().nullable(),
 });
 export type HealthRow = z.infer<typeof healthRow>;
+const HEALTH_COLUMNS =
+  'source_id, name, enabled, state, ran_at, last_success_at, last_error, items_last_run, entries_seen, newest_entry_at, robots_blocked, outcome, late';
 
 const topicRow = z.object({
   id: z.string(),
@@ -47,7 +57,7 @@ export function useSources() {
       const db = requireSupabase();
       const [sources, health] = await Promise.all([
         db.from('external_sources').select('id, name, area, url, kind, frequency, enabled, terms_checked_on, notes, deleted_at').order('name'),
-        db.from('source_health').select('source_id, ran_at, last_success_at, last_error, items_last_run'),
+        db.from('source_health').select(HEALTH_COLUMNS),
       ]);
       if (sources.error) throw sources.error;
       if (health.error) throw health.error;
@@ -57,6 +67,19 @@ export function useSources() {
   });
 }
 export type SourceWithHealth = SourceRow & { health: HealthRow | null };
+
+/** Source health alone, for the dashboard warning. Empty for anyone but management. */
+export function useSourceHealth(enabled: boolean) {
+  return useQuery({
+    queryKey: ['watcher', 'health'],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await requireSupabase().from('source_health').select(HEALTH_COLUMNS).order('name');
+      if (error) throw error;
+      return z.array(healthRow).parse(data);
+    },
+  });
+}
 
 export function useTopics() {
   return useQuery({

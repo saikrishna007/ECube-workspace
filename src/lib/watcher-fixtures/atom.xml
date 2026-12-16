@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Sample Atom feed</title><id>urn:sample:atom</id><updated>2026-12-15T10:00:00Z</updated>
+<entry><title type="html">CSR spending: new FAQs &amp;amp; clarifications</title><link rel="alternate" href="https://atom.sample.test/csr-faq"/><link rel="enclosure" href="https://atom.sample.test/csr-faq.pdf"/><id>urn:sample:1</id><updated>2026-12-15T10:00:00Z</updated><summary type="html">&lt;p&gt;Companies may count &lt;b&gt;CSR&lt;/b&gt; spending on climate projects.&lt;/p&gt;</summary></entry>
+<entry><title>Unrelated update</title><link href="https://atom.sample.test/other"/><id>urn:sample:2</id><published>2026-12-14T09:30:00+05:30</published></entry>
+</feed>

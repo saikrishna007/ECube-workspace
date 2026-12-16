@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   ArchiveButton,
   ArchivedToggle,
+  BoardCard,
   ConfirmDialog,
   DataTable,
   DateField,
@@ -9,14 +10,16 @@ import {
   FormField,
   Section,
   Select,
+  SwimLaneBoard,
   TextArea,
   TextInput,
   useArchivedView,
   useToast,
+  type BoardColumn,
   type Column,
 } from '../../ui';
 import { copy } from '../../copy/en';
-import { formatDate, formatDateTime, todayKey } from '../../lib/format';
+import { formatDate, formatDateTime, toDateKey, todayKey } from '../../lib/format';
 import { fieldErrors } from '../companies/rules';
 import { usePeople } from '../companies/api';
 import {
@@ -30,7 +33,7 @@ import {
   type SourceWithHealth,
   type TopicRow,
 } from './api';
-import { AREAS, FREQUENCIES, KINDS, cleanUpText, sourceInput, topicInput, watcherErrorMessage, type Area } from './rules';
+import { AREAS, FREQUENCIES, KINDS, cleanUpText, healthText, sourceInput, topicInput, watcherErrorMessage, type Area, type HealthState } from './rules';
 
 const t = copy.watcher;
 const areaOptions = AREAS.map((a) => ({ value: a, label: t.areas[a] }));
@@ -40,6 +43,7 @@ export function WatcherTab() {
   return (
     <>
       <p className="ui-muted">{t.intro}</p>
+      <HealthSection />
       <ArchivedToggle />
       <SourcesSection />
       <TopicsSection />
@@ -48,14 +52,108 @@ export function WatcherTab() {
   );
 }
 
-// ---------- Sources ----------
+// ---------- Sources health (Prompt 24b) ----------
 
-function healthText(s: SourceWithHealth): string {
-  const h = s.health;
-  if (!h || !h.ran_at) return t.sources.neverRun;
-  if (h.last_error) return t.sources.lastError(formatDateTime(h.ran_at), h.last_error);
-  return t.sources.lastSuccess(formatDateTime(h.last_success_at ?? h.ran_at), h.items_last_run ?? 0);
+const stateOf = (s: SourceWithHealth): HealthState => (s.enabled ? (s.health?.state ?? 'not_run') : 'off');
+const sourceHealthText = (s: SourceWithHealth) => healthText(s.health, s.enabled);
+const healthColumns: BoardColumn[] = [
+  { id: 'failing', title: t.health.states.failing, tone: 'warning' },
+  { id: 'quiet', title: t.health.states.quiet, tone: 'accent' },
+  { id: 'working', title: t.health.states.working, tone: 'success' },
+  { id: 'not_run', title: t.health.states.not_run, tone: 'info' },
+];
+const STATE_ORDER: Record<HealthState, number> = { failing: 0, quiet: 1, working: 2, not_run: 3, off: 4 };
+
+function HealthSection() {
+  const sources = useSources();
+  const live = (sources.data ?? []).filter((s) => s.deleted_at === null);
+  const on = live.filter((s) => s.enabled);
+  const usedAreas = AREAS.filter((a) => on.some((s) => s.area === a));
+  const when = (v: string | null | undefined) => (v ? formatDateTime(v) : t.health.never);
+
+  const columns: Column<SourceWithHealth>[] = [
+    { key: 'name', header: t.health.columns.name, sortValue: (s) => s.name, render: (s) => <strong>{s.name}</strong> },
+    {
+      key: 'state',
+      header: t.health.columns.state,
+      sortValue: (s) => STATE_ORDER[stateOf(s)],
+      render: (s) => <span className={`ui-tag ${stateTag(stateOf(s))}`}>{t.health.states[stateOf(s)]}</span>,
+    },
+    { key: 'lastRun', header: t.health.columns.lastRun, sortValue: (s) => s.health?.ran_at ?? '', render: (s) => when(s.health?.ran_at) },
+    { key: 'lastSuccess', header: t.health.columns.lastSuccess, render: (s) => when(s.health?.last_success_at), hideOnNarrow: true },
+    {
+      key: 'newest',
+      header: t.health.columns.newest,
+      render: (s) => (s.health?.newest_entry_at ? formatDate(toDateKey(new Date(s.health.newest_entry_at))) : t.health.none),
+      hideOnNarrow: true,
+    },
+    {
+      key: 'counts',
+      header: t.health.columns.counts,
+      align: 'right',
+      render: (s) => (s.health?.ran_at ? t.health.counts(s.health.entries_seen ?? 0, s.health.items_last_run ?? 0) : t.health.none),
+      hideOnNarrow: true,
+    },
+    {
+      key: 'problem',
+      header: t.health.columns.problem,
+      render: (s) => (
+        <>
+          <span className="ui-break">{sourceHealthText(s)}</span>
+          {s.health?.robots_blocked && s.enabled && (
+            <>
+              <br />
+              <span className="ui-muted">{t.health.robotsBlocked}</span>
+            </>
+          )}
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <Section title={t.health.title}>
+      <p className="ui-muted">{t.health.intro}</p>
+      {sources.data && on.length === 0 && <p className="ui-muted">{t.health.noneOn}</p>}
+      {on.length > 0 && (
+        <SwimLaneBoard
+          label={t.health.boardLabel}
+          columns={healthColumns}
+          lanes={usedAreas.map((a) => ({ id: a, title: t.areas[a] }))}
+          items={on}
+          itemKey={(s) => s.id}
+          columnOf={stateOf}
+          laneOf={(s) => s.area}
+          renderCard={(s) => (
+            <BoardCard title={s.name} subtitle={s.health?.robots_blocked ? `${sourceHealthText(s)} ${t.health.robotsBlocked}` : sourceHealthText(s)} />
+          )}
+        />
+      )}
+      <DataTable
+        caption={t.health.caption}
+        columns={columns}
+        rows={sources.data ? live : undefined}
+        rowKey={(s) => s.id}
+        loading={sources.isPending}
+        error={sources.isError ? copy.admin.loadError : null}
+        onRetry={() => void sources.refetch()}
+        empty={{ title: t.health.empty }}
+        initialSort={{ key: 'state', dir: 'asc' }}
+        stackOnPhone
+      />
+    </Section>
+  );
 }
+
+function stateTag(state: HealthState): string {
+  if (state === 'working') return 'ui-tag--success';
+  if (state === 'failing') return 'ui-tag--warning';
+  if (state === 'quiet') return 'ui-tag--accent';
+  if (state === 'not_run') return 'ui-tag--info';
+  return '';
+}
+
+// ---------- Sources ----------
 
 function SourcesSection() {
   const sources = useSources();
@@ -97,7 +195,7 @@ function SourcesSection() {
       render: (s) => <span className={`ui-tag ${s.enabled ? 'ui-tag--success' : ''}`}>{s.enabled ? t.sources.on : t.sources.off}</span>,
     },
     { key: 'terms', header: t.sources.columns.terms, render: (s) => (s.terms_checked_on ? formatDate(s.terms_checked_on) : t.sources.notChecked) },
-    { key: 'health', header: t.sources.columns.health, render: healthText, hideOnNarrow: true },
+    { key: 'health', header: t.sources.columns.health, render: sourceHealthText, hideOnNarrow: true },
     {
       key: 'actions',
       header: t.sources.columns.actions,

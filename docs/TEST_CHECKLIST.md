@@ -228,6 +228,17 @@ Across modules:
 | 8m.7 | Team: no Admin menu; `/admin/watcher` sends you home. | — | [ ] |
 | 8m.8 | The "watch job" lines of `rls_checks.sql` all PASS on ecube-test. | [ ] | — |
 
+## 8n. Outside watcher: daily fetch and Sources health
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8n.1 | After switching a source on (terms date filled) and running **Outside watcher** in GitHub Actions, Sources health shows it as Working, with "in the feed / new" counts. | [ ] | — |
+| 8n.2 | Running it again adds no new items (each item appears once). | [ ] | — |
+| 8n.3 | A run with **simulate bad feed** shows the source as Failing ("not readable XML") and the Monday review warns; nothing new is stored. | [ ] | — |
+| 8n.4 | For SEBI and RBI, the screen notes "Rules file blocked by the site; feed read without rules." | [ ] | — |
+| 8n.5 | The board shows only switched-on sources, in columns Failing, Quiet, Working, Not run yet, with a lane per area; switched-off ones are in the table. | [ ] | — |
+| 8n.6 | Team: no watcher warning on any page; no Admin. | — | [ ] |
+
 ## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
 
 Load `supabase/seed/013_sample_management.sql` on the test project first.

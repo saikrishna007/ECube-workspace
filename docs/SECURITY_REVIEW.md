@@ -237,6 +237,12 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **J8. Sources' terms (Prompt 24a).** A source cannot be switched on until someone records when its terms were checked. Not yet done for the three listed feeds. **Open** (PROGRESS issue 106).
 
+**J9. The watcher fetching from outside sites (Prompt 24b).** One request per source per day, naming the app (`ECubeWorkspaceWatcher/1.0`, no personal details), at least 5 seconds apart per site, 30-second time limit, 2 MB limit. Robots rules are read and obeyed; where a site blocks its rules file (SEBI and RBI do), only the published feed is read and the screen says so (decision of 16 Dec 2026). Only switched-on sources with a terms date are read. **Fixed.**
+
+**J10. Untrusted feed text (Prompt 24b).** Feeds are parsed with fast-xml-parser after a strict validity check; a feed that declares its own entities is refused (no entity expansion). HTML in feeds is turned into plain text before anything is stored; at most 300 characters of extract and 500 of title; links must be http(s). The app shows stored text as plain text only. The XML reader runs only in the GitHub job and is not in the app bundle. **Fixed.**
+
+**J11. Copyright (Prompt 24b).** Link, title, date and a short extract only; never whole articles. Checked by the database (extract at most 1,000 characters) and the job (300). **Fixed.**
+
 ## P. Before go-live
 
 **P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.

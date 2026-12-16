@@ -1266,8 +1266,8 @@ export const copy = {
     },
     outside: {
       title: 'Changes outside ECube',
-      body: 'Nothing to show yet. This will list changes to rules, deadlines and news that matter to ECube once the watcher is built.',
-      source: 'Source: the outside-changes watcher, not built yet.',
+      body: 'Nothing to show yet. The watcher now collects matching items each morning; summaries and suggestions to check come in a later step.',
+      source: 'Source: the outside watcher (Admin → Outside watcher).',
     },
   },
 
@@ -2004,7 +2004,7 @@ export const copy = {
   },
   watcher: {
     intro:
-      'The outside watcher will read official feeds each day and suggest changes for management to check. Nothing is fetched yet. Here you choose the sources and the topics it looks for.',
+      'The outside watcher reads the switched-on feeds once a day (about 7:20 in the morning) and keeps items that mention a watch topic: only the link, title, date and a short extract. Summaries and suggestions for management to check come in a later step. Here you see how each source is doing, and choose the sources and topics.',
     areas: { regulation: 'Regulation and compliance', finance: 'Finance', companies: 'Companies and investors', funding: 'Funding and market' } as Record<
       'regulation' | 'finance' | 'companies' | 'funding',
       string
@@ -2030,9 +2030,6 @@ export const copy = {
       on: 'On',
       off: 'Off',
       notChecked: 'Not checked',
-      neverRun: 'Not run yet',
-      lastSuccess: (when: string, items: number) => `Worked ${when}, ${items} ${items === 1 ? 'item' : 'items'}`,
-      lastError: (when: string, error: string) => `Problem on ${when}: ${error}`,
       fields: {
         name: 'Name',
         area: 'Area',
@@ -2070,10 +2067,38 @@ export const copy = {
         notes: 'Notes',
       },
     },
+    health: {
+      title: 'Sources health',
+      intro:
+        'How each source did on its latest run. Failing: the feed could not be read, or the daily run has stopped. Quiet: nothing new for more than 4 days (daily sources) or 10 days (weekly). The watcher obeys each site\'s robots rules; where a site blocks its rules file, it reads only the published feed.',
+      boardLabel: 'Sources by health and area',
+      noneOn: 'No source is switched on yet, so the watcher reads nothing. Switched-off sources are listed below.',
+      states: { failing: 'Failing', quiet: 'Quiet', working: 'Working', not_run: 'Not run yet', off: 'Off' } as Record<
+        'failing' | 'quiet' | 'working' | 'not_run' | 'off',
+        string
+      >,
+      caption: 'Sources health',
+      empty: 'No sources yet.',
+      columns: { name: 'Source', state: 'State', lastRun: 'Last run', lastSuccess: 'Last worked', newest: 'Newest item', counts: 'In feed / new', problem: 'What happened' },
+      never: 'Never',
+      none: '—',
+      counts: (inFeed: number, added: number) => `${inFeed} / ${added}`,
+      robotsBlocked: 'Rules file blocked by the site; feed read without rules.',
+      offText: 'Switched off.',
+      notRunText: 'Switched on; waiting for the first run.',
+      lateText: (when: string) => `No run since ${when}. The daily run may have stopped: check the Outside watcher run in GitHub Actions.`,
+      failingText: (when: string, error: string) => `Problem on ${when}: ${error}`,
+      unknownError: 'unknown problem',
+      quietSince: (day: string) => `Quiet: nothing new since ${day}.`,
+      quietNever: 'Quiet: the feed has given nothing since the first run.',
+      workingText: (when: string, inFeed: number, added: number) =>
+        `Worked ${when}: ${inFeed} in the feed, ${added} new ${added === 1 ? 'item' : 'items'} kept.`,
+      dashboardOk: (count: number, when: string) => `Outside watcher: ${count} ${count === 1 ? 'source' : 'sources'} working, last run ${when}.`,
+    },
     cleanUp: {
       title: 'Clean-up',
       intro:
-        'To keep the free database small: items marked not relevant are archived after 30 days and decided suggestions after 90 days. Their text is cleared; the link, dates and decision stay, so the same item is not fetched again. Nothing is deleted. The watcher will do this on each run.',
+        'To keep the free database small: items marked not relevant are archived after 30 days and decided suggestions after 90 days. Their text is cleared; the link, dates and decision stay, so the same item is not fetched again. Nothing is deleted. The watcher also does this after each daily run.',
       button: 'Clean up now',
       busy: 'Cleaning up…',
       nothing: 'Nothing to clean up.',

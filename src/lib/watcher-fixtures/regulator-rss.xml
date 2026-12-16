@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sample feed for tests. Invented entries in the style of a regulator's RSS feed (dates like "15 Dec, 2026 +0530"). -->
+<rss version="2.0"><channel><title>Sample Regulator Feed</title><link>https://feeds.sample.test/regulator.xml</link>
+<item><title>Revised framework for green bonds and sustainability-linked debt</title><description>Revised framework for green bonds and sustainability-linked debt</description><link>https://feeds.sample.test/circulars/green-bonds-101.html</link><pubDate>15 Dec, 2026 +0530</pubDate></item>
+<item><title>BRSR core: assurance timeline extended</title><description>BRSR core: assurance timeline extended</description><link>https://feeds.sample.test/circulars/brsr-102.html</link><pubDate>14 Dec, 2026 +0530</pubDate></item>
+<item><title>Order in the matter of Sample Traders Private Limited</title><description>Order in the matter of Sample Traders Private Limited</description><link>https://feeds.sample.test/orders/order-103.html</link><pubDate>14 Dec, 2026 +0530</pubDate></item>
+<item><title>BRSRCORE codes and mutual fund categories (not a whole-word match)</title><description>Nothing here</description><link>https://feeds.sample.test/circulars/misc-104.html</link><pubDate>13 Dec, 2026 +0530</pubDate></item>
+<item><title>Green bonds framework (same link again)</title><description>Duplicate within the feed</description><link>https://feeds.sample.test/circulars/green-bonds-101.html</link><pubDate>15 Dec, 2026 +0530</pubDate></item>
+</channel></rss>

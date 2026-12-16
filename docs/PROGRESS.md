@@ -739,6 +739,23 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 37 browser checks (the watcher account against the database API before any code uses it; switching on needs a terms date; https only; duplicates; archive and Show archived; topics with owner; history; clean-up; team refused; phone width and fonts);
     - lint, build, the security check and the earlier browser suites.
   - **Not done:** the watcher's job account on live is created in 24b, when there is a job to use it.
+- **Prompt 24b (16 Dec 2026): Outside watcher: fetch, dedupe and keyword filter (no AI).** Migration 024; new package fast-xml-parser (approved 16 Dec 2026).
+  - **The daily job:** `.github/workflows/daily-watch.yml` runs `scripts/watcher/daily-watch.ts` every day at about 07:19 India time (and by hand, with a "simulate bad feed" switch). The logic is in `src/lib/watcherJob.ts`. It signs in as the watcher's own account, reads the switched-on sources that have a terms date, and for each one:
+    - reads the site's robots rules and obeys them; where the site blocks the rules file itself (SEBI answers 530, RBI 418), it reads only the published feed and records that;
+    - fetches the feed once, naming the app, 30-second limit, 2 MB limit, at least 5 seconds between requests to one site;
+    - reads RSS 2.0, RSS 1.0 or Atom; dates in SEBI's style ("15 Dec, 2026 +0530") and RBI's (no time zone: read as India time);
+    - keeps entries where a topic keyword appears as a whole word or phrase (or its plain plural) in the title or the feed's description;
+    - stores link, title, date and at most 300 characters of plain-text extract; never the article. A link already stored is refused by the database and counted as seen, so each item appears once;
+    - writes one status line: entries in the feed, newest entry date, new items, whether the rules file was blocked, and an outcome (ok, quiet, blocked, fetch failed, bad feed). A malformed feed saves nothing;
+    - then runs the clean-up from 24a.
+  - **Source health:** the `source_health` view now gives a plain state per source: Failing (latest run failed, or no run for 26 hours), Quiet (newest entry older than 4 days for daily sources, 10 for weekly, judged over all runs so an empty feed counts), Working, Not run yet, Off. "Last worked" is the latest success over all runs.
+  - **Screens:** Admin → Outside watcher starts with **Sources health**: a swim-lane board of switched-on sources (state columns × area lanes) and a table (last run, last worked, newest item, in feed / new, what happened). The Monday review shows management a warning for each failing or quiet source, or one quiet line when all work. The team sees none of it.
+  - **Checks:**
+    - 2,273 database checks (22 new: what a run line may hold, each state, last success kept after a failure, quiet over all runs, late, team and rate job refused);
+    - 457 unit tests (26 new: saved sample feeds in `src/lib/watcher-fixtures` (invented, no real feed text) including a malformed feed, an empty feed, a web page, an entity-declaring feed; both date styles; robots rules; whole-word matching; whole runs: items once, malformed, quiet, blocked, site errors, simulate; health wording and warnings);
+    - 26 browser checks running the real job against the local database: items appear once, malformed feed records an error and saves nothing, silent source and stopped job warn, team sees nothing, phone width;
+    - the real SEBI and RBI feeds (downloaded 16 Dec 2026, not stored) parse fully with correct dates and extracts under 300 characters;
+    - lint, build (the XML reader is not in the app bundle), the security check and the earlier browser suites.
 
 ## Decisions
 
@@ -789,6 +806,10 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Watcher sources (Prompt 24a):** only official feeds whose address was confirmed on the publisher's own feeds page; nothing guessed. A source is switched on only after someone records the date its terms were checked.
 - **Watcher clean-up keeps the no-delete rule (Prompt 24a):** archive and clear text after 30 days (items marked not relevant) and 90 days (decided proposals), instead of deleting. Chosen by the team on 16 Dec 2026.
 - **Compliance proposals (Prompt 24a):** any management user may accept or reject them; never applied automatically.
+- **Robots rules (Prompt 24b):** obeyed whenever they can be read. Where a site blocks its rules file, the watcher still reads the published RSS feed (published for readers) and shows "rules file blocked". Chosen 16 Dec 2026.
+- **XML reader (Prompt 24b):** fast-xml-parser 5.x (MIT; brings six small helper packages). Used only by the GitHub job, never in the app.
+- **Quiet (Prompt 24b):** judged by the newest entry date: daily sources after 4 days, weekly after 10. A failed fetch is an error at once; no run for 26 hours is Failing.
+- **Matching (Prompt 24b):** whole words or phrases, any case, plain plurals included, in the title and the feed's description; extract at most 300 characters.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -1049,6 +1070,25 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 108. **Mauritius (SEM, FSC) and GST/TDS/ROC portals have no confirmed feed** (AI plan section 7). The compliance calendar stays manual for these.
 109. **Starter topics are the builder's guess from the AI plan.** The SPOC should review the keywords: too broad ("esg", "sem") brings noise; too narrow misses items.
 110. **Archived items keep their link for ever** so they are never fetched twice. At a few hundred bytes each this stays small, but check the database size in the monthly check.
+
+### Notes from Prompt 24b (outside watcher fetch; for the team)
+
+111. **SEBI and RBI block their robots rules file** for automated readers. The watcher reads only their published feeds; if either site starts refusing the feed, switch the source off rather than work around it.
+112. **RBI's feed descriptions hold the whole notice.** Only 300 characters are kept, but keyword matching uses the whole text, so RBI may match more than SEBI (whose descriptions repeat the title).
+113. **Keyword noise.** On 16 Dec 2026 the real SEBI feed (30 entries) matched once and the RBI feeds not at all with a test list; the starter topics need the SPOC's review (issue 109) once the job runs.
+114. **"API" sources are not read yet;** only RSS and Atom. An API source shows Failing with that reason.
+115. **GitHub stops scheduled jobs after 60 days without a commit.** The Workspace shows Failing ("No run since …") after 26 hours, as for the rate job.
+
+## Check by hand (Prompt 24b)
+
+1. Run migration 024 on ecube-test, then ecube-live.
+2. Set up the watcher's job account and two GitHub secrets (`docs/DEPLOYMENT.md`, section 11). Use a different password from the rate job.
+3. With ECube, read the SEBI and RBI terms; fill **Terms checked on** and switch on one source.
+4. Run **Outside watcher** from the Actions tab: it turns green. Admin → Outside watcher → Sources health shows the source as Working with counts and "Rules file blocked by the site".
+5. Run it again: the "new" count is 0 (items appear once).
+6. Run it with **simulate bad feed**: the source shows Failing; the Monday review shows a warning. Run it normally again: Working, and the warning goes.
+7. In the Supabase table editor, open `external_items`: each row has a link, title, date and a short extract (or none), never a whole article.
+8. Sign in as team: no watcher warning on any page.
 
 ## Check by hand (Prompt 24a)
 

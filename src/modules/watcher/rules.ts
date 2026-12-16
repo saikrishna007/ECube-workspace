@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formatDate, formatDateTime, toDateKey } from '../../lib/format';
 import { copy } from '../../copy/en';
 import { describeError } from '../../lib/records';
 
@@ -82,4 +83,44 @@ export function watcherErrorMessage(error: unknown): string {
 /** "Archived 2 old items and 1 old proposal." */
 export function cleanUpText(result: { items: number; proposals: number }): string {
   return result.items + result.proposals === 0 ? copy.watcher.cleanUp.nothing : copy.watcher.cleanUp.done(result.items, result.proposals);
+}
+
+// ---------- Source health (Prompt 24b) ----------
+
+export const HEALTH_STATES = ['failing', 'quiet', 'working', 'not_run', 'off'] as const;
+export type HealthState = (typeof HEALTH_STATES)[number];
+
+/** What source_health says about one source (migration 024). */
+export type Health = {
+  state: HealthState;
+  ran_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+  items_last_run: number | null;
+  entries_seen: number | null;
+  newest_entry_at: string | null;
+  robots_blocked: boolean | null;
+  outcome: string | null;
+  late: boolean | null;
+};
+
+const h = copy.watcher.health;
+
+/** One plain sentence on how a source is doing. */
+export function healthText(health: Health | null, enabled: boolean): string {
+  if (!enabled) return h.offText;
+  if (!health || !health.ran_at) return h.notRunText;
+  if (health.late) return h.lateText(formatDateTime(health.ran_at));
+  if (health.state === 'failing') return h.failingText(formatDateTime(health.ran_at), health.last_error ?? h.unknownError);
+  if (health.state === 'quiet') {
+    return health.newest_entry_at ? h.quietSince(formatDate(toDateKey(new Date(health.newest_entry_at)))) : h.quietNever;
+  }
+  return h.workingText(formatDateTime(health.ran_at), health.entries_seen ?? 0, health.items_last_run ?? 0);
+}
+
+/** Dashboard warnings for management: each failing or quiet switched-on source. */
+export function watcherWarnings(rows: { name: string; health: Health | null; enabled: boolean }[]): { key: string; text: string }[] {
+  return rows
+    .filter((r) => r.enabled && r.health && (r.health.state === 'failing' || r.health.state === 'quiet'))
+    .map((r) => ({ key: r.name, text: `${r.name}: ${healthText(r.health, r.enabled)}` }));
 }
