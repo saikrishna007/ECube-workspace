@@ -61,6 +61,7 @@ npm run test:db
 | 023_outside_watcher.sql | not yet | not yet |
 | 024_watcher_fetch.sql | not yet | not yet |
 | 025_watcher_ai.sql | not yet | not yet |
+| 026_outside_inbox.sql | not yet | not yet |
 
 ## Sample data (test project only)
 

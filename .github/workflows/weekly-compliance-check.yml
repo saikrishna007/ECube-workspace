@@ -1,0 +1,69 @@
+# Weekly compliance check (Prompt 24d).
+#
+# Every Monday at about 07:41 India time (02:11 UTC), and whenever started by
+# hand from the Actions tab, this looks at the source link of each compliance
+# item that is not filed. It reads the page once, only where the site's
+# robots rules allow it, and records the date words found on it. When they
+# differ from last week's, it saves a pending "due date change" suggestion in
+# the Outside changes inbox. It never changes a due date: management checks
+# the source and types the date when accepting.
+#
+# It signs in as the watcher's own job account (migration 023), which sees
+# only each item's id and link, never titles, due dates or notes.
+#
+# Uses the same four repository secrets as the daily watcher
+# (docs/DEPLOYMENT.md, "Outside watcher"): SUPABASE_URL, SUPABASE_ANON_KEY,
+# WATCH_AGENT_EMAIL, WATCH_AGENT_PASSWORD.
+name: Weekly compliance check
+
+on:
+  schedule:
+    - cron: '11 2 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: weekly-compliance-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/watcher
+            src/lib/watcherJob.ts
+            src/lib/watcherAi.ts
+            src/lib/complianceCheck.ts
+            src/ai/provider.ts
+            src/ai/runners.ts
+            src/ai/outside.ts
+            src/copy/en.ts
+            package.json
+            package-lock.json
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install the XML reader and the reply checker only
+        run: |
+          xml=$(node -p "require('./package-lock.json').packages['node_modules/fast-xml-parser'].version")
+          zod=$(node -p "require('./package-lock.json').packages['node_modules/zod'].version")
+          mkdir -p /tmp/watch && cd /tmp/watch && npm init -y >/dev/null
+          npm install --no-audit --no-fund --ignore-scripts "fast-xml-parser@${xml}" "zod@${zod}"
+          ln -s /tmp/watch/node_modules "$GITHUB_WORKSPACE/node_modules"
+
+      - name: Check the compliance source pages
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          WATCH_AGENT_EMAIL: ${{ secrets.WATCH_AGENT_EMAIL }}
+          WATCH_AGENT_PASSWORD: ${{ secrets.WATCH_AGENT_PASSWORD }}
+        run: node scripts/watcher/weekly-compliance-check.ts

@@ -249,6 +249,12 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **J14. The Cloudflare token for the watcher (Prompt 24c).** Stored only as the GitHub secret CF_AI_TOKEN, with the account ID as CF_ACCOUNT_ID; never in the repository, never logged. It should be a token that can only run Workers AI (`docs/DEPLOYMENT.md`, section 11). Logs hold feature, model, outcome, time and attempts only, never the text. **Fixed** (the token itself is made by ECube: check by hand).
 
+**J15. Deciding outside suggestions (Prompt 24d).** `decide_outside_proposal` runs with the owner's rights (it must create tasks for other people and edit notes), so it checks for itself: management only, the suggestion is locked and must still be pending, every target record must exist and be live, and text lengths are limited. A suggestion's status can change only through this function (a session flag only it sets); its result and reason cannot be changed afterwards. Every decision and change is in the history. **Fixed** (database checks).
+
+**J16. Humans in every compliance step (Prompt 24d).** The weekly check can only record what it found and make a pending suggestion; it cannot change a compliance item. A due date changes only when management accepts, ticks "I have read the source" and types the date; the AI's or page's date words are never filled in. **Fixed** (database and browser checks).
+
+**J17. What the watcher account can see (Prompt 24d).** `watcher_compliance_sources` gives the watcher only the id, source link and last dates of live, unfiled compliance items; it cannot read titles, notes or owners, or any other table. It reads pages only where the site's robots rules allow it, and never works around a block. **Fixed** (database checks).
+
 ## P. Before go-live
 
 **P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.

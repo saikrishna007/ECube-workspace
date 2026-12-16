@@ -17,6 +17,8 @@ import { BarChart } from '../../ui/BarChart';
 import { copy } from '../../copy/en';
 import { RateHealth, useRateSourceLine } from '../rates/RateHealth';
 import { WatcherHealth } from '../watcher/WatcherHealth';
+import { useDecidedInWeek, usePendingCount } from '../outside/api';
+import { weekOf } from '../outside/rules';
 import {
   useCash,
   useCompliance,
@@ -469,12 +471,62 @@ function ComplianceWidget() {
   );
 }
 
-// ---------- Outside changes (placeholder) ----------
+// ---------- Outside changes this week (verified only) ----------
+
+const OUTSIDE_SHOWN = 5;
 
 function OutsideWidget() {
+  const monday = weekOf(new Date());
+  const week = useDecidedInWeek(monday);
+  const pending = usePendingCount();
+  const verified = (week.data ?? []).filter((p) => p.status === 'accepted' || p.status === 'edited');
   return (
-    <Widget title={t.outside.title} source={t.outside.source}>
-      <p className="ui-muted">{t.outside.body}</p>
+    <Widget
+      title={t.outside.title}
+      source={t.outside.source(formatDateTime(new Date()))}
+      actions={
+        <Link className="ui-link" to="/outside/digest">
+          {t.outside.digest}
+        </Link>
+      }
+    >
+      {week.isPending ? (
+        <Loading />
+      ) : week.isError ? (
+        <ErrorMessage message={t.loadError} onRetry={() => void week.refetch()} />
+      ) : (
+        <>
+          <StatTiles
+            label={t.outside.title}
+            items={[
+              { label: copy.outsideInbox.digest.tiles.verified, value: count(verified.length), tone: verified.length > 0 ? 'success' : undefined, to: '/outside/digest' },
+              {
+                label: copy.outsideInbox.digest.tiles.waiting,
+                value: count(pending.data ?? 0),
+                tone: (pending.data ?? 0) > 0 ? 'warning' : undefined,
+                to: '/outside/inbox',
+              },
+            ]}
+          />
+          {verified.length === 0 ? (
+            <p className="ui-muted">{t.outside.none}</p>
+          ) : (
+            <div className="ui-stack" role="list">
+              {verified.slice(0, OUTSIDE_SHOWN).map((p) => (
+                <div role="listitem" key={p.id}>
+                  <a className="ui-link" href={p.item.link} target="_blank" rel="noopener noreferrer">
+                    {p.item.title ?? copy.outsideInbox.kinds[p.kind]}
+                  </a>{' '}
+                  <span className="ui-muted">· {copy.outsideInbox.statuses[p.status]}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="ui-muted">
+            {t.outside.pending(pending.data ?? 0)} <Link className="ui-link" to="/outside/inbox">{t.outside.open}</Link>
+          </p>
+        </>
+      )}
     </Widget>
   );
 }

@@ -191,7 +191,7 @@ To stop the job, disable the workflow in the Actions tab, or archive the job acc
 
 A GitHub Actions job (`.github/workflows/daily-watch.yml`) reads each **switched-on** source every morning at about 07:19 India time, keeps entries that mention a watch topic, and adds them (link, title, date, short extract) to the database. When AI is on, it also asks for a short summary of each new item and saves a pending suggestion for management (steps 8 to 10). It signs in as the watcher's **own** job account, never the exchange rate job's, and never the service role key. Do these steps on ecube-test first, then on ecube-live.
 
-1. **Migrations 023, 024 and 025** must be applied (section 2).
+1. **Migrations 023, 024, 025 and 026** must be applied (section 2).
 2. **Check each feed's terms** with ECube (SEBI, RBI). In Admin → Outside watcher, edit the source, fill **Terms checked on**, note what the terms say, and tick **Switched on**. Until then the job reads nothing.
 3. **Name the watcher account** (email sign-in is already on from section 10). Use another address you control, for example `ecube.admin+watcher@gmail.com`. In the SQL editor (as the project owner):
 
@@ -208,6 +208,8 @@ A GitHub Actions job (`.github/workflows/daily-watch.yml`) reads each **switched
 8. **A Cloudflare token for the watcher:** in Cloudflare, **My Profile** (or **Manage account**), **API Tokens**, **Create Token**, then the **Workers AI** template (it grants Workers AI rights only, which is what running a model needs). Name it `ECube watcher AI` and limit it to the ECube account. Copy the token once. Do not reuse a token with wider rights.
 9. **Two more GitHub secrets:** `CF_ACCOUNT_ID` (the account ID shown on the Cloudflare dashboard's right-hand side) and `CF_AI_TOKEN` (the token from step 8). Without them the job still runs, and each new item gets a suggestion with only its title and link.
 10. **Switch AI on** in Admin → Settings → AI (if not already on). In its **Outside watcher** part, check calls per day (50) and the mode ("One model"). Run the job once: the log ends with "AI: X summarised, Y not relevant, Z not summarised". Check a few suggestions against their sources before relying on them.
+
+11. **Weekly compliance check** (`.github/workflows/weekly-compliance-check.yml`, Prompt 24d): needs migration 026 and the same four secrets as steps 3 to 5 (no AI secrets). It runs every Monday at about 07:41 India time. To run it by hand: **Actions**, **Weekly compliance check**, **Run workflow**. The log ends with "N compliance link(s) checked: X with changed dates (suggestion saved), Y the same, Z checked for the first time, B to check by hand, F not read." Suggestions appear in **Outside changes**; nothing changes until management accepts. A run within an hour of the last one cannot record its results (the log says "result(s) could not be recorded"); wait an hour.
 
 If a site starts refusing the job (answers 403 or 418), the source shows Failing with "The site answered …". Do not work around a block: switch the source off and check the site's terms again. GitHub turns off scheduled jobs after 60 days with no commit; re-enable it in the Actions tab. To stop the watcher, disable the workflow, or archive its account (`update public.agent_accounts set deleted_at = now() where job = 'watcher';`).
 

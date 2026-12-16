@@ -7,6 +7,8 @@ describe('menu', () => {
   it('shows Admin to management only', () => {
     expect(links('management')).toContain('/admin');
     expect(links('team')).not.toContain('/admin');
+    expect(links('management')).toContain('/outside');
+    expect(links('team')).not.toContain('/outside');
   });
   it('keeps Weekly log, Meetings and the Monday review out of the team menu', () => {
     expect(links('team')).not.toContain('/dashboard');

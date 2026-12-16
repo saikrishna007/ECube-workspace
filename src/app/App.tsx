@@ -26,6 +26,7 @@ const DashboardPage = lazy(() => import('../modules/dashboard/DashboardPage').th
 const SearchPage = lazy(() => import('../modules/search/SearchPage').then((m) => ({ default: m.SearchPage })));
 const PastePage = lazy(() => import('../modules/suggestions/PastePage').then((m) => ({ default: m.PastePage })));
 const SuggestionsPage = lazy(() => import('../modules/suggestions/SuggestionsPage').then((m) => ({ default: m.SuggestionsPage })));
+const OutsidePage = lazy(() => import('../modules/outside/OutsidePage').then((m) => ({ default: m.OutsidePage })));
 const AdminPage = lazy(() => import('../modules/admin/AdminPage').then((m) => ({ default: m.AdminPage })));
 
 function Lazy({ children }: { children: ReactNode }) {
@@ -86,6 +87,16 @@ export function App() {
             <RequireManagement title={copy.nav.admin}>
               <Lazy>
                 <AdminPage />
+              </Lazy>
+            </RequireManagement>
+          }
+        />
+        <Route
+          path="/outside/*"
+          element={
+            <RequireManagement title={copy.nav.outside}>
+              <Lazy>
+                <OutsidePage />
               </Lazy>
             </RequireManagement>
           }

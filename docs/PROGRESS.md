@@ -772,6 +772,21 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 28 browser checks running the real job against the local database with a fake model: AI off, a summary, a not-relevant item, an invented date refused, the limit, nothing applied, the team sees no suggestions, the settings part (desktop and phone), cheap model first;
     - the evaluation above against the real Cloudflare models; lint, build (no watcher AI code in the app bundle), the security check and the earlier browser suites.
 
+- **Prompt 24d (16 Dec 2026): Outside changes inbox and weekly compliance check.** Migration 026; no new package.
+  - **Inbox (management only):** a new menu item, **Outside changes**, with three tabs.
+    - **To check:** each pending suggestion shows its label ("AI summary: check the source.", "Not summarised: read the source." or "Dates on the source page changed: check the source."), the source link (opens in a new tab), the fetched and published dates, the matched record (a link), and the AI's summary, areas, suggested step, date words as written (marked "not checked"), questions to check and confidence. Accept and Reject buttons.
+    - **Accept** opens a form with the suggestion's own words, which can be changed: add a note to a record, create a task, or (for a due date change) change the compliance item's due date. Anything changed is recorded as "edited". A note goes to the matched record (a compliance item's or company's notes, or a log entry on a deal); with no match, the person picks a compliance item or deal. A task's owner is the person accepting unless changed, with no due date; the AI's date words are shown beside the field, never filled in. A new due date is always typed by the person. Compliance suggestions (and any due date change) need "I have read the source" ticked, and show "read the official source before accepting. This is not legal advice."
+    - **Reject** asks for an optional reason and changes nothing else.
+    - **All decisions:** a swim-lane board of the last 90 days: columns To check / Accepted / Edited and accepted / Rejected, a lane for each kind.
+    - **Weekly digest:** Monday to Sunday (India time), with previous and next week: verified changes with who decided, when, what changed and the source; counts (verified, rejected, waiting now); a bar chart of verified and rejected per week for the last 8 weeks, with a table view; print.
+  - **Deciding happens only in the database** (`decide_outside_proposal`): management only, the suggestion is locked, a decided one is refused ("Someone has already decided this"), and the status cannot be changed any other way. Each decision and each change it makes is in the history, with who and when. A due date change also stamps who verified the compliance item. Rate changes are left out for now: such a suggestion can become a note or a task, or be rejected.
+  - **Weekly compliance check:** a GitHub job (`.github/workflows/weekly-compliance-check.yml`, Mondays about 07:41 India time) signs in as the watcher's account and, for each live compliance item with a source link that is not filed, reads the page where the site's robots rules allow it. It notes the full dates written on the page (for example "20 January 2027" or "20/01/2027"; text in scripts is ignored). When the set of dates differs from the last good check, it makes one pending **due date change** suggestion listing the dates added and removed. It never changes a due date. A site whose rules refuse, or that does not answer, is recorded as "check by hand". At most one check per item per hour. The watcher can see only each item's id and link.
+  - **Monday review:** the placeholder widget is now **Outside changes this week (verified only)**: verified count, waiting count, up to five verified changes with their source links, and links to the inbox and digest.
+  - **Checks:**
+    - 2,425 database checks (96 new: compliance check outcomes first, too soon, same, blocked, changed; the planted date change is proposed and not applied; rejecting changes nothing and is in the history; accepting with a typed date applies it and records the verifier; notes, tasks and log entries; a decided suggestion cannot be decided again or have its result changed; team, rate job and watcher refused; the new table and views in the access matrix);
+    - 496 unit tests (20 new: date finding on pages, the compliance job's messages, form defaults, accept versus edit, error messages, India-time weeks);
+    - 39 browser checks running the real weekly job against the local database: planted change proposed and not applied; robots refusal left to check by hand; reject changes nothing; accept needs the tick and a typed date, then applies; a task for the team member; board, digest and widget; team cannot open the inbox or see the menu item, and the database refuses them; phone width; text 12px or more;
+    - lint, build, the security check and the earlier browser suites.
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -829,6 +844,10 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Watcher models (Prompt 24c):** both modes built and tested; one model is the starting mode (same result, fewer calls); cheap model first can be chosen in Settings.
 - **Watcher areas (Prompt 24c):** the starter list of eight: BRSR and ESG clients; green and sustainable finance mandates; SEM and Mauritius listings; fund raising and investors; foreign investment (FEMA) clients; CSR advisory; ECube's own filings (GST, TDS, ROC); exchange rates and lending.
 - **When AI cannot summarise (Prompt 24c):** the item still gets a pending suggestion with its title and link, so nothing is lost.
+- **Weekly compliance check (Prompt 24d):** reads each compliance item's source page where the site's robots rules allow it, and suggests a check only when the dates written on the page change. Sites that block it show "check by hand". Chosen by the team on 16 Dec 2026.
+- **Rate changes (Prompt 24d):** left out for now.
+- **Where an accepted note goes (Prompt 24d):** the matched record (a compliance item's or company's notes; a log entry on a deal). With no match, the person picks a record.
+- **Task owner and date (Prompt 24d):** the person accepting picks; it starts as themselves with no due date. The AI's date words are shown beside the field, never filled in.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -1105,6 +1124,26 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 118. **Long notices are read from their opening only** (the first 3,000 characters of the feed text). The monetary policy press conference was missed because its text opens with the list of participants. Such items are stored and marked not relevant; the Watcher screen (24d) should let management see items marked not relevant.
 119. **The AI must be switched on** in Admin → Settings for the watcher to summarise; until then every new item gets a title-and-link suggestion. A Cloudflare token that can only run Workers AI is needed as a GitHub secret.
 120. **The watcher's calls count towards the calls for everyone** (300 a day). At 50 watcher calls a day, the team keeps at least 250.
+
+### Notes from Prompt 24d (outside changes inbox; for the team)
+
+121. **Most official pages cannot be read automatically.** SEBI's and RBI's sites block their robots rules file, so their compliance links are reported as "check by hand" every Monday. PDFs and pages built by scripts are reported as not a web page or read with no dates. The check helps only for plain pages that allow it.
+122. **Only full dates are noticed** (day, month and year). "By the end of the quarter" or "30 days after" is not; a page with more than 60 dates keeps 60 of them (in alphabetical order of the words), so a change beyond those can be missed.
+123. **A page that adds an unrelated date** (a news line, a footer) also makes a suggestion. Reject it with a reason; the next check compares with the new set.
+124. **Items the AI marked not relevant** (Prompt 24c, issue 118) are not shown in the inbox yet; they can be read in the Supabase table editor. A view for them is a later step.
+125. **Suggestions are kept, not archived,** after a decision. The board shows the last 90 days; the digest any week.
+
+## Check by hand (Prompt 24d)
+
+1. Run migration 026 on ecube-test, then ecube-live.
+2. Sign in as management: the menu has **Outside changes** under Management. Sign in as team: it is not there, and typing `/outside` sends you home with a note.
+3. In the test project's SQL editor, give the sample GST return a source link you control (or keep `https://example.com/sample-gst`), then run **Weekly compliance check** from the Actions tab. The log says "1 checked for the first time" (or "to check by hand" where the site refuses).
+4. Change a date on that page (or, on ecube-test, change the stored check's dates in the table editor) and wait an hour, then run it again: the inbox has one "Due date change" suggestion with the dates added and removed. **The compliance item's due date has not changed.**
+5. Accept it: the button stays off until "I have read the source" is ticked, and the new due date must be typed. After accepting, the compliance item shows the new date, a note with the old and new dates and the source link, and you as the verifier.
+6. Reject another suggestion with a reason: nothing else changes; the board shows it under Rejected.
+7. Accept an AI suggestion as a task for someone else: it appears in their task list, tagged outside, with no due date.
+8. Weekly digest: this week's verified changes, counts and the 8-week chart; "Show as table" gives the same numbers. Monday review: the **Outside changes this week (verified only)** widget matches.
+9. On a phone: the inbox, digest and accept form are usable without sideways scrolling.
 
 ## Check by hand (Prompt 24c)
 

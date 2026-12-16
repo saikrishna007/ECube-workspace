@@ -163,6 +163,14 @@ textarea {
   color: var(--c-info);
 }
 
+/* A tag-coloured line of text that wraps (for longer warnings). */
+.ui-tag--block {
+  display: block;
+  white-space: normal;
+  border-radius: var(--radius-sm);
+  padding: var(--sp-1) var(--sp-2);
+}
+
 /* ---------- Messages ---------- */
 .ui-message {
   display: flex;

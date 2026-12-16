@@ -25,7 +25,7 @@ export const EXTRACT_MAX = 300;
 const TITLE_MAX = 500;
 const LINK_MAX = 1000;
 const MAX_BYTES = 2 * 1024 * 1024;
-const TIMEOUT_MS = 30_000;
+export const TIMEOUT_MS = 30_000;
 /** At least this long between two requests to the same site. */
 export const HOST_GAP_MS = 5_000;
 const MAX_CRAWL_DELAY_MS = 60_000;
@@ -329,13 +329,13 @@ export type WatchResult = {
   logged: boolean;
 };
 
-const shortError = (e: unknown) => {
+export const shortError = (e: unknown) => {
   const text = e instanceof Error ? (e.name === 'TimeoutError' || e.name === 'AbortError' ? 'no answer in 30 seconds' : e.message) : String(e);
   return text.replace(/\s+/g, ' ').slice(0, 160);
 };
 
 /** Reads a reply, refusing anything larger than the limit. */
-async function readCapped(res: Response): Promise<string | null> {
+export async function readCapped(res: Response): Promise<string | null> {
   const declared = Number(res.headers.get('content-length') ?? '0');
   if (declared > MAX_BYTES) return null;
   const buf = new Uint8Array(await res.arrayBuffer());
@@ -349,10 +349,10 @@ async function readCapped(res: Response): Promise<string | null> {
   }
 }
 
-type Deps = { fetch: Fetch; env: WatchEnv; now: Date; sleep?: (ms: number) => Promise<void> };
+export type Deps = { fetch: Fetch; env: WatchEnv; now: Date; sleep?: (ms: number) => Promise<void> };
 
 /** Polite access to sites: robots rules once per site, and a gap between requests. */
-function politeClient(deps: Deps) {
+export function politeClient(deps: Deps) {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   const lastAt = new Map<string, number>();
   const gapFor = new Map<string, number>();
@@ -530,18 +530,14 @@ const AI_STOP_TEXT: Record<string, string> = {
 };
 
 /** Runs the watcher once. Never throws; the result says what happened. */
-export async function runWatcher(deps: Deps): Promise<WatchResult> {
+/** Signs in as the watcher's job account (never the service role). Shared by the daily and weekly jobs. */
+export async function signInWatcher(deps: Deps): Promise<{ ok: true; url: string; key: string; token: string } | { ok: false; message: string }> {
   const { env } = deps;
   const url = (env.SUPABASE_URL ?? '').replace(/\/+$/, '');
   const key = env.SUPABASE_ANON_KEY ?? '';
-  const fail = (message: string): WatchResult => ({ ok: false, message, reports: [], logged: false });
-
   const missing = (['SUPABASE_URL', 'SUPABASE_ANON_KEY', 'WATCH_AGENT_EMAIL', 'WATCH_AGENT_PASSWORD'] as const).filter((k) => !env[k]);
-  if (missing.length > 0) return fail(`Not set up: missing ${missing.join(', ')}.`);
-  if (!/^https?:\/\//.test(url)) return fail('Not set up: SUPABASE_URL must start with https://.');
-
-  // 1. Sign in as the watcher's job account.
-  let token: string;
+  if (missing.length > 0) return { ok: false, message: `Not set up: missing ${missing.join(', ')}.` };
+  if (!/^https?:\/\//.test(url)) return { ok: false, message: 'Not set up: SUPABASE_URL must start with https://.' };
   try {
     const res = await deps.fetch(`${url}/auth/v1/token?grant_type=password`, {
       method: 'POST',
@@ -550,11 +546,22 @@ export async function runWatcher(deps: Deps): Promise<WatchResult> {
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const body = (await res.json().catch(() => ({}))) as { access_token?: unknown };
-    if (!res.ok || typeof body.access_token !== 'string') return fail(`Could not sign in as the watcher account (answer ${res.status}).`);
-    token = body.access_token;
+    if (!res.ok || typeof body.access_token !== 'string') return { ok: false, message: `Could not sign in as the watcher account (answer ${res.status}).` };
+    return { ok: true, url, key, token: body.access_token };
   } catch (e) {
-    return fail(`Could not reach the database to sign in: ${shortError(e)}.`);
+    return { ok: false, message: `Could not reach the database to sign in: ${shortError(e)}.` };
   }
+}
+
+export async function runWatcher(deps: Deps): Promise<WatchResult> {
+  const { env } = deps;
+  const url = (env.SUPABASE_URL ?? '').replace(/\/+$/, '');
+  const key = env.SUPABASE_ANON_KEY ?? '';
+  const fail = (message: string): WatchResult => ({ ok: false, message, reports: [], logged: false });
+
+  const signed = await signInWatcher(deps);
+  if (!signed.ok) return fail(signed.message);
+  const token = signed.token;
   const headers = { apikey: key, authorization: `Bearer ${token}`, 'content-type': 'application/json', prefer: 'return=minimal' };
 
   // 2. Switched-on sources and the topics.

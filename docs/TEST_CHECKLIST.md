@@ -251,6 +251,21 @@ Across modules:
 | 8o.6 | With watcher calls per day at 1 and two new items, the second gets a title-and-link suggestion and the job's message says the limit was reached. | [ ] | — |
 | 8o.7 | Team: Admin → Settings does not open; no suggestion is visible. | — | [ ] |
 
+## 8p. Outside changes inbox and weekly compliance check
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8p.1 | **Outside changes** is in the menu under Management. | [ ] | not shown |
+| 8p.2 | Typing `/outside` opens the inbox. | [ ] | sent home with a note |
+| 8p.3 | Each suggestion shows its label, source link, fetched date, matched record and (for AI ones) the summary marked as AI. | [ ] | — |
+| 8p.4 | A planted date change on a compliance source page gives one "Due date change" suggestion; the due date itself is unchanged. | [ ] | — |
+| 8p.5 | Accepting a due date change needs "I have read the source" and a typed date; afterwards the item shows the new date, a note with the source, and you as verifier. | [ ] | — |
+| 8p.6 | Rejecting changes nothing else; the reason is kept. | [ ] | — |
+| 8p.7 | An accepted task for a team member appears in their tasks, tagged outside. | [ ] | [ ] sees it |
+| 8p.8 | All decisions board: columns by decision, lanes by kind. Weekly digest: verified list, counts and 8-week chart with table view. | [ ] | — |
+| 8p.9 | Monday review widget "Outside changes this week (verified only)" matches the digest. | [ ] | — |
+| 8p.10 | A source whose robots rules refuse is reported as "check by hand" in the job log. | [ ] | — |
+
 ## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
 
 Load `supabase/seed/013_sample_management.sql` on the test project first.

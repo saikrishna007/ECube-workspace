@@ -1156,7 +1156,10 @@ select pg_temp.check('every function that mentions the four tables has been revi
     where p.pronamespace = 'public'::regnamespace
       and p.prosrc ~ '(investor_conversations|candidates|compliance_items|ei_disbursements)'
       -- watcher_match_text (025): nobody signed in may call it; it only runs inside the items trigger.
-      and p.proname not in ('reassign_counts', 'reassign_owner', 'search_all', 'export_rows', 'watcher_match_text')));
+      -- external_items_match (026) is that trigger. decide_outside_proposal, watcher_compliance_sources and
+      -- watcher_record_compliance_check (026) refuse the team: checked in the 026 section.
+      and p.proname not in ('reassign_counts', 'reassign_owner', 'search_all', 'export_rows', 'watcher_match_text',
+        'external_items_match', 'decide_outside_proposal', 'watcher_compliance_sources', 'watcher_record_compliance_check')));
 
 create function pg_temp.team_sees_nothing(who text) returns void language plpgsql as $$
 declare v text;
@@ -2385,8 +2388,9 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check('023 management: content of a proposal is fixed',
   pg_temp.message_of($q$update public.external_proposals set payload = '{"text": "changed"}' where id = '00000000-0000-0000-0000-0000000009a1'$q$) = 'ECUBE_PROPOSAL_FIXED'
   and pg_temp.message_of($q$update public.external_proposals set kind = 'task' where id = '00000000-0000-0000-0000-0000000009a1'$q$) = 'ECUBE_PROPOSAL_FIXED');
-select pg_temp.check('023 management: decides a pending proposal',
-  pg_temp.affected($q$update public.external_proposals set status = 'rejected', reviewed_by = '00000000-0000-0000-0000-00000000000b', reviewed_at = now() - interval '9 days'
+select pg_temp.check('023 management: decides a pending proposal (since 026, through decide_outside_proposal); sent reviewer fields are ignored',
+  (public.decide_outside_proposal((select id from public.external_proposals where item_id = '00000000-0000-0000-0000-0000000001e2'), 'reject') ->> 'status') = 'rejected'
+  and pg_temp.affected($q$update public.external_proposals set reviewed_by = '00000000-0000-0000-0000-00000000000b', reviewed_at = now() - interval '9 days'
     where item_id = '00000000-0000-0000-0000-0000000001e2'$q$) = 1);
 select pg_temp.check('023 management: the reviewer and time are the database''s, not the ones sent',
   (select reviewed_by = '00000000-0000-0000-0000-00000000000a' and reviewed_at > now() - interval '1 minute'
@@ -2642,6 +2646,164 @@ select pg_temp.check('025 management: sees the watcher''s calls; cannot mark ite
 reset role;
 rollback to savepoint watcher_ai;
 
+-- ================= 026 outside changes inbox, decisions, weekly compliance check =================
+savepoint outside_inbox;
+insert into public.compliance_items (id, title, authority, due_date, owner_id, source_url) values
+  ('00000000-0000-0000-0000-00000000c026', 'Monthly GSTR-3B return', 'Sample GST Office', current_date + 10, '00000000-0000-0000-0000-00000000000a', 'https://example.org/gst/returns'),
+  ('00000000-0000-0000-0000-00000000c027', 'Filed sample return', 'Sample Office', current_date - 5, '00000000-0000-0000-0000-00000000000a', 'https://example.org/filed');
+update public.compliance_items set status = 'filed' where id = '00000000-0000-0000-0000-00000000c027';
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('026 watcher: adds feed items and suggestions as before',
+  pg_temp.affected($q$insert into public.external_items (id, source_id, link, title) values
+    ('00000000-0000-0000-0000-0000000026a1', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/i26-1', 'Green bond listed by Sample Solar Co'),
+    ('00000000-0000-0000-0000-0000000026a2', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/i26-2', 'GSTR filing portal notice'),
+    ('00000000-0000-0000-0000-0000000026a3', '00000000-0000-0000-0000-0000000005a1', 'https://example.org/i26-3', 'Nothing we know of')$q$) = 3
+  and pg_temp.affected($q$insert into public.external_proposals (id, item_id, kind, payload) values
+    ('00000000-0000-0000-0000-0000000026b1', '00000000-0000-0000-0000-0000000026a1', 'note', '{"summary": "x"}'),
+    ('00000000-0000-0000-0000-0000000026b2', '00000000-0000-0000-0000-0000000026a2', 'task', '{"suggested_action": "Read it"}'),
+    ('00000000-0000-0000-0000-0000000026b3', '00000000-0000-0000-0000-0000000026a3', 'note', '{}'),
+    ('00000000-0000-0000-0000-0000000026b4', '00000000-0000-0000-0000-0000000026a3', 'rate_change', '{}')$q$) = 4);
+select pg_temp.check('026 watcher: cannot add a compliance-check item directly, or read compliance items or checks',
+  pg_temp.refused($q$insert into public.external_items (source_id, compliance_item_id, link) values (null, '00000000-0000-0000-0000-00000000c026', 'https://example.org/x')$q$)
+  and pg_temp.rows_or_refused('select * from public.compliance_items') = 0
+  and pg_temp.rows_or_refused('select * from public.compliance_source_checks') = 0);
+select pg_temp.check('026 watcher: sees only the id, link and last dates of unfiled items with a link',
+  (select count(*) from public.watcher_compliance_sources() where id = '00000000-0000-0000-0000-00000000c026' and source_url = 'https://example.org/gst/returns' and last_dates is null) = 1
+  and not exists (select 1 from public.watcher_compliance_sources() where id = '00000000-0000-0000-0000-00000000c027'));
+select pg_temp.check('026 weekly check: the first look is recorded as first; a second within the hour is refused',
+  public.watcher_record_compliance_check('00000000-0000-0000-0000-00000000c026', array['20 January 2027', ' 20  January 2027 ', 'Last updated 5 Dec 2026']) = 'first'
+  and pg_temp.message_of($q$select public.watcher_record_compliance_check('00000000-0000-0000-0000-00000000c026', array['20 January 2027'])$q$) = 'ECUBE_CHECK_TOO_SOON');
+select pg_temp.check('026 weekly check: filed or unknown items are refused',
+  pg_temp.message_of($q$select public.watcher_record_compliance_check('00000000-0000-0000-0000-00000000c027', array['1 May 2027'])$q$) = 'ECUBE_CHECK_ITEM'
+  and pg_temp.message_of($q$select public.watcher_record_compliance_check(gen_random_uuid(), array['1 May 2027'])$q$) = 'ECUBE_CHECK_ITEM');
+reset role;
+update public.compliance_source_checks set checked_at = checked_at - interval '7 days';
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('026 weekly check: the same dates in another order are the same',
+  public.watcher_record_compliance_check('00000000-0000-0000-0000-00000000c026', array['Last updated 5 Dec 2026', '20 January 2027']) = 'same');
+reset role;
+update public.compliance_source_checks set checked_at = checked_at - interval '7 days';
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('026 weekly check: a site that blocks is recorded, and the last good dates are kept',
+  public.watcher_record_compliance_check('00000000-0000-0000-0000-00000000c026', null, 'The site''s robots rules do not allow this page.', true) = 'blocked'
+  and (select cardinality(last_dates) from public.watcher_compliance_sources() where id = '00000000-0000-0000-0000-00000000c026') = 2);
+reset role;
+update public.compliance_source_checks set checked_at = checked_at - interval '7 days';
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('026 weekly check: a planted date change is found',
+  public.watcher_record_compliance_check('00000000-0000-0000-0000-00000000c026', array['Last updated 5 Dec 2026', '27 January 2027']) = 'changed');
+reset role;
+create temp table planted as
+  select p.id from public.external_proposals p join public.external_items i on i.id = p.item_id
+  where i.compliance_item_id = '00000000-0000-0000-0000-00000000c026';
+grant select on planted to public;
+select pg_temp.check('026 planted change: one pending due date suggestion, matched to the item, with the dates added and removed',
+  (select count(*) from planted) = 1
+  and (select p.kind = 'date_change' and p.status = 'pending'
+          and p.payload -> 'dates_added' = '["27 January 2027"]'::jsonb and p.payload -> 'dates_removed' = '["20 January 2027"]'::jsonb
+          and i.matched_record = '{"table": "compliance_items", "id": "00000000-0000-0000-0000-00000000c026"}'::jsonb
+          and i.link like 'https://example.org/gst/returns#checked-%'
+       from public.external_proposals p join public.external_items i on i.id = p.item_id where p.id = (select id from planted)));
+select pg_temp.check('026 planted change: proposed, not applied: the due date and notes are unchanged, nothing verified',
+  (select due_date = current_date + 10 and notes is null and last_verified_at is null from public.compliance_items where id = '00000000-0000-0000-0000-00000000c026')
+  and (select string_agg(outcome, ',' order by checked_at) from public.compliance_source_checks where compliance_item_id = '00000000-0000-0000-0000-00000000c026') = 'first,same,blocked,changed');
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('026 team: cannot decide, see suggestions, the checks or the weekly counts, or ask for compliance links',
+  pg_temp.message_of(format($q$select public.decide_outside_proposal(%L, 'reject')$q$, (select id from planted))) = 'NOT_PERMITTED'
+  and pg_temp.rows_or_refused('select * from public.external_proposals') = 0
+  and pg_temp.rows_or_refused('select * from public.compliance_source_checks') = 0
+  and pg_temp.rows_or_refused('select * from public.compliance_check_latest') = 0
+  and pg_temp.rows_or_refused('select * from public.outside_changes_by_week') = 0
+  and pg_temp.message_of($q$select * from public.watcher_compliance_sources()$q$) = 'NOT_PERMITTED'
+  and pg_temp.message_of($q$select public.watcher_record_compliance_check('00000000-0000-0000-0000-00000000c026', array['1 May 2027'])$q$) = 'NOT_PERMITTED');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check('026 rate job: no compliance check, no decisions',
+  pg_temp.message_of($q$select * from public.watcher_compliance_sources()$q$) = 'NOT_PERMITTED'
+  and pg_temp.message_of(format($q$select public.decide_outside_proposal(%L, 'reject')$q$, (select id from planted))) = 'NOT_PERMITTED');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-000000000010');
+select pg_temp.check('026 watcher: cannot decide its own suggestions',
+  pg_temp.message_of(format($q$select public.decide_outside_proposal(%L, 'accept', '{"due_date": "2027-01-27"}')$q$, (select id from planted))) = 'NOT_PERMITTED');
+reset role;
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('026 management: sees the checks and the latest per item',
+  pg_temp.rows_of('select * from public.compliance_source_checks') = 4
+  and (select outcome from public.compliance_check_latest where compliance_item_id = '00000000-0000-0000-0000-00000000c026') = 'changed');
+select pg_temp.check('026 management: cannot decide by changing the status directly',
+  pg_temp.message_of(format($q$update public.external_proposals set status = 'accepted' where id = %L$q$, (select id from planted))) = 'ECUBE_PROPOSAL_USE_DECIDE');
+select pg_temp.check('026 decide: plain refusals (no date typed, a due date from a note, a rate change, no record, an unknown owner, a bad decision)',
+  pg_temp.message_of(format($q$select public.decide_outside_proposal(%L, 'accept')$q$, (select id from planted))) = 'ECUBE_DUE_DATE'
+  and pg_temp.message_of($q$select public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b1', 'accept', '{"apply_as": "date_change", "due_date": "2027-01-01"}')$q$) = 'ECUBE_APPLY_AS'
+  and pg_temp.message_of($q$select public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b4', 'accept')$q$) = 'ECUBE_APPLY_AS'
+  and pg_temp.message_of($q$select public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b3', 'accept', '{"note": "Read it"}')$q$) = 'ECUBE_PICK_RECORD'
+  and pg_temp.message_of($q$select public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b2', 'accept', '{"title": "Read it", "owner_id": "00000000-0000-0000-0000-000000000010"}')$q$) = 'ECUBE_TASK_OWNER'
+  and pg_temp.message_of($q$select public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b2', 'approve')$q$) = 'ECUBE_DECISION');
+reset role;
+select pg_temp.check('026 decide: the refusals changed nothing',
+  (select count(*) from public.external_proposals where status <> 'pending'
+     and (id::text like '00000000-0000-0000-0000-0000000026b%' or id = (select id from planted))) = 0
+  and (select due_date = current_date + 10 from public.compliance_items where id = '00000000-0000-0000-0000-00000000c026')
+  and not exists (select 1 from public.tasks where tag = 'outside'));
+create temp table counts_before as
+  select (select count(*) from public.activities) as acts, (select count(*) from public.tasks) as tasks,
+         (select count(*) from public.audit_log where table_name not in ('external_proposals')) as audits;
+grant select on counts_before to public;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('026 reject: records who and why, and changes nothing else',
+  (public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b1', 'reject', '{"reason": "Not about our work"}') ->> 'status') = 'rejected'
+  and pg_temp.message_of($q$select public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b1', 'accept', '{"note": "x"}')$q$) = 'ECUBE_PROPOSAL_DECIDED');
+reset role;
+select pg_temp.check('026 reject: no log entry, task or other record changed; the decision is in the audit log',
+  (select count(*) from public.activities) = (select acts from counts_before)
+  and (select count(*) from public.tasks) = (select tasks from counts_before)
+  and (select count(*) from public.audit_log where table_name not in ('external_proposals')) = (select audits from counts_before)
+  and (select status = 'rejected' and reviewed_by = '00000000-0000-0000-0000-00000000000a' and decision_note = 'Not about our work' and applied_record is null
+       from public.external_proposals where id = '00000000-0000-0000-0000-0000000026b1')
+  and exists (select 1 from public.audit_log where table_name = 'external_proposals' and record_id = '00000000-0000-0000-0000-0000000026b1'
+              and changed_by = '00000000-0000-0000-0000-00000000000a' and 'status' = any (changed_fields)));
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('026 accept the planted change: the person types the date; it is applied only now',
+  (public.decide_outside_proposal((select id from planted), 'edit', '{"due_date": "2027-01-27", "note": "Checked on the portal."}') ->> 'status') = 'edited');
+reset role;
+select pg_temp.check('026 accepted change: new due date, a dated note naming the old and new dates and the source, verified by the person',
+  (select due_date = '2027-01-27' and last_verified_by = '00000000-0000-0000-0000-00000000000a' and last_verified_at is not null
+      and notes like '%due date changed from % to 27 Jan 2027 after checking the source. Checked on the portal. Source: https://example.org/gst/returns#checked-%'
+   from public.compliance_items where id = '00000000-0000-0000-0000-00000000c026')
+  and (select applied_record = '{"table": "compliance_items", "id": "00000000-0000-0000-0000-00000000c026"}'::jsonb and status = 'edited'
+       from public.external_proposals where id = (select id from planted))
+  and exists (select 1 from public.audit_log where table_name = 'compliance_items' and record_id = '00000000-0000-0000-0000-00000000c026'
+              and changed_by = '00000000-0000-0000-0000-00000000000a' and 'due_date' = any (changed_fields)));
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('026 accept a task: for a team member, tagged outside; a note on the matched deal becomes a log entry',
+  (public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b2', 'accept',
+     '{"title": "Read the GSTR notice", "owner_id": "00000000-0000-0000-0000-00000000000b", "due_date": "2027-01-10"}') -> 'applied' ->> 'table') = 'tasks'
+  and (public.decide_outside_proposal('00000000-0000-0000-0000-0000000026b3', 'edit',
+     format('{"note": "Mentioned in the press.", "target": {"table": "engagements", "id": "%s"}}',
+       (select id from public.engagements where deleted_at is null order by updated_at desc limit 1))::jsonb) -> 'applied' ->> 'table') = 'activities');
+select pg_temp.check('026 decided: what was applied cannot be changed afterwards',
+  pg_temp.affected($q$update public.external_proposals set applied_record = null, decision_note = 'x' where id = '00000000-0000-0000-0000-0000000026b2'$q$) = 1);
+reset role;
+select pg_temp.check('026 applied: the task and the log entry exist, with the source; applied record unchanged',
+  (select count(*) from public.tasks where tag = 'outside' and owner_id = '00000000-0000-0000-0000-00000000000b' and title = 'Read the GSTR notice' and due_date = '2027-01-10') = 1
+  and (select count(*) from public.activities where module_tag = 'outside' and type = 'note' and note like 'Mentioned in the press.%Source: https://example.org/i26-3') = 1
+  and (select applied_record ->> 'table' = 'tasks' and decision_note is null from public.external_proposals where id = '00000000-0000-0000-0000-0000000026b2'));
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('026 weekly counts: this week''s decisions by kind and status',
+  (select coalesce(sum(proposals), 0) from public.outside_changes_by_week
+    where week_start = date_trunc('week', now() at time zone 'Asia/Kolkata')::date and status in ('accepted', 'edited')) = 3
+  and (select coalesce(sum(proposals), 0) from public.outside_changes_by_week
+    where week_start = date_trunc('week', now() at time zone 'Asia/Kolkata')::date and status = 'rejected') >= 1);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('026 team: sees the task given to them, and nothing of the inbox',
+  pg_temp.rows_of($q$select * from public.tasks where tag = 'outside'$q$) = 1
+  and pg_temp.rows_or_refused('select * from public.external_proposals') = 0);
+reset role;
+rollback to savepoint outside_inbox;
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -2799,8 +2961,13 @@ insert into matrix_sql values
   ('external_items', 'delete', $q$delete from public.external_items$q$),
   ('external_proposals', 'select', $q$select * from public.external_proposals$q$),
   ('external_proposals', 'insert', $q$insert into public.external_proposals (item_id, kind) values ('00000000-0000-0000-0000-0000000001e1', 'note')$q$),
-  ('external_proposals', 'update', $q$update public.external_proposals set status = 'rejected' where status = 'pending'$q$),
-  ('external_proposals', 'delete', $q$delete from public.external_proposals$q$);
+  -- Since 026 a decision goes through decide_outside_proposal(); the matrix checks the right to update at all.
+  ('external_proposals', 'update', $q$update public.external_proposals set decision_note = decision_note where status = 'pending'$q$),
+  ('external_proposals', 'delete', $q$delete from public.external_proposals$q$),
+  ('compliance_source_checks', 'select', $q$select * from public.compliance_source_checks$q$),
+  ('compliance_source_checks', 'insert', $q$insert into public.compliance_source_checks (compliance_item_id, outcome) values ((select id from public.compliance_items limit 1), 'same')$q$),
+  ('compliance_source_checks', 'update', $q$update public.compliance_source_checks set outcome = 'same'$q$),
+  ('compliance_source_checks', 'delete', $q$delete from public.compliance_source_checks$q$);
 update matrix_sql set q = replace(replace(q, '''E1''', '''00000000-0000-0000-0000-0000000e0001'''), '''C1''', '''00000000-0000-0000-0000-0000000c0001''');
 
 -- Runs one role's row of the matrix. expects: 'table:op=result,...'.
@@ -2845,7 +3012,8 @@ select pg_temp.run_matrix('management',
   'source_status:select=rows source_status:insert=refused source_status:update=refused source_status:delete=refused '
   'watch_topics:select=rows watch_topics:insert=rows watch_topics:update=rows watch_topics:delete=refused '
   'external_items:select=rows external_items:insert=refused external_items:update=refused external_items:delete=refused '
-  'external_proposals:select=rows external_proposals:insert=refused external_proposals:update=rows external_proposals:delete=refused');
+  'external_proposals:select=rows external_proposals:insert=refused external_proposals:update=rows external_proposals:delete=refused '
+  'compliance_source_checks:select=none compliance_source_checks:insert=refused compliance_source_checks:update=refused compliance_source_checks:delete=refused');
 -- Management can read everyone's tasks but not change them.
 select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
 reset role;
@@ -2881,7 +3049,8 @@ select pg_temp.run_matrix('team',
   'source_status:select=none source_status:insert=refused source_status:update=refused source_status:delete=refused '
   'watch_topics:select=none watch_topics:insert=refused watch_topics:update=none watch_topics:delete=refused '
   'external_items:select=none external_items:insert=refused external_items:update=refused external_items:delete=refused '
-  'external_proposals:select=none external_proposals:insert=refused external_proposals:update=none external_proposals:delete=refused');
+  'external_proposals:select=none external_proposals:insert=refused external_proposals:update=none external_proposals:delete=refused '
+  'compliance_source_checks:select=none compliance_source_checks:insert=refused compliance_source_checks:update=refused compliance_source_checks:delete=refused');
 -- What the team cannot touch: other people's records.
 select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
 select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');
@@ -3059,7 +3228,11 @@ insert into vf_sql (kind, name, q) values
   ('function', 'watcher_ai_mode', $q$select x from public.watcher_ai_mode() x where x is not null$q$),
   ('function', 'watcher_mark_item', $q$select x from public.watcher_mark_item(gen_random_uuid(), true) x where x is not null$q$),
   ('function', 'regex_quote', $q$select x from public.regex_quote('a.b') x where x is not null$q$),
-  ('function', 'watcher_match_text', $q$select x from public.watcher_match_text('GST') x$q$);
+  ('function', 'watcher_match_text', $q$select x from public.watcher_match_text('GST') x$q$),
+  ('function', 'decide_outside_proposal', $q$select x from public.decide_outside_proposal(gen_random_uuid(), 'reject') x$q$),
+  ('function', 'outside_note_line', $q$select x from public.outside_note_line('a', 'b') x$q$),
+  ('function', 'watcher_compliance_sources', $q$select * from public.watcher_compliance_sources()$q$),
+  ('function', 'watcher_record_compliance_check', $q$select x from public.watcher_record_compliance_check(gen_random_uuid(), array['1 May 2027']) x$q$);
 -- Trigger functions can only run as triggers: nobody can call one directly.
 insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
 select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
@@ -3130,6 +3303,14 @@ update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied', rj = 'rows', wj = 'rows' where name = 'regex_quote';
 update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied', rj = 'denied', wj = 'denied' where name = 'watcher_match_text';
 update vf_sql set wj = 'error' where name = 'ai_finish';
+-- 026: deciding is for management (an unknown suggestion is not found); the note helper runs only
+-- inside it; the compliance links and recording a check are for the watcher only (an unknown item is
+-- refused as not found). The two new views hold nothing for the fixtures.
+update vf_sql set mg = 'error', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied', rj = 'denied', wj = 'denied' where name = 'decide_outside_proposal';
+update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied', rj = 'denied', wj = 'denied' where name = 'outside_note_line';
+update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied', rj = 'denied', wj = 'allowed' where name = 'watcher_compliance_sources';
+update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied', rj = 'denied', wj = 'error' where name = 'watcher_record_compliance_check';
+update vf_sql set mg = 'allowed' where kind = 'view' and name in ('compliance_check_latest', 'outside_changes_by_week');
 
 create function pg_temp.run_vf(who text, col text) returns void language plpgsql as $$
 declare r record; e text;
