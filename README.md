@@ -52,6 +52,7 @@ npm run dev
 | `npm run test` | Unit and component tests (Vitest) |
 | `npm run lint` | Type check (TypeScript) |
 | `npm run build` | Production build into `dist/` |
+| `npm run build:demo` | Clickable demo into `dist-demo/`: recorded sample answers, no database or sign-in, saves nothing ([`scripts/demo/README.md`](scripts/demo/README.md)) |
 | `npm run test:db` | Apply every migration to a local Postgres and run the access checks (needs Postgres 16 or later) |
 | `npm run check:security` | Look for secrets and missing security headers |
 | `npm run import:check -- <kind> <file.csv>` | Check an import file offline |

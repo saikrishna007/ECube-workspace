@@ -509,3 +509,32 @@
 .ui-quickadd__warnings .ui-btn {
   margin-left: var(--sp-1);
 }
+
+/* Demo build only: the strip that says the data is sample data. */
+.ui-demobar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2) var(--sp-4);
+  padding: var(--sp-2) var(--sp-4);
+  background: var(--c-info-soft);
+  border-bottom: 1px solid var(--c-info);
+  color: var(--c-text);
+  font-size: var(--fs-sm);
+}
+.ui-demobar__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.ui-demobar__detail {
+  color: var(--c-text-2);
+}
+.ui-demobar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}

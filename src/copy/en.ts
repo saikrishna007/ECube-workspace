@@ -238,6 +238,18 @@ export const copy = {
   },
 
   /** Errors when saving, shared by every screen. */
+  demo: {
+    banner: (recorded: string) =>
+      `Demo with made-up sample data, recorded on ${recorded}. Click anything; changes are not saved.`,
+    viewAs: 'View as',
+    roles: { management: 'Management', team: 'Team member' },
+    person: (name: string) => `Signed in as ${name} (sample person)`,
+    notSaved: 'Demo: changes are not saved. In the real Workspace this would be saved.',
+    tryOut: {
+      management: 'Try the CB board, open a deal, the Monday review, or search for solar. Switch to Team member to see what the team cannot open.',
+      team: 'A team member sees the shared work and their own tasks, but not the management pages. Switch back to Management to see everything.',
+    },
+  },
   saveErrors: {
     permission: 'You do not have permission to change this record. Ask a Workspace admin if you think you should.',
     network: 'Could not reach the database. Check the internet connection and try again.',

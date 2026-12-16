@@ -811,6 +811,10 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
   - **Brief:** leavers (ending sessions is a dashboard step: sign out, never delete), phone (lists kept 24 hours), backup (the weekly Export all is manual, by a named person).
   - **Docs:** `OPEN_ITEMS.md` gets a "Waiting on the SPOC" table for the four (confirm) items (R5) and migration 027; `DATA_DICTIONARY.md` gets every helper function grouped by purpose, with who may call it (R11), the 027 section and the new `job_runs` readers; `SECURITY_REVIEW.md` F2 count, D1 re-check, new T1 and T2; `ADMIN_GUIDE.md` weekly Export all; `KNOWLEDGE_TRANSFER.md` a name to fill in for the weekly export and monthly restore test, and the note that the by-hand checklist is the repeatable screen check (R13); `TEST_CHECKLIST.md` "every migration" instead of "001 to 019"; `RUNNING_MIGRATIONS.md` row for 027; `README.md` lists `FINAL_REVIEW.md`; `FINAL_REVIEW.md` gives each item's status.
   - No package change (R12 recorded only). No app code changed.
+- **After Prompt 26 (16 Dec 2026): Clickable demo.** A build anyone can click through with no database and no sign-in (`npm run build:demo`, `dist-demo/`), published as a private Claude artifact for the user.
+  - **How:** `scripts/demo/record.sh` builds a local sample database (all migrations, the sample files, four made-up people: Meera Iyer and Nikhil Rao, management; Rohan Mehta and Kavya Nair, team), runs the app against it and opens every screen as management (201 screens) and as a team member (66), saving each database answer to `src/demo/data/demo-data.json` (426 KB, sample data only). In the demo build, `src/demo/` answers the app's requests from those answers in the browser. Saving shows "Demo: changes are not saved". The clock starts at the recording time so dates match. A strip at the top says it is sample data and switches between management and team member.
+  - **App changes, demo build only:** `src/lib/supabase.ts` uses the demo answers when `VITE_DEMO` is set; `src/main.tsx` uses addresses after a `#` and no service worker in the demo; `describeError` shows the demo message; a `DemoBar` in `src/ui`; a `demo` copy block. The live build contains no demo data, address or request code (checked in the built files).
+  - **Checks:** 8 new unit tests (request keys, recorded answers, nothing saved, off outside the demo); every screen of the demo opened as both roles (129 and 57 screens reached by links) with no error message, no script error and no request leaving the page; saving an edit shows the demo message; the published artifact was checked in the viewer.
 ## Decisions
 
 - **Platform:** Option 1 from the midterm report. React, Vite and TypeScript with Supabase, hosted on Cloudflare Pages, built with Claude Code, on a zero-cost set-up.
@@ -879,6 +883,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Final review scope (Prompt 26):** read only. `docs/FINAL_REVIEW.md` plus this file; findings are not fixed in the same step.
 - **Final review test depth (Prompt 26):** every suite, the browser suites included.
 - **Fixes after the final review:** medium and low items only; the high items wait for a separate decision. The four (confirm) items stay open for the SPOC. The weekly export person is a blank to fill in. `npm audit` advisories are recorded, not forced. Browser suites stay out of the repository (no new package).
+- **Clickable demo (after Prompt 26):** a recorded, read-only build rather than a live test site, chosen by the user for a link that works at once. Its data is sample only and is re-recorded with `scripts/demo/record.sh` after screens change. It is not a test of the access rules: those are tested by `npm run test:db` and on ecube-test.
 - **Table rights (migration 027):** nobody signed in or signed out holds `TRUNCATE`, `DELETE`, `REFERENCES` or `TRIGGER` on any table or view. A new table must not grant them; the checks fail if it does.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
@@ -1184,6 +1189,14 @@ See `docs/FINAL_REVIEW.md`, section 9, for the full ranked list (R1 to R13).
 135. **Closed after Prompt 26.** ~~Doc fixes:~~ `SECURITY_REVIEW.md` F2 says 18 owner-rights functions (now 30) (R9); `DATA_DICTIONARY.md` has no helper-function list (R11).
 136. **Recorded after Prompt 26** (still open): the by-hand checklist is the repeatable screen check. **Browser suites are outside the repository** and two have a fixed date or an old title; move them in (needs `@playwright/test`, to be approved) if wanted (R13).
 137. **Recorded after Prompt 26** (`SECURITY_REVIEW.md`, D1; still open). **`npm audit`:** 3 advisories inside `exceljs`'s own packages; not reached (the app only writes Excel). Do not force the fix (R12).
+
+## Check by hand (clickable demo)
+
+1. Open the demo link, click through the CB board (switch Owner and Type lanes, Board and List), open a deal, the Monday review, Compliance and the EI tracker.
+2. Switch to Team member in the strip: the management pages are gone from the menu, and a typed management address (for example `#/investors`) says it is for management only and goes back to the home page.
+3. Try to save something: the message says changes are not saved.
+4. Search for solar, water or health (recorded); other words show no results in the demo.
+5. Share the link only if you want others to see it; it shows made-up data only.
 
 ## Check by hand (final review fixes, R4 to R13)
 

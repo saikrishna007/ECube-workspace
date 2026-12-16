@@ -13,3 +13,4 @@ supabase/.temp/
 
 # Cloudflare wrangler local state
 .wrangler/
+dist-demo

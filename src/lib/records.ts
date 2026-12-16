@@ -1,5 +1,6 @@
 import { requireSupabase } from './supabase';
 import { copy } from '../copy/en';
+import { READ_ONLY } from '../demo/config';
 
 /**
  * Archive and restore: the only way records are removed. Nothing is hard
@@ -28,6 +29,7 @@ export function restoreRecord(table: string, id: string): Promise<void> {
 /** Turns a Supabase or network error into a plain message. */
 export function describeError(error: unknown): string {
   const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : '';
+  if (message.includes(READ_ONLY)) return copy.demo.notSaved;
   if (message === 'NOT_PERMITTED' || /row-level security|permission denied|MANAGEMENT_ONLY/i.test(message)) {
     return copy.saveErrors.permission;
   }
