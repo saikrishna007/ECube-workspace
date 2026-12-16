@@ -1,0 +1,58 @@
+# Daily exchange rate job (Prompt 23).
+#
+# Every day at about 06:43 India time (01:13 UTC), and whenever started by
+# hand from the Actions tab, this fetches US dollar and euro to rupee rates
+# from Frankfurter (frankfurter.dev, European Central Bank reference rates)
+# and adds today's rows to fx_rates. It signs in as the job account, which can
+# only add today's Frankfurter rows and its own run lines (migration 022).
+# The service role key is never used.
+#
+# GitHub can start scheduled runs late, and stops them after 60 days without
+# a commit to the repository; the Workspace warns when there has been no run
+# for more than 26 hours.
+#
+# Needs four repository secrets (docs/DEPLOYMENT.md, "Daily exchange rate job"):
+#   SUPABASE_URL, SUPABASE_ANON_KEY, FX_AGENT_EMAIL, FX_AGENT_PASSWORD.
+name: Daily exchange rate
+
+on:
+  schedule:
+    - cron: '13 1 * * *'
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: 'Test the warning: ask a wrong Frankfurter address, so the run fails and the old rate is kept'
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-fx
+  cancel-in-progress: false
+
+jobs:
+  rate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/fx
+            src/lib/fxJob.ts
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Fetch and store today's rates
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          FX_AGENT_EMAIL: ${{ secrets.FX_AGENT_EMAIL }}
+          FX_AGENT_PASSWORD: ${{ secrets.FX_AGENT_PASSWORD }}
+          FX_API_URL: ${{ inputs.simulate_failure && 'https://api.frankfurter.dev/simulated-failure' || '' }}
+        run: node scripts/fx/daily-rate.ts

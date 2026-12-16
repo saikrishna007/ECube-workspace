@@ -713,6 +713,20 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
     - 40 browser checks (AI off, rules first, one call per sentence, each kind of search, chips, unknown, unmatched names, Ask, Draft with marked facts and Copy, the deal page, both Do requests, the limit, team blocks, fonts);
     - lint, build, the security check, and the earlier browser suites.
   - **Not done:** a search, an Ask and a Draft with the live AI binding are hand work (below).
+- **Prompt 23 (16 Dec 2026): Daily exchange rate job.** No AI. Migration 022.
+  - **The job** (`.github/workflows/daily-fx.yml`, `scripts/fx/daily-rate.ts`, logic in `src/lib/fxJob.ts`): every day at about 06:43 India time, and by hand from the Actions tab, it fetches US dollar and euro to rupee rates from Frankfurter (frankfurter.dev, European Central Bank reference rates, no key) and adds today's rows to `fx_rates` with the bank's own date, source "Frankfurter (frankfurter.dev)". Plain Node, nothing installed. A rate already stored for the day (typed by management, or an earlier run) counts as done. A failed fetch adds nothing, keeps the old rate, writes the problem to the job log and turns the GitHub run red. A "simulate failure" switch on the manual run tests the warning.
+  - **Job account:** the job signs in with an email and password listed in the new `agent_accounts` table (management adds it), not in `allowed_users`. The sign-in gate lets that email in with no profile and no role, so it is not a member and reads nothing. Its only rights: add today's Frankfurter row to `fx_rates` (date, source and bank date checked by the policy and a trigger) and add its own line to the new `job_runs` log (time and author set by the database). It cannot read, change or archive anything. The service role key is never used.
+  - **Rate in use (`fx_current`):** the newest US dollar rate while it is at most two days old; older than that, the `usd_inr` setting, or the old rate if no setting, and marked stale. The view also gives the newest rate's date, source and bank date.
+  - **Screens:**
+    - Next to converted amounts (CB and SEM lists, EI, deal forms, dashboard widgets): the rate, its date, its bank date and "Exchange rates: Frankfurter (frankfurter.dev)" when the rate came from the job; a magenta note when the stored rate is too old.
+    - Dashboard: a warning when the last run failed (quoting the job), when there has been no run for more than 26 hours, or when the rate is older than two days; otherwise a quiet line with the last run time.
+    - Admin, Settings, "Exchange rates": currency and bank date columns, euro rows, and a "Daily rate job" part with the same warnings and the last 10 runs.
+  - **Checks:**
+    - 1,829 database checks (282 new: the job account across the whole access matrix of tables, views and functions; it cannot read engagements or anything else; each kind of refused row; duplicates; archived job account; run lines; the two-day fallback both ways);
+    - 424 unit tests (17 new: Frankfurter replies, India dates, the job's runs against a fake API including failures and duplicates, warnings and rate notes);
+    - 34 browser checks, running the real job script against the local database with a stand-in sign-in and the real Frankfurter: today's rates appear, a forced failure keeps yesterday's rate and shows the warning, the job account reads no engagements, stopped and stale warnings, fonts and phone width;
+    - lint, build, the security check and the earlier browser suites.
+  - **Not done:** creating the job account and the GitHub secrets on the live project, and the first live run, are hand work (below).
 
 ## Decisions
 
@@ -754,6 +768,11 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Ask and Draft send one deal only (Prompt 22):** the deal, its last five log entries and, for a draft, up to five contact names and roles. No emails, phones or ids.
 - **Drafts are never sent (Prompt 22):** Copy only; names, dates and amounts not in the deal are marked.
 - **Reading aloud off by default (Prompt 22),** switched on per device.
+- **Exchange rate source (Prompt 23):** Frankfurter (European Central Bank reference rates), fetched daily, chosen by the team on 16 Dec 2026. A rate typed by management for a day wins over the job's.
+- **US dollar and euro (Prompt 23):** both are fetched and stored; only the US dollar rate is used for rupee values today, because amounts are only in rupees or US dollars.
+- **Two dates per row (Prompt 23):** `rate_date` is the day the job fetched it (India time); `reference_date` is the bank's date (Friday's at weekends). So "older than two days" means the job has stopped, not that it is a weekend.
+- **Morning run (Prompt 23):** about 06:43 India time, so today's date is in place before the working day.
+- **Jobs sign in as job accounts (Prompt 23):** an email in `agent_accounts` with one job, no role and no profile, allowed only the inserts its job needs. Never the service role key. Later jobs (the outside watcher) use the same pattern.
 - **Role helper name:** the pack's `current_role()` cannot be used: `current_role` is a reserved word in SQL. It is called `my_role()` instead.
 - **Role stored once:** the role lives only in `allowed_users`. `profiles` holds id, email and name. Every access check looks up `allowed_users`, so archiving a person's row cuts off their data access at once, even with a session still open. This covers the leaver case for personal Gmail accounts.
 - **Test packages:** jsdom added as a dev-only package for component tests. It is not shipped to users.
@@ -812,7 +831,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 - **Sheet layouts are strict:** columns must match exactly and in order. A changed sheet is refused, naming the column, rather than read wrongly.
 - **Costs are entered as positive numbers**; the Workspace makes them negative. Variance = actual minus budget on signed figures (negative is worse). Year to date = April to the last month with actual figures.
 - **Disagreement rule:** two figures disagree when they differ by a rupee or more after rounding. A missing figure is not a disagreement. Deals are matched to engagements by company name (case and spaces ignored), and by engagement name when the deal row gives one.
-- **Dollar rate:** the newest stored rate, however old, wins over the setting; screens say which one and its date. Rates are entered by hand until Prompt 23.
+- **Dollar rate (changed 16 Dec, Prompt 23):** the newest stored rate wins over the setting while it is at most two days old; older, the setting is used and screens warn. Replaces: "the newest stored rate, however old, wins over the setting". Rates come from the daily job, or by hand.
 - **Test figures** are marked at upload and flagged on every screen that shows them.
 
 - **Monday review:** one view per widget, management only, totals in the views. The current position (pipeline, deals, tasks, compliance) ignores the year; revenue, cash and EI follow it. A year's revenue and cash come from the newest live Financials sheet for that year.
@@ -843,7 +862,7 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 
 12. **Pushing works.** The earlier 403 was fixed. Work is pushed to `claude/stoic-bell-kkzkks` after each prompt.
 13. **Design (decided 14 Dec):** design is built in from the start (see the Design section of the brief). Banned colours: orange, navy, sage, beige, black. Minimum font size 12px. Swim-lane boards with stage columns and owner or type lanes.
-14. **Supabase free-plan pause.** The free database pauses after 7 days without use, and the pilot runs over the holidays (15 to 31 Dec). Option: bring forward the daily exchange-rate job (Prompt 23); its daily write also keeps the database awake.
+14. **Supabase free-plan pause.** The free database pauses after 7 days without use, and the pilot runs over the holidays (15 to 31 Dec). Option: bring forward the daily exchange-rate job (Prompt 23); its daily write also keeps the database awake. (Prompt 23 built it: once it runs daily, this is covered.)
 15. **Timeline.** Release 1 was due 6 Dec, Release 2 is due 14 Dec, and handover is 10 Jan 2027. The proposed plan:
 
     | Dates | Prompts |
@@ -998,6 +1017,26 @@ Each prompt from the prompt pack adds a line under Done, records decisions, and 
 98. **Ask and Draft see only the last five entries.** Older history is not used; the summary can miss it.
 99. **Speech is processed by the browser's maker** (Google, in Chrome) for the Speak button, as in Quick add. Reading aloud uses the device's own voice.
 100. **Questions written by the builder.** The SPOC should add 10 questions in ECube's own words and run `npm run eval:search` again before the pilot.
+
+### Notes from Prompt 23 (exchange rates; for the team)
+
+101. **Email and password sign-in must be on in Supabase** for the job account. "Confirm email" must stay on, so a stranger who signs up with an email cannot sign in; the sign-in gate refuses any email that is on neither list anyway.
+102. **The job account's password is in GitHub secrets.** Anyone with admin rights on the repository can replace it but not read it. If it leaks, the most it allows is adding today's Frankfurter-labelled rate (a wrong rate could be added for one day; management can archive it). Change it in Supabase and in the secret.
+103. **GitHub stops scheduled jobs after 60 days with no commit to the repository,** and can start them late. The dashboard warns after 26 hours without a run; re-enable the job in the Actions tab if GitHub turned it off.
+104. **The ECB rate is not the RBI/FBIL reference rate.** It differs slightly (a few paise). If finance needs the RBI rate for a figure, type it by hand for that day; it wins over the job's.
+105. **Euro rates are stored but not used** until amounts can be in euros (today only rupees and US dollars).
+
+## Check by hand (Prompt 23)
+
+1. Run migration 022 on ecube-test, then ecube-live (`docs/RUNNING_MIGRATIONS.md`).
+2. Set up the job account and the four GitHub secrets as in `docs/DEPLOYMENT.md`, "Daily exchange rate job".
+3. In GitHub, Actions, "Daily exchange rate", Run workflow (leave "simulate failure" off). It turns green and the log says "Rates for <today>: USD … EUR …".
+4. Admin, Settings, Exchange rates: two rows dated today (US dollar and euro) with yesterday's or Friday's bank date; "Daily rate job" says the last run worked.
+5. CB list: the rupee note shows today's rate and "Exchange rates: Frankfurter (frankfurter.dev)". Compare the rate with frankfurter.dev or the ECB website.
+6. Run the workflow again with "simulate failure" on: it turns red. The dashboard shows "The daily exchange rate job did not work on its last run…"; rupee values still use this morning's rate. Run it once more normally: the warning goes.
+7. In the Supabase SQL editor on ecube-test, run `supabase/tests/rls_checks.sql`: every line PASS, including the "rate job" checks (it cannot read engagements).
+8. Optional: sign in to the Supabase API as the job account (Postman or curl with the anon key) and read `engagements`: the answer is an empty list.
+9. The next morning, check a new run appeared at about 06:45 without anyone starting it.
 
 ## Check by hand (Prompt 22)
 

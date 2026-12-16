@@ -159,6 +159,34 @@ npx wrangler pages dev dist --binding AI_LOCAL_DEV=1
 
 and set the provider to `ollama` in Admin (local only: the live site refuses it). Without `AI_LOCAL_DEV`, Ollama is refused.
 
+## 10. Daily exchange rate job
+
+A GitHub Actions job (`.github/workflows/daily-fx.yml`) adds the day's US dollar and euro rates every morning at about 06:43 India time. It signs in as a job account that can only add those rates and a line to the job log. Never use the service role key for it. Do these steps on ecube-test first, then on ecube-live.
+
+1. **Migration 022** must be applied (section 2).
+2. **Email sign-in:** Supabase, **Authentication**, **Sign In / Providers**, **Email**: turn it on, and keep **Confirm email** on. Google sign-in is not affected.
+3. **Name the job account.** Use an email you control that is not on the people list, for example the admin Gmail with `+fxjob` (`ecube.admin+fxjob@gmail.com`). In the SQL editor (as the project owner):
+
+   ```sql
+   insert into public.agent_accounts (email, job, note)
+   values ('ecube.admin+fxjob@gmail.com', 'fx_rates', 'Daily exchange rate job');
+   ```
+
+   Change the email to yours. This must come before the next step, or the sign-in gate refuses the account.
+4. **Create the account:** **Authentication**, **Users**, **Add user**, **Create new user**: that email, a long random password (at least 24 characters, kept in a password manager), and tick **Auto Confirm User**.
+5. **GitHub secrets:** the repository, **Settings**, **Secrets and variables**, **Actions**, **New repository secret**, four times:
+   - `SUPABASE_URL`: the project address (`https://<ref>.supabase.co`);
+   - `SUPABASE_ANON_KEY`: the anon public key (the same as the app's; never the service role key);
+   - `FX_AGENT_EMAIL`: the email from step 3;
+   - `FX_AGENT_PASSWORD`: the password from step 4.
+   One set of secrets serves one project: point them at ecube-live once the test project has worked.
+6. **First run:** **Actions**, **Daily exchange rate**, **Run workflow**. It turns green and the log says "Rates for <today>: USD … EUR …". Admin, Settings, Exchange rates shows two rows dated today.
+7. **Test the warning:** run it again with **simulate failure** ticked. It turns red, and the Monday review warns that the last run did not work. Run it normally once more.
+
+If the job is red, the last line of its log says why in plain words ("Not set up: missing …", "Could not sign in as the job account", "could not fetch the US dollar rate …"). GitHub turns off scheduled jobs after 60 days with no commit; re-enable it on the same page.
+
+To stop the job, disable the workflow in the Actions tab, or archive the job account (`update public.agent_accounts set deleted_at = now() where job = 'fx_rates';`).
+
 ## Done when
 
 - [ ] The live address opens, and both roles sign in (section 6).
@@ -167,3 +195,4 @@ and set the provider to `ollama` in Admin (local only: the live site refuses it)
 - [ ] The weekly backup has run once and is green.
 - [ ] ECube has signed off before any real data is loaded.
 - [ ] (If AI is used) the `AI` binding is added and Send test answers.
+- [ ] The daily exchange rate job has run once and is green, and today's rate shows in Admin, Settings (section 10).

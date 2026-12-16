@@ -1355,7 +1355,7 @@ select pg_temp.check('rate: one per day, none in the future, none above 1,000, a
   pg_temp.fails($q$insert into public.fx_rates (rate_date, rate) values (public.today_ist(), 85)$q$)
   and pg_temp.refused($q$insert into public.fx_rates (rate_date, rate) values (public.today_ist() + 1, 85)$q$)
   and pg_temp.refused($q$insert into public.fx_rates (rate_date, rate) values (public.today_ist() - 1, 1000)$q$)
-  and pg_temp.refused($q$insert into public.fx_rates (rate_date, rate, base) values (public.today_ist() - 1, 1.1, 'EUR')$q$)
+  and pg_temp.refused($q$insert into public.fx_rates (rate_date, rate, base) values (public.today_ist() - 1, 1.1, 'GBP')$q$)
   and pg_temp.refused($q$update public.fx_rates set rate = 90 where source = 'Sample rate'$q$));
 
 -- Uploads are checked again by the database, and never edited.
@@ -2121,6 +2121,129 @@ reset role;
 update public.settings set value = '30' where key = 'ai_daily_limit_per_user';
 update public.settings set value = '300' where key = 'ai_daily_limit_total';
 
+-- ================= 022 daily exchange rate job =================
+-- The job signs in as its own account (f): listed in agent_accounts, not in
+-- allowed_users. It may add today's Frankfurter rates and a line to job_runs;
+-- it reads nothing.
+create function pg_temp.state_of(q text) returns text language plpgsql as $$
+begin
+  execute q;
+  return 'ok';
+exception when others then
+  return sqlstate;
+end $$;
+
+insert into public.agent_accounts (email, job, note) values ('fx.job.sample@gmail.com', 'fx_rates', 'Sample job account');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000f', 'fx.job.sample@gmail.com');
+insert into public.job_runs (job, ok, message, rows_added) values ('fx_rates', true, 'Sample earlier run', 2);
+
+select pg_temp.check('022 sign-in gate: a job account gets an account but no profile; an unlisted email is still refused',
+  exists (select 1 from auth.users where id = '00000000-0000-0000-0000-00000000000f')
+  and not exists (select 1 from public.profiles where id = '00000000-0000-0000-0000-00000000000f')
+  and pg_temp.message_of($q$insert into auth.users (id, email) values (gen_random_uuid(), 'nobody.sample@gmail.com')$q$) = 'ECUBE_EMAIL_NOT_ALLOWED');
+select pg_temp.check('022 job accounts: a person''s email cannot be a job account, and email and job never change',
+  pg_temp.message_of($q$insert into public.agent_accounts (email, job) values ('team.sample@gmail.com', 'fx_rates')$q$) = 'ECUBE_AGENT_IS_PERSON'
+  and pg_temp.message_of($q$update public.agent_accounts set email = 'other.job.sample@gmail.com' where email = 'fx.job.sample@gmail.com'$q$) = 'ECUBE_AGENT_FIXED'
+  and pg_temp.fails($q$insert into public.agent_accounts (email, job) values ('x.job.sample@gmail.com', 'watch_news')$q$));
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check('022 rate job: no role, not a member, allowed its one job only',
+  public.my_role() is null and not public.is_member() and not public.is_management()
+  and public.is_agent_for('fx_rates') and not public.is_agent_for('other_job'));
+select pg_temp.check('022 rate job: cannot read engagements, rates, settings, job runs, job accounts or the rate in use',
+  pg_temp.rows_or_refused('select * from public.engagements') = 0
+  and pg_temp.rows_or_refused('select * from public.engagement_list') = 0
+  and pg_temp.rows_or_refused('select * from public.fx_rates') = 0
+  and pg_temp.rows_or_refused('select * from public.settings') = 0
+  and pg_temp.rows_or_refused('select * from public.job_runs') = 0
+  and pg_temp.rows_or_refused('select * from public.agent_accounts') = 0
+  and pg_temp.rows_or_refused('select * from public.fx_current where rate is not null or latest_date is not null') = 0);
+select pg_temp.check('022 rate job: reads no row of any table or view',
+  not exists (
+    select 1 from pg_class c
+    where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm')
+      and pg_temp.rows_or_refused(format('select * from public.%I', c.relname)
+        || case when c.relname = 'fx_current' then ' where rate is not null' else '' end) > 0));
+select pg_temp.check('022 rate job: adds today''s Frankfurter euro rate with the bank date',
+  pg_temp.affected(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'EUR', 99.12, 'Frankfurter (frankfurter.dev)', %L)$q$,
+    public.today_ist(), public.today_ist() - 1)) = 1);
+select pg_temp.check('022 rate job: a second rate for the same day is a duplicate (23505), which the job treats as already stored',
+  pg_temp.state_of(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'USD', 92, 'Frankfurter (frankfurter.dev)', %L)$q$,
+    public.today_ist(), public.today_ist() - 1)) = '23505');
+select pg_temp.check('022 rate job: refused for another date, another source, no bank date, an old bank date, another currency or an archived row',
+  pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'EUR', 99, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist() - 1, public.today_ist() - 2))
+  and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'EUR', 99, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist() + 1, public.today_ist()))
+  and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'USD', 99, 'Entered by hand', %L)$q$, public.today_ist() - 3, public.today_ist() - 3))
+  and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source) values (%L, 'USD', 99, 'Frankfurter (frankfurter.dev)')$q$, public.today_ist()))
+  and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'USD', 99, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist(), public.today_ist() - 11))
+  and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'GBP', 99, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist(), public.today_ist()))
+  and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date, deleted_at) values (%L, 'USD', 99, 'Frankfurter (frankfurter.dev)', %L, now())$q$, public.today_ist(), public.today_ist())));
+select pg_temp.check('022 rate job: cannot change or archive any rate',
+  pg_temp.affected($q$update public.fx_rates set deleted_at = now()$q$) = 0
+  and pg_temp.affected($q$delete from public.fx_rates$q$) = 0);
+select pg_temp.check('022 rate job: adds a run line; the time and the author come from the database',
+  pg_temp.affected($q$insert into public.job_runs (job, ok, message, rows_added, ran_at, created_by)
+    values ('fx_rates', true, 'Sample run: 2 rates added', 2, now() - interval '3 days', '00000000-0000-0000-0000-00000000000a')$q$) = 1);
+select pg_temp.check('022 rate job: cannot change or remove run lines, or log another job',
+  pg_temp.refused($q$update public.job_runs set ok = false$q$)
+  and pg_temp.refused($q$delete from public.job_runs$q$)
+  and pg_temp.refused($q$insert into public.job_runs (job, ok, message) values ('other_job', true, 'x')$q$));
+reset role;
+select pg_temp.check('022 run line: stamped with the job account and the database time',
+  (select created_by = '00000000-0000-0000-0000-00000000000f' and ran_at > now() - interval '1 minute'
+   from public.job_runs where message = 'Sample run: 2 rates added'));
+
+-- Once archived, the job account can do nothing.
+update public.agent_accounts set deleted_at = now() where email = 'fx.job.sample@gmail.com';
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check('022 archived job account: can add neither rates nor run lines',
+  not public.is_agent_for('fx_rates')
+  and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'EUR', 99, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist() - 0, public.today_ist()))
+  and pg_temp.refused($q$insert into public.job_runs (job, ok, message) values ('fx_rates', true, 'x')$q$));
+reset role;
+update public.agent_accounts set deleted_at = null where email = 'fx.job.sample@gmail.com';
+
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('022 team: reads run lines, cannot pose as the job or read job accounts',
+  pg_temp.rows_of('select * from public.job_runs') = 2
+  and pg_temp.refused($q$insert into public.job_runs (job, ok, message) values ('fx_rates', true, 'x')$q$)
+  and pg_temp.refused(format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (%L, 'EUR', 99, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist() - 1, public.today_ist() - 1))
+  and pg_temp.rows_of('select * from public.agent_accounts') = 0);
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check('022 management: reads run lines and job accounts, cannot write run lines, sees euro rates',
+  pg_temp.rows_of('select * from public.job_runs') = 2
+  and pg_temp.rows_of('select * from public.agent_accounts') = 1
+  and pg_temp.refused($q$insert into public.job_runs (job, ok, message) values ('fx_rates', true, 'x')$q$)
+  and pg_temp.rows_of($q$select * from public.fx_rates where base = 'EUR' and reference_date = public.today_ist() - 1$q$) = 1);
+select pg_temp.check('022 rate in use: today''s stored rate, not stale, with its source',
+  (select rate = 84 and source = 'rates' and as_of = public.today_ist() and not stale and latest_date = public.today_ist()
+     and latest_source = 'Sample rate' and latest_reference_date is null from public.fx_current));
+reset role;
+
+-- Older rates: the rate in use falls back after two days.
+savepoint fx_age;
+update public.fx_rates set deleted_at = now() where base = 'USD' and rate_date = public.today_ist();
+insert into public.fx_rates (rate_date, base, rate, source, reference_date) values (public.today_ist() - 2, 'USD', 91, 'Frankfurter (frankfurter.dev)', public.today_ist() - 4);
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('022 rate in use: a rate two days old is still used, with the bank date',
+  (select rate = 91 and source = 'rates' and not stale and latest_reference_date = public.today_ist() - 4
+     and latest_source = 'Frankfurter (frankfurter.dev)' from public.fx_current));
+reset role;
+update public.fx_rates set deleted_at = now() where base = 'USD' and rate_date = public.today_ist() - 2;
+insert into public.fx_rates (rate_date, base, rate, source) values (public.today_ist() - 3, 'USD', 90, 'Sample old rate');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('022 rate in use: older than two days, the setting is used and the rate is called stale',
+  (select rate = 80 and source = 'setting' and stale and latest_date = public.today_ist() - 3 from public.fx_current)
+  and (select amount_inr from public.engagement_list where name = 'Sample dollar work') = 800000);
+reset role;
+update public.settings set value = 'null' where key = 'usd_inr';
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check('022 rate in use: older than two days with no setting, the old rate is kept and called stale',
+  (select rate = 90 and source = 'rates' and stale and as_of = public.today_ist() - 3 from public.fx_current));
+reset role;
+rollback to savepoint fx_age;
+
 -- ================= Access matrix: every table, every role, every operation =================
 -- Each statement runs and is then rolled back, so the matrix changes nothing.
 -- Results: rows (worked on at least one row), none (no error, no rows),
@@ -2251,7 +2374,15 @@ insert into matrix_sql values
   ('ai_usage', 'select', $q$select * from public.ai_usage$q$),
   ('ai_usage', 'insert', $q$insert into public.ai_usage (user_id, feature, model) values (auth.uid(), 'matrix', 'fake')$q$),
   ('ai_usage', 'update', $q$update public.ai_usage set outcome = 'ok'$q$),
-  ('ai_usage', 'delete', $q$delete from public.ai_usage$q$);
+  ('ai_usage', 'delete', $q$delete from public.ai_usage$q$),
+  ('agent_accounts', 'select', $q$select * from public.agent_accounts$q$),
+  ('agent_accounts', 'insert', $q$insert into public.agent_accounts (email, job) values ('matrix.job.sample@gmail.com', 'fx_rates')$q$),
+  ('agent_accounts', 'update', $q$update public.agent_accounts set note = 'Matrix'$q$),
+  ('agent_accounts', 'delete', $q$delete from public.agent_accounts$q$),
+  ('job_runs', 'select', $q$select * from public.job_runs$q$),
+  ('job_runs', 'insert', $q$insert into public.job_runs (job, ok, message) values ('fx_rates', true, 'Matrix run')$q$),
+  ('job_runs', 'update', $q$update public.job_runs set message = 'Matrix'$q$),
+  ('job_runs', 'delete', $q$delete from public.job_runs$q$);
 update matrix_sql set q = replace(replace(q, '''E1''', '''00000000-0000-0000-0000-0000000e0001'''), '''C1''', '''00000000-0000-0000-0000-0000000c0001''');
 
 -- Runs one role's row of the matrix. expects: 'table:op=result,...'.
@@ -2289,7 +2420,9 @@ select pg_temp.run_matrix('management',
   'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none '
   'module_visits:select=rows module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked '
   'ai_proposals:select=rows ai_proposals:insert=rows ai_proposals:update=rows ai_proposals:delete=refused '
-  'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused');
+  'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused '
+  'agent_accounts:select=rows agent_accounts:insert=rows agent_accounts:update=rows agent_accounts:delete=refused '
+  'job_runs:select=rows job_runs:insert=refused job_runs:update=refused job_runs:delete=refused');
 -- Management can read everyone's tasks but not change them.
 select pg_temp.m('tasks', 'management', 'update', $q$update public.tasks set tag = 'matrix' where owner_id <> auth.uid()$q$, 'none');
 reset role;
@@ -2318,7 +2451,9 @@ select pg_temp.run_matrix('team',
   'saved_views:select=rows saved_views:insert=rows saved_views:update=rows saved_views:delete=none '
   'module_visits:select=none module_visits:insert=rows module_visits:update=blocked module_visits:delete=blocked '
   'ai_proposals:select=rows ai_proposals:insert=rows ai_proposals:update=rows ai_proposals:delete=refused '
-  'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused');
+  'ai_usage:select=rows ai_usage:insert=refused ai_usage:update=refused ai_usage:delete=refused '
+  'agent_accounts:select=none agent_accounts:insert=refused agent_accounts:update=none agent_accounts:delete=refused '
+  'job_runs:select=rows job_runs:insert=refused job_runs:update=refused job_runs:delete=refused');
 -- What the team cannot touch: other people's records.
 select pg_temp.m('activities', 'team', 'insert', $q$insert into public.activities (engagement_id, type, date, title) values ('00000000-0000-0000-0000-0000000e0002', 'note', current_date, 'x')$q$, 'refused');
 select pg_temp.m('activities', 'team', 'select', $q$select * from public.activities where engagement_id is null or type = 'investor'$q$, 'none');
@@ -2351,12 +2486,27 @@ reset role;
 select pg_temp.act_as_anon();
 select pg_temp.blocked_matrix('signed out');
 reset role;
+-- The rate job (f): blocked everywhere except adding a run line; its one
+-- kind of rate row is checked on its own (the shared statement is not one).
+-- Today's sample euro rate is archived first so the job's row is not a duplicate.
+update public.fx_rates set deleted_at = now() where base = 'EUR' and rate_date = public.today_ist();
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+do $$
+declare r record;
+begin
+  for r in select * from matrix_sql order by tbl, op loop
+    perform pg_temp.m(r.tbl, 'rate job', r.op, r.q, case when r.tbl = 'job_runs' and r.op = 'insert' then 'rows' else 'blocked' end);
+  end loop;
+end $$;
+select pg_temp.m('fx_rates', 'rate job', 'insert', format($q$insert into public.fx_rates (rate_date, base, rate, source, reference_date)
+  values (%L, 'EUR', 98, 'Frankfurter (frankfurter.dev)', %L)$q$, public.today_ist(), public.today_ist()), 'rows');
+reset role;
 
 select pg_temp.check('matrix: every table is checked for read, insert, update and delete by every role',
   not exists (
     select 1
     from pg_class c join pg_namespace n on n.oid = c.relnamespace
-    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out')) w(who)
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job')) w(who)
     cross join (values ('select'), ('insert'), ('update'), ('delete')) o(op)
     where n.nspname = 'public' and c.relkind = 'r'
       and not exists (select 1 from matrix_seen m where m.tbl = c.relname and m.who = w.who and m.op = o.op)));
@@ -2409,7 +2559,7 @@ end $$;
 
 -- name, query, then the expected result for management, team, left the
 -- company, outsider, signed out.
-create temp table vf_sql (kind text, name text, q text, mg text, tm text, lv text, os text, an text);
+create temp table vf_sql (kind text, name text, q text, mg text, tm text, lv text, os text, an text, rj text);
 grant select on vf_sql to public;
 insert into vf_sql (kind, name, q) select 'view', c.relname, format('select * from public.%I', c.relname)
   from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm');
@@ -2460,7 +2610,9 @@ insert into vf_sql (kind, name, q) values
   ('function', 'ai_final_status', $q$select x from public.ai_final_status('{"groups": {}}', '{}') x where x is not null$q$),
   ('function', 'ai_lock_proposal', $q$select * from public.ai_lock_proposal(gen_random_uuid())$q$),
   ('function', 'ai_apply_group', $q$select * from public.ai_apply_group(gen_random_uuid(), 'activity', '{}')$q$),
-  ('function', 'ai_reject_group', $q$select * from public.ai_reject_group(gen_random_uuid())$q$);
+  ('function', 'ai_reject_group', $q$select * from public.ai_reject_group(gen_random_uuid())$q$),
+  ('function', 'is_agent_for', $q$select 1 where public.is_agent_for('fx_rates')$q$),
+  ('function', 'fx_job_source', $q$select x from public.fx_job_source() x where x is not null$q$);
 -- Trigger functions can only run as triggers: nobody can call one directly.
 insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
 select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
@@ -2511,6 +2663,12 @@ update vf_sql set mg = 'rows', tm = 'none', lv = 'none', os = 'none', an = 'deni
 update vf_sql set mg = 'denied', tm = 'denied', lv = 'denied', os = 'denied', an = 'denied' where name = 'add_standard_triggers';
 -- The health check is open to everyone, signed out included.
 update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'rows' where name = 'health_check';
+-- 022: the job's source text reads nothing; is_agent_for answers about the caller.
+update vf_sql set mg = 'rows', tm = 'rows', lv = 'rows', os = 'rows', an = 'denied' where name = 'fx_job_source';
+update vf_sql set mg = 'none', tm = 'none', lv = 'none', os = 'none', an = 'denied' where name = 'is_agent_for';
+-- The rate job (f) is an outsider everywhere, except that it is the rate job.
+update vf_sql set rj = os;
+update vf_sql set rj = 'rows' where name = 'is_agent_for';
 
 create function pg_temp.run_vf(who text, col text) returns void language plpgsql as $$
 declare r record; e text;
@@ -2537,17 +2695,20 @@ reset role;
 select pg_temp.act_as_anon();
 select pg_temp.run_vf('signed out', 'an');
 reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.run_vf('rate job', 'rj');
+reset role;
 
 select pg_temp.check('matrix: every view is read by every role',
   not exists (
     select 1 from pg_class c
-    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out')) w(who)
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job')) w(who)
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm')
       and not exists (select 1 from vf_seen s where s.kind = 'view' and s.name = c.relname and s.who = w.who)));
 select pg_temp.check('matrix: every function is called by every role',
   not exists (
     select 1 from pg_proc p
-    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out')) w(who)
+    cross join (values ('management'), ('team'), ('left the company'), ('outsider'), ('signed out'), ('rate job')) w(who)
     where p.pronamespace = 'public'::regnamespace
       and not exists (select 1 from vf_seen s where s.kind = 'function' and s.name = p.proname and s.who = w.who)));
 select pg_temp.check('matrix: views and functions changed nothing',

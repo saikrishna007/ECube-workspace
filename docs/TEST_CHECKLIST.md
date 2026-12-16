@@ -204,6 +204,17 @@ Across modules:
 | 8k.11 | AI off: the search box works as before; deal pages say Ask and Draft are not available. | [ ] | [ ] |
 | 8k.12 | Speak button: speaking fills the box; the words can be edited before Search. | [ ] | [ ] |
 
+## 8l. Daily exchange rate job
+
+| # | Check | Management | Team |
+|---|---|---|---|
+| 8l.1 | After the morning run (or Run workflow in GitHub Actions): Admin, Settings, Exchange rates lists a US dollar and a euro row dated today, source "Frankfurter (frankfurter.dev)", with the bank date. | [ ] | — |
+| 8l.2 | The CB or SEM list's rupee note shows today's rate, its bank date and "Exchange rates: Frankfurter (frankfurter.dev)". | [ ] | [ ] |
+| 8l.3 | Monday review: no warning, and a line "Exchange rate job: Last run …: it worked." | [ ] | — |
+| 8l.4 | Run workflow with "simulate failure": the run is red; the dashboard warns that the last run did not work; rupee values still use the last stored rate. | [ ] | — |
+| 8l.5 | Typing today's US dollar rate by hand when the job already added one says a rate for this date is already stored. | [ ] | — |
+| 8l.6 | The "rate job" lines of `rls_checks.sql` all PASS on ecube-test (the job account cannot read engagements). | [ ] | — |
+
 ## 8a. Investor conversations, Candidates, Compliance, EI tracker (management only)
 
 Load `supabase/seed/013_sample_management.sql` on the test project first.

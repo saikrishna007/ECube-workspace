@@ -219,6 +219,16 @@ Proved by the Prompt 19 browser checks: an investor list kept while management i
 
 **A13. Browser (Prompt 22).** `/api/ai/search` and `/api/ai/ask` are on the same site; no new address in the security policy. Reading aloud uses the device's own voice. **Fixed.**
 
+## J. Scheduled jobs (Prompt 23)
+
+**J1. The job's login is as narrow as it can be.** The daily exchange rate job signs in as a job account listed in `agent_accounts`, not `allowed_users`: no profile, no role, not a member. It may add only today's Frankfurter-labelled row to `fx_rates` (date, source and bank date checked by a policy and by a trigger) and its own line to `job_runs` (time and author set by the database). It reads no table or view and cannot change or archive anything; the access matrix checks this for every table, view and function as "rate job". No service role key. **Fixed** (database checks "022 …" and "matrix: rate job …"; browser checks against the local API).
+
+**J2. The job's password.** Kept only in GitHub repository secrets, masked in logs. If leaked, it allows adding one day's rate under the Frankfurter label, which management can archive. Change it in Supabase and in the secret. **Accepted** (PROGRESS issue 102).
+
+**J3. Email sign-in turned on.** Needed for the job account. "Confirm email" stays on, and the sign-in gate refuses any email on neither list, so a stranger gets no account. **Accepted** (PROGRESS issue 101).
+
+**J4. What the job sends out.** Only a request for the day's public rates to api.frankfurter.dev; no ECube data. The app itself calls no new address. **Fixed.**
+
 ## P. Before go-live
 
 **P1. A second person must try to read management data as a team user** (the prompt's CAREFUL note). This cannot be done by the person who built the rules. It is check 0.1 in `docs/TEST_CHECKLIST.md`. It stays **open** and blocks go-live until it is signed.

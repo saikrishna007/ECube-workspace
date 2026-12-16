@@ -15,6 +15,7 @@ import {
 import { DataTable, ErrorMessage, Loading, Page, PrintOnly, Select, StatTiles, Widget, WidgetGrid, type Column } from '../../ui';
 import { BarChart } from '../../ui/BarChart';
 import { copy } from '../../copy/en';
+import { RateHealth, useRateSourceLine } from '../rates/RateHealth';
 import {
   useCash,
   useCompliance,
@@ -79,6 +80,7 @@ export function DashboardPage() {
     >
       <PrintOnly>{t.printed(formatDateTime(new Date()), fyLabel)}</PrintOnly>
       <p className="ui-muted">{t.fyHint}</p>
+      <RateHealth />
       <WidgetGrid>
         <PipelineWidget />
         <DealsWidget />
@@ -100,6 +102,11 @@ function Loaded<T>({ query, children }: { query: UseQueryResult<T[]>; children: 
   return <>{children(query.data)}</>;
 }
 
+/** Adds the exchange rate source line under notes about converted amounts. */
+function withSource(lines: string[], sourceLine: string | null): string[] {
+  return sourceLine ? [...lines, sourceLine] : lines;
+}
+
 function Notes({ lines }: { lines: string[] }) {
   return (
     <>
@@ -116,6 +123,7 @@ function Notes({ lines }: { lines: string[] }) {
 
 function PipelineWidget() {
   const query = usePipelineByStage();
+  const sourceLine = useRateSourceLine();
   const rows = query.data ?? [];
   const first = rows[0];
   const series = TRACKS.map((track, i) => ({ key: track, label: trackName(track), slot: i === 0 ? ('series-6' as const) : ('series-3' as const) }));
@@ -164,7 +172,7 @@ function PipelineWidget() {
                 linkOf={linkOf}
               />
             </div>
-            {first && <Notes lines={pipelineConversion(first)} />}
+            {first && <Notes lines={withSource(pipelineConversion(first), first.all_usd_count > 0 ? sourceLine : null)} />}
           </>
         )}
       </Loaded>
@@ -352,6 +360,7 @@ function CashWidget({ fy, fyLabel }: { fy: number; fyLabel: string }) {
 
 function EiWidget({ fy }: { fy: number }) {
   const query = useEiPlan(fy);
+  const sourceLine = useRateSourceLine();
   return (
     <Widget title={t.ei.title} source={t.ei.source(updatedText(query.data?.[0]?.last_updated))}>
       <Loaded query={query}>
@@ -393,7 +402,7 @@ function EiWidget({ fy }: { fy: number }) {
                 axisFormat={short}
                 linkOf={() => links.ei}
               />
-              <Notes lines={eiConversion(r)} />
+              <Notes lines={withSource(eiConversion(r), r.fy_usd_count > 0 ? sourceLine : null)} />
             </>
           );
         }}

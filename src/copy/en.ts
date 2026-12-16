@@ -1272,17 +1272,43 @@ export const copy = {
   },
 
   rates: {
-    title: 'US dollar to rupee rates',
-    intro: 'Rupee figures use the newest rate here. With no rate here, they use the rate in the setting above.',
+    title: 'Exchange rates',
+    intro:
+      'Rupee figures use the newest US dollar rate here while it is at most two days old. A job adds the day\'s rates every morning; you can also add one by hand. If the newest rate is older than two days, the rate in the setting above is used instead.',
     used: (rate: string, date: string, source: 'rates' | 'setting') =>
       source === 'rates' ? `Dollar amounts in rupees at ₹${rate} per US dollar, the rate stored for ${date}.` : `Dollar amounts in rupees at ₹${rate} per US dollar, from Settings (last changed ${date}).`,
     none: 'No dollar rate is set, so dollar amounts are left out of rupee totals. Management can add one in Admin, Settings.',
     caption: 'Stored rates, newest first',
-    columns: { date: 'Date', rate: 'Rate (₹ per US$)', source: 'Source', actions: 'Actions' },
+    columns: { date: 'Date', currency: 'Currency', rate: 'Rupees per unit', bankDate: 'Bank date', source: 'Source', actions: 'Actions' },
     empty: 'No rates stored yet.',
     add: 'Add rate',
     fields: { date: 'Date', rate: 'Rate', rateHint: 'Rupees per US dollar, for example 84.25.', source: 'Source', sourceHint: 'Where the rate is from, for example RBI reference rate.' },
     defaultSource: 'Entered by hand',
+    sourceLine: 'Exchange rates: Frankfurter (frankfurter.dev)',
+    bankDate: (date: string) => `Bank rate of ${date}.`,
+    staleUsed: (date: string, fallback: 'setting' | 'old') =>
+      fallback === 'setting'
+        ? `The newest stored rate is from ${date}, more than two days ago, so the rate in Settings is used.`
+        : `The newest stored rate is from ${date}, more than two days ago. No rate is set in Settings, so this old rate is still used.`,
+    currency: { USD: 'US dollar', EUR: 'Euro' } as Record<'USD' | 'EUR', string>,
+    job: {
+      title: 'Daily rate job',
+      intro: 'Every morning at about 06:45 a job fetches US dollar and euro rates from Frankfurter (European Central Bank reference rates) and adds them here. GitHub can start it late.',
+      lastRun: (when: string, ok: boolean) => (ok ? `Last run ${when}: it worked.` : `Last run ${when}: it did not work.`),
+      neverRun: 'The daily rate job has not run yet. Rates typed by hand still work. Setting it up is described in docs/DEPLOYMENT.md.',
+      failed: (when: string, said: string) => `The daily exchange rate job did not work on its last run (${when}): ${said} Rupee values use the newest rate that was stored.`,
+      stopped: (when: string) => `The daily exchange rate job has not run since ${when}. Check the "Daily exchange rate" job in GitHub Actions.`,
+      stale: (date: string, fallback: 'setting' | 'old') =>
+        fallback === 'setting'
+          ? `The newest exchange rate is from ${date}, more than two days ago. Rupee values use the rate in Settings until a new rate is added.`
+          : `The newest exchange rate is from ${date}, more than two days ago, and no rate is set in Settings. Rupee values still use it. Add today's rate in Admin, Settings.`,
+      caption: 'Latest runs, newest first',
+      columns: { when: 'When', result: 'Result', said: 'What it said' },
+      ok: 'Worked',
+      notOk: 'Did not work',
+      empty: 'No runs yet.',
+      healthLabel: 'Exchange rate job',
+    },
     added: 'Rate added.',
     archived: 'Rate archived.',
     inUse: 'In use',

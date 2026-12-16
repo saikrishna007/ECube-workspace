@@ -57,6 +57,7 @@ npm run test:db
 | 019_signed_out_access.sql | not yet | not yet |
 | 020_ai_foundation.sql | not yet | not yet |
 | 021_paste_to_update.sql | not yet | not yet |
+| 022_fx_job.sql | not yet | not yet |
 
 ## Sample data (test project only)
 
