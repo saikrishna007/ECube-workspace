@@ -3288,9 +3288,11 @@ insert into vf_sql (kind, name, q) values
   ('function', 'watcher_compliance_sources', $q$select * from public.watcher_compliance_sources()$q$),
   ('function', 'watcher_record_compliance_check', $q$select x from public.watcher_record_compliance_check(gen_random_uuid(), array['1 May 2027']) x$q$);
 -- Trigger functions can only run as triggers: nobody can call one directly.
+-- Event trigger functions too, such as the one Supabase adds to public when a
+-- project turns on "Enable RLS on new tables automatically".
 insert into vf_sql (kind, name, q, mg, tm, lv, os, an)
 select 'function', p.proname, format('select * from public.%I()', p.proname), 'blocked', 'blocked', 'blocked', 'blocked', 'blocked'
-from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prorettype = 'trigger'::regtype;
+from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prorettype in ('trigger'::regtype, 'event_trigger'::regtype);
 
 -- fx_current always gives back one line; it is empty for anyone who may not read rates.
 update vf_sql set q = 'select * from public.fx_current where rate is not null' where name = 'fx_current';

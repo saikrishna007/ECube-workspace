@@ -62,3 +62,17 @@ do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then create role supabase_admin nologin; end if;
 end $$;
 alter default privileges for role supabase_admin in schema public grant all on tables to anon, authenticated, service_role;
+
+-- "Enable RLS on new tables automatically" (a choice when creating a Supabase
+-- project) adds an event trigger whose function lives in public, owned by
+-- postgres. A stand-in, so the checks meet it as they do on Supabase
+-- (found on the first real project, 28 Dec 2026).
+create or replace function public.rls_auto_enable() returns event_trigger language plpgsql as $$
+declare r record;
+begin
+  for r in select * from pg_event_trigger_ddl_commands() where command_tag = 'CREATE TABLE' and schema_name = 'public' loop
+    execute format('alter table %s enable row level security', r.object_identity);
+  end loop;
+end $$;
+drop event trigger if exists ensure_rls;
+create event trigger ensure_rls on ddl_command_end when tag in ('CREATE TABLE') execute function public.rls_auto_enable();
