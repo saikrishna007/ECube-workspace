@@ -31,9 +31,10 @@ Details: `docs/DEPLOYMENT.md`, sections 1 and 2.
 
 Details: `docs/SETUP_SIGN_IN.md`, sections 1 and 2, and `docs/DEPLOYMENT.md`, section 3 (exact addresses).
 
-- [ ] Google Cloud console, signed in as the admin account: new project, consent screen **External**, scopes `openid`, `email`, `profile` only.
-- [ ] One web OAuth client, with both projects' callback addresses (`https://<ref>.supabase.co/auth/v1/callback`).
-- [ ] Supabase, both projects: turn on Google with that client's ID and secret; set the Site URL and Redirect URLs as in the table.
+- [x] Google Cloud console, signed in as the admin account: new project, consent screen **External**, scopes `openid`, `email`, `profile` only.
+- [x] One web OAuth client, with both projects' callback addresses (`https://<ref>.supabase.co/auth/v1/callback`).
+- [x] Supabase, both projects: turn on Google with that client's ID and secret (done 28 Dec 2026).
+- [ ] Supabase, both projects: set the Site URL and Redirect URLs as in the table (after step 4, once the live address is known).
 
 ## 4. Cloudflare Pages (ECube, 15 minutes)
 
