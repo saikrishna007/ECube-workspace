@@ -19,6 +19,8 @@ The free plan allows two active projects. Create both in one organisation, in re
 | `ecube-test` | `npm run dev` on a laptop, and Cloudflare preview addresses | Sample data only |
 | `ecube-live` | the live address | The people allowed to sign in. Real data only after ECube signs off |
 
+When creating each project, under **Data access**, tick **Enable Data API**, **Grant API access to new tables automatically** and **Enable RLS on new tables automatically**. The second is required: the migrations rely on Supabase's usual table grants (without them, signed-in people cannot read 23 of the 30 tables). Migrations 019 and 027 remove what is not needed (signed-out access, truncate and delete), and row level security decides every row.
+
 For each project, note two values from **Project Settings → API Keys**: the **Project URL** and the **anon (public) key**. It may also be called the **publishable key**. These are the only two values the website needs.
 
 **Never use the service role key or secret key anywhere in this project.** Not in Cloudflare, not in `.env`, not in a message. If one is ever pasted somewhere it shouldn't be, roll it in Supabase at once (Project Settings → API Keys).

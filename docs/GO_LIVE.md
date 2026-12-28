@@ -15,7 +15,8 @@ From nothing to the Workspace in use, in order. Each step says who does it, abou
 Details: `docs/DEPLOYMENT.md`, sections 1 and 2.
 
 - [ ] Sign up at supabase.com with the admin Gmail account. Create one organisation.
-- [ ] Create **ecube-test** and **ecube-live**, region **South Asia (Mumbai)**. Save each database password in the password manager.
+- [ ] Create **ecube-test** and **ecube-live**, region **South Asia (Mumbai)** (under "Need a specific region?", not Auto). Save each database password in the password manager.
+- [ ] **Data access**, on both projects: tick all three boxes: **Enable Data API**, **Grant API access to new tables automatically**, and **Enable RLS on new tables automatically**. The second one is needed: without it, signed-in people cannot read 23 of the 30 tables (the access rules were written for Supabase's usual grants; migrations 019 and 027 then take away what is not needed, and row level security decides every row).
 - [ ] For each, note the **Project URL** and the **anon (public) key** (Project Settings → API Keys). Never use the service role or secret key.
 - [ ] Get the combined file: run `scripts/combine-sql.sh` (or ask Claude for it). It writes `go-live/ecube-migrations.sql`.
 - [ ] **ecube-test:** SQL editor → New query → paste the whole file → Run. It says "Success. No rows returned".
