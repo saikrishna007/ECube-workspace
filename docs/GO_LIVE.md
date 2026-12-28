@@ -1,29 +1,31 @@
 # Go-live checklist
 
-From nothing to the Workspace in use, in order. Each step says who does it, about how long it takes, and where the detailed clicks are. Tick each box when done. Status on 16 Dec 2026: no accounts exist yet; the repository is public by decision until real data (step 9).
+From nothing to the Workspace in use, in order. Each step says who does it, about how long it takes, and where the detailed clicks are. Tick each box when done. Status on 28 Dec 2026: steps 1 and 2 done (admin Gmail; both Supabase projects with the database); the repository is public by decision until real data (step 9).
 
 **Never paste a password, a database address or a secret key into a chat, a document or this repository.** Keep them in a password manager. The Supabase project URL and anon (public) key are public by design, but they are not needed in chat either.
 
 ## 1. Admin Gmail account (ECube, 10 minutes)
 
-- [ ] Create one new Gmail account just for the Workspace (for example a name like `ecube.workspace.admin`). It will own every service below.
-- [ ] Turn on two-step verification. Add a second ECube person's phone or email as the recovery contact.
+- [x] Create one new Gmail account just for the Workspace (for example a name like `ecube.workspace.admin`). It will own every service below.
+- [x] Turn on two-step verification. Add a second ECube person's phone or email as the recovery contact.
 - [ ] Record who holds it in `docs/KNOWLEDGE_TRANSFER.md`, section 2, once the repository is private (step 9). Until then keep the address in the password manager only.
 
 ## 2. Supabase: two projects (ECube, 20 minutes)
 
+**Done 28 Dec 2026.** Both projects in Mumbai; all access checks passed on ecube-test; the fingerprints match (ALL `24d2ac6e29a…`: 30 tables, 40 views, 86 functions, 82 policies, 93 triggers, 125 indexes).
+
 Details: `docs/DEPLOYMENT.md`, sections 1 and 2.
 
-- [ ] Sign up at supabase.com with the admin Gmail account. Create one organisation.
-- [ ] Create **ecube-test** and **ecube-live**, region **South Asia (Mumbai)** (under "Need a specific region?", not Auto). Save each database password in the password manager.
-- [ ] **Data access**, on both projects: tick all three boxes: **Enable Data API**, **Grant API access to new tables automatically**, and **Enable RLS on new tables automatically**. The second one is needed: without it, signed-in people cannot read 23 of the 30 tables (the access rules were written for Supabase's usual grants; migrations 019 and 027 then take away what is not needed, and row level security decides every row).
-- [ ] For each, note the **Project URL** and the **anon (public) key** (Project Settings → API Keys). Never use the service role or secret key.
-- [ ] Get the combined file: run `scripts/combine-sql.sh` (or ask Claude for it). It writes `go-live/ecube-migrations.sql`.
-- [ ] **ecube-test:** SQL editor → New query → paste the whole file → Run. It says "Success. No rows returned".
-- [ ] **ecube-test:** paste `supabase/tests/rls_checks.sql` → Run. It finishes without an error (a failed check stops it with a line starting FAIL), and it changes nothing.
-- [ ] **ecube-live:** paste the same migrations file → Run. Do **not** run the sample data or the checks file here.
-- [ ] Both projects: run `supabase/tests/schema_fingerprint.sql`. The seven lines match between test and live.
-- [ ] Mark migrations 001 to 027 as applied in `docs/RUNNING_MIGRATIONS.md`.
+- [x] Sign up at supabase.com with the admin Gmail account. Create one organisation.
+- [x] Create **ecube-test** and **ecube-live**, region **South Asia (Mumbai)** (under "Need a specific region?", not Auto). Save each database password in the password manager.
+- [x] **Data access**, on both projects: tick all three boxes: **Enable Data API**, **Grant API access to new tables automatically**, and **Enable RLS on new tables automatically**. The second one is needed: without it, signed-in people cannot read 23 of the 30 tables (the access rules were written for Supabase's usual grants; migrations 019 and 027 then take away what is not needed, and row level security decides every row).
+- [x] For each, note the **Project URL** and the **anon (public) key** (Project Settings → API Keys). Never use the service role or secret key.
+- [x] Get the combined file: run `scripts/combine-sql.sh` (or ask Claude for it). It writes `go-live/ecube-migrations.sql`.
+- [x] **ecube-test:** SQL editor → New query → paste the whole file → Run. It says "Success. No rows returned".
+- [x] **ecube-test:** paste `supabase/tests/rls_checks.sql` → Run. It finishes without an error (a failed check stops it with a line starting FAIL), and it changes nothing.
+- [x] **ecube-live:** paste the same migrations file → Run. Do **not** run the sample data or the checks file here.
+- [x] Both projects: run `supabase/tests/schema_fingerprint.sql`. The seven lines match between test and live.
+- [x] Mark migrations 001 to 027 as applied in `docs/RUNNING_MIGRATIONS.md`.
 
 ## 3. Google sign-in (ECube, 20 minutes)
 

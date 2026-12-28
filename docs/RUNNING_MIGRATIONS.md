@@ -40,33 +40,33 @@ npm run test:db
 
 | File | ecube-test | ecube-live |
 |---|---|---|
-| 001_foundation.sql | not yet | not yet |
-| 002_users_and_settings.sql | not yet | not yet |
-| 003_stages.sql | not yet | not yet |
-| 004_audit_log.sql | not yet | not yet |
-| 005_sign_in_gate.sql | not yet | not yet |
-| 006_companies_and_contacts.sql | not yet | not yet |
-| 007_engagements_and_activities.sql | not yet | not yet |
-| 008_weekly_log_meetings_tasks.sql | not yet | not yet |
-| 009_admin_history_feedback.sql | not yet | not yet |
-| 010_import.sql | not yet | not yet |
-| 011_indexes.sql | not yet | not yet |
-| 012_faster_access_checks.sql | not yet | not yet |
-| 013_management_modules.sql | not yet | not yet |
-| 014_finance.sql | not yet | not yet |
-| 015_monday_dashboard.sql | not yet | not yet |
-| 016_search_views_export.sql | not yet | not yet |
-| 017_export_all.sql | not yet | not yet |
-| 018_health_and_usage.sql | not yet | not yet |
-| 019_signed_out_access.sql | not yet | not yet |
-| 020_ai_foundation.sql | not yet | not yet |
-| 021_paste_to_update.sql | not yet | not yet |
-| 022_fx_job.sql | not yet | not yet |
-| 023_outside_watcher.sql | not yet | not yet |
-| 024_watcher_fetch.sql | not yet | not yet |
-| 025_watcher_ai.sql | not yet | not yet |
-| 026_outside_inbox.sql | not yet | not yet |
-| 027_tighten_grants.sql | not yet | not yet |
+| 001_foundation.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 002_users_and_settings.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 003_stages.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 004_audit_log.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 005_sign_in_gate.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 006_companies_and_contacts.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 007_engagements_and_activities.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 008_weekly_log_meetings_tasks.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 009_admin_history_feedback.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 010_import.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 011_indexes.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 012_faster_access_checks.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 013_management_modules.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 014_finance.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 015_monday_dashboard.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 016_search_views_export.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 017_export_all.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 018_health_and_usage.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 019_signed_out_access.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 020_ai_foundation.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 021_paste_to_update.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 022_fx_job.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 023_outside_watcher.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 024_watcher_fetch.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 025_watcher_ai.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 026_outside_inbox.sql | 28 Dec 2026 | 28 Dec 2026 |
+| 027_tighten_grants.sql | 28 Dec 2026 | 28 Dec 2026 |
 
 ## Sample data (test project only)
 
