@@ -54,3 +54,11 @@ grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
+
+-- On Supabase, the platform's own admin role has the same default grants for
+-- objects it creates. The migrations run as postgres and cannot change those
+-- (found on the first real Supabase project, 28 Dec 2026).
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname = 'supabase_admin') then create role supabase_admin nologin; end if;
+end $$;
+alter default privileges for role supabase_admin in schema public grant all on tables to anon, authenticated, service_role;

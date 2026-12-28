@@ -2816,10 +2816,14 @@ select pg_temp.check('027 no table or view gives truncate, delete, references or
     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm', 'p')
       and has_table_privilege(r.role, c.oid, p.priv)));
 
+-- Only the defaults of the role that runs the migrations (and so creates every
+-- table) count. On Supabase the platform's own admin role keeps its default
+-- grants, which migrations cannot change and which never apply to these tables.
 select pg_temp.check('027 tables made later start without those rights',
   not exists (
     select 1 from pg_default_acl d, aclexplode(d.defaclacl) a
     where d.defaclnamespace = 'public'::regnamespace and d.defaclobjtype = 'r'
+      and d.defaclrole = (select oid from pg_roles where rolname = current_user)
       and a.grantee in ('authenticated'::regrole, 'anon'::regrole)
       and a.privilege_type in ('TRUNCATE', 'DELETE', 'REFERENCES', 'TRIGGER')));
 
