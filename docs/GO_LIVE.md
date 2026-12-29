@@ -1,6 +1,6 @@
 # Go-live checklist
 
-From nothing to the Workspace in use, in order. Each step says who does it, about how long it takes, and where the detailed clicks are. Tick each box when done. Status on 28 Dec 2026: steps 1 and 2 done (admin Gmail; both Supabase projects with the database); the repository is public by decision until real data (step 9).
+From nothing to the Workspace in use, in order. Each step says who does it, about how long it takes, and where the detailed clicks are. Tick each box when done. Status on 29 Dec 2026: steps 1 to 4 done (admin Gmail; both Supabase projects with the database; Google sign-in; the site live at ecube-workspace.pages.dev); the repository is public by decision until real data (step 9).
 
 **Never paste a password, a database address or a secret key into a chat, a document or this repository.** Keep them in a password manager. The Supabase project URL and anon (public) key are public by design, but they are not needed in chat either.
 
@@ -40,10 +40,12 @@ Details: `docs/SETUP_SIGN_IN.md`, sections 1 and 2, and `docs/DEPLOYMENT.md`, se
 
 Details: `docs/DEPLOYMENT.md`, section 4.
 
-- [ ] Sign up at dash.cloudflare.com with the admin account.
-- [ ] Workers & Pages → Create → Pages → Connect to Git → this repository. Production branch: `claude/stoic-bell-kkzkks` (the only branch today). Build command `npm run build`, output `dist`.
-- [ ] Variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, live values for Production, test values for Preview. Nothing else.
-- [ ] Checks 1 to 4 in section 4 pass (`/api/health` says ok; `/health`; a direct address; security headers).
+**Live since 29 Dec 2026 at https://ecube-workspace.pages.dev** (`/api/health` answers ok). New Cloudflare accounts lead with Workers: open Pages directly with `https://dash.cloudflare.com/?to=/:account/workers-and-pages/create/pages`, and do not use the Workers "From Git repository" menu. Preview variables (ecube-test values) are set under Settings → Variables and Secrets.
+
+- [x] Sign up at dash.cloudflare.com with the admin account.
+- [x] Workers & Pages → Create → Pages → Connect to Git → this repository. Production branch: `claude/stoic-bell-kkzkks` (the only branch today). Build command `npm run build`, output `dist`.
+- [x] Variables: `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, live values for Production, test values for Preview. Nothing else.
+- [x] Checks 1 to 4 in section 4 pass (`/api/health` says ok; `/health`; a direct address; security headers).
 
 ## 5. The first people (ECube, 10 minutes)
 
