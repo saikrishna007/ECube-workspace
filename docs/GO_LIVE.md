@@ -53,6 +53,7 @@ Details: `docs/DEPLOYMENT.md`, section 4.
 **29 Dec 2026:** the admin Gmail (as "ECube Admin", management) is the first person on live and has signed in: Google sign-in, the access list and the live database work end to end. While the Google app is in Testing, every person must also be a test user in Google Cloud (Google Auth Platform → Audience → Test users) before they can sign in.
 
 - [x] **ecube-live:** add the first manager by hand (`docs/DEPLOYMENT.md`, section 5). They sign in, then add the other six in Admin → People.
+- [x] A test copy of the site: the `preview` branch (an exact copy of the live branch, pushed 29 Dec 2026) builds **https://preview.ecube-workspace.pages.dev**, which uses ecube-test through the Preview variables. To bring it up to date later, push the live branch to `preview` again.
 - [ ] **ecube-test:** add the same way one manager and one team member who will test (real Gmail addresses, in Supabase only).
 - [ ] **ecube-test:** after the first of them has signed in, paste `go-live/ecube-test-sample-data.sql` → Run (sample data, test only).
 
