@@ -1,6 +1,6 @@
 # Go-live checklist
 
-From nothing to the Workspace in use, in order. Each step says who does it, about how long it takes, and where the detailed clicks are. Tick each box when done. Status on 29 Dec 2026: steps 1 to 4 done (admin Gmail; both Supabase projects with the database; Google sign-in; the site live at ecube-workspace.pages.dev); the repository is public by decision until real data (step 9).
+From nothing to the Workspace in use, in order. Each step says who does it, about how long it takes, and where the detailed clicks are. Tick each box when done. Status on 29 Dec 2026: steps 1 to 4 done and the first manager signed in on live (admin Gmail; both Supabase projects with the database; Google sign-in; the site live at ecube-workspace.pages.dev); the repository is public by decision until real data (step 9).
 
 **Never paste a password, a database address or a secret key into a chat, a document or this repository.** Keep them in a password manager. The Supabase project URL and anon (public) key are public by design, but they are not needed in chat either.
 
@@ -34,7 +34,7 @@ Details: `docs/SETUP_SIGN_IN.md`, sections 1 and 2, and `docs/DEPLOYMENT.md`, se
 - [x] Google Cloud console, signed in as the admin account: new project, consent screen **External**, scopes `openid`, `email`, `profile` only.
 - [x] One web OAuth client, with both projects' callback addresses (`https://<ref>.supabase.co/auth/v1/callback`).
 - [x] Supabase, both projects: turn on Google with that client's ID and secret (done 28 Dec 2026).
-- [ ] Supabase, both projects: set the Site URL and Redirect URLs as in the table (after step 4, once the live address is known).
+- [x] Supabase, both projects: set the Site URL and Redirect URLs as in the table (done 29 Dec 2026).
 
 ## 4. Cloudflare Pages (ECube, 15 minutes)
 
@@ -49,7 +49,10 @@ Details: `docs/DEPLOYMENT.md`, section 4.
 
 ## 5. The first people (ECube, 10 minutes)
 
-- [ ] **ecube-live:** add the first manager by hand (`docs/DEPLOYMENT.md`, section 5). They sign in, then add the other six in Admin → People.
+
+**29 Dec 2026:** the admin Gmail (as "ECube Admin", management) is the first person on live and has signed in: Google sign-in, the access list and the live database work end to end. While the Google app is in Testing, every person must also be a test user in Google Cloud (Google Auth Platform → Audience → Test users) before they can sign in.
+
+- [x] **ecube-live:** add the first manager by hand (`docs/DEPLOYMENT.md`, section 5). They sign in, then add the other six in Admin → People.
 - [ ] **ecube-test:** add the same way one manager and one team member who will test (real Gmail addresses, in Supabase only).
 - [ ] **ecube-test:** after the first of them has signed in, paste `go-live/ecube-test-sample-data.sql` → Run (sample data, test only).
 
